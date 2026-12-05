@@ -98,6 +98,31 @@ same gates on ubuntu-24.04/GCC and macos-15/Apple clang; a red build is fixed fo
 5. **Layering (blueprint §2):** presentation (`cli`) → orchestration (`main`) → service
    (`crypto`, `io`). Service code must not print; only `cli.cpp`/`main.cpp` touch the console.
 6. **Every public declaration needs Doxygen `@brief`/`@param`/`@return`** — warnings are errors.
+7. **The project is C++23-based.** `-std=c++23` plus the language gate in
+   `include/fingerprint/errors.hpp`. Do not add pre-C++23 workarounds, and do not adopt a newer
+   standard without an explicit decision from the owner.
+
+## C++23 feature policy
+
+C++23 facilities currently depended upon (both marked `required` by the probe):
+
+| Feature | Where |
+|---|---|
+| `std::to_underlying` | `src/cli.cpp`, `src/main.cpp` |
+| `std::ranges::all_of` (C++20 facility, still part of the baseline) | `src/io.cpp` |
+
+**Rule for adopting any further C++23 feature:** add a probe snippet and a `FEATURES` entry to
+`scripts/probe-cxx23.sh`, run `./scripts/probe-cxx23.sh --all`, then record the outcome in
+[docs/CPP23-COMPATIBILITY.md](docs/CPP23-COMPATIBILITY.md) with the compiler *and* standard-library
+versions and the date of the finding. Mark a feature `required` only if the build genuinely cannot
+work without it — that flag is what CI fails on. Deferred candidates (`std::expected`,
+`std::print`/`println`) stay unused until their libstdc++ floors are confirmed; see findings F1–F3.
+
+**Keeping the record current:** `ci.yml` probes both matrix toolchains on every push and writes the
+table into the job summary; `.github/workflows/cxx23-health-check.yml` repeats it weekly (and on
+demand) and uploads the report as an artifact. The findings log is append-only and dated — never
+rewrite history, add a new entry. Review it after any compiler, Catch2 or OpenSSL upgrade, and at
+least quarterly.
 
 ## Decision log (why the code looks like this)
 
@@ -165,3 +190,6 @@ fix forward rather than relaxing `-Werror`.
    decide whether to raise the CI floor or keep exceptions until then. `std::print`/`println` waits
    for the same reason.
 2. Tag a release (e.g. `v0.1.0`).
+3. After the first weekly **C++23 health check** run, copy the measured ubuntu-24.04 results into
+   `docs/CPP23-COMPATIBILITY.md` to close finding F3's open question (libstdc++ floors for
+   `<expected>` and `<print>`) with evidence instead of documentation memory.

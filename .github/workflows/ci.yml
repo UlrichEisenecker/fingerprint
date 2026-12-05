@@ -44,6 +44,15 @@ jobs:
       - name: Unit tests
         run: make test CXX=${{ matrix.cxx }}
 
+      # Records which C++23 features this toolchain really has (docs/CPP23-COMPATIBILITY.md).
+      # Fails the job if a feature marked `required` disappears.
+      - name: Probe C++23 features
+        env:
+          CXX: ${{ matrix.cxx }}
+        run: |
+          ./scripts/probe-cxx23.sh --markdown >probe.md
+          cat probe.md >>"$GITHUB_STEP_SUMMARY"
+
       - name: End-to-end digest must match the system SHA-256 tool
         run: |
           set -euo pipefail

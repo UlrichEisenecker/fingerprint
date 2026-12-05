@@ -3,6 +3,8 @@
  * @file main.cpp
  * @brief Orchestration layer: the transaction boundary of one fingerprint run
  *        (blueprint §2 / §3B).
+ *
+ * C++23 dependency: std::to_underlying for exit statuses (docs/CPP23-COMPATIBILITY.md).
  */
 #include <exception>
 #include <fstream>

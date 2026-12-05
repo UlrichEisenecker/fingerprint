@@ -1,0 +1,47 @@
+(skipping 'g++': same toolchain as an already-probed entry)
+(skipping 'gcc': same toolchain as an already-probed entry)
+(skipping '/usr/bin/c++': same toolchain as an already-probed entry)
+(skipping '/opt/homebrew/opt/llvm/bin/clang++': same toolchain as an already-probed entry)
+### c++
+version: Apple clang version 21.0.0 (clang-2100.4.1.1)
+__cplusplus with -std=c++23: 202302 | probed: 2026-12-05
+  to_underlying      required  C++23 library                      supported
+  ranges_all_of      required  C++20 library (used)               supported
+  ranges_contains    optional  C++23 library                      supported
+  monadic_optional   optional  C++23 library                      supported
+  expected           optional  C++23 library (phase 2 blocker)    supported
+  print              optional  C++23 library (deferred)           supported
+  flat_map           optional  C++23 library                      supported
+  if_consteval       optional  C++23 language                     supported
+  assume_attribute   optional  C++23 language                     MISSING
+  deducing_this      optional  C++23 language                     supported
+
+### clang++
+version: Homebrew clang version 23.1.5
+__cplusplus with -std=c++23: 202302 | probed: 2026-12-05
+  to_underlying      required  C++23 library                      supported
+  ranges_all_of      required  C++20 library (used)               supported
+  ranges_contains    optional  C++23 library                      supported
+  monadic_optional   optional  C++23 library                      supported
+  expected           optional  C++23 library (phase 2 blocker)    supported
+  print              optional  C++23 library (deferred)           supported
+  flat_map           optional  C++23 library                      supported
+  if_consteval       optional  C++23 language                     supported
+  assume_attribute   optional  C++23 language                     MISSING
+  deducing_this      optional  C++23 language                     supported
+
+### g++-16
+version: g++-16 (Homebrew GCC 16.2.0) 16.2.0
+__cplusplus with -std=c++23: 202302 | probed: 2026-12-05
+  to_underlying      required  C++23 library                      supported
+  ranges_all_of      required  C++20 library (used)               supported
+  ranges_contains    optional  C++23 library                      supported
+  monadic_optional   optional  C++23 library                      supported
+  expected           optional  C++23 library (phase 2 blocker)    supported
+  print              optional  C++23 library (deferred)           supported
+  flat_map           optional  C++23 library                      supported
+  if_consteval       optional  C++23 language                     supported
+  assume_attribute   optional  C++23 language                     supported
+  deducing_this      optional  C++23 language                     supported
+
+all REQUIRED features present

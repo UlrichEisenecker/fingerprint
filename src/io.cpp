@@ -2,6 +2,9 @@
 /**
  * @file io.cpp
  * @brief File opening and result writing (Service layer).
+ *
+ * C++23-baseline dependency: std::ranges::all_of for payload validation
+ * (docs/CPP23-COMPATIBILITY.md).
  */
 #include "fingerprint/io.hpp"
 
@@ -32,6 +35,7 @@ constexpr bool is_hex_character(char character) noexcept {
   return digit || lower_hex_letter || upper_hex_letter;
 }
 
+// Ranges-based validation: part of the recorded C++23 baseline (see file header).
 bool is_hex_payload(std::string_view content) {
   return content.size() == kHexDigestSize && std::ranges::all_of(content, is_hex_character);
 }

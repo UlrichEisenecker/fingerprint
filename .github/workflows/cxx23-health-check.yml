@@ -1,0 +1,60 @@
+name: C++23 health check
+
+# Re-checks the toolchain feature matrix recorded in docs/CPP23-COMPATIBILITY.md without anyone
+# having to remember: weekly, plus manual runs after a compiler or Catch2/OpenSSL upgrade.
+on:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Linux / GCC + libstdc++
+            os: ubuntu-24.04
+            cxx: g++
+          - label: macOS / Apple clang + libc++
+            os: macos-15
+            cxx: clang++
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # The -y consent flag is valid here only because this runner is ephemeral.
+      - name: Install and verify dependencies
+        run: ./scripts/setup-dev.sh install -y
+
+      - name: Probe C++23 features
+        env:
+          CXX: ${{ matrix.cxx }}
+        run: |
+          set -euo pipefail
+          report="cxx23-probe-${RUNNER_OS}.md"
+          {
+            echo "# C++23 capability probe — ${{ matrix.label }}"
+            echo
+            echo "Probed on $(date -u '+%Y-%m-%d %H:%M UTC') · run \`${GITHUB_RUN_NUMBER}\`"
+            echo
+            echo '```'
+            "$CXX" --version | head -2
+            echo '```'
+            echo
+            ./scripts/probe-cxx23.sh --markdown
+          } >"$report"
+          cat "$report" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload probe report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cxx23-probe-${{ runner.os }}-run${{ github.run_number }}
+          path: cxx23-probe-*.md
+          if-no-files-found: error

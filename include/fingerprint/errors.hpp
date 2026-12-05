@@ -5,6 +5,8 @@
  *
  * Blueprint reference: §3B (`shutdown_and_report(error_context)`), §4
  * ("Exit Code (0 for success, >0 for failure)").
+ *
+ * Requires C++23; this header also enforces that for the whole project.
  */
 #ifndef FINGERPRINT_ERRORS_HPP
 #define FINGERPRINT_ERRORS_HPP
@@ -19,8 +21,9 @@
 // The floor is 202110L rather than 202302L on purpose: Clang and GCC >= 15 report
 // 202302L in C++23 mode, but GCC 12-14 still report 202110L there. C++20 mode reports
 // 202002L everywhere, so this threshold accepts every C++23 compiler and rejects C++20.
+// Measured values and the compilers they were measured on: docs/CPP23-COMPATIBILITY.md (F1).
 #if !defined(__cplusplus) || __cplusplus < 202110L
-#error "fingerprint requires C++23: build with -std=c++23 (or newer). See README, section 'C++23 status'."
+#error "fingerprint requires C++23: build with -std=c++23 (or newer). See docs/CPP23-COMPATIBILITY.md."
 #endif
 
 namespace fingerprint {

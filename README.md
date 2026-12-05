@@ -5,6 +5,11 @@ contents, implementing the blueprint in `workflows/AGENTS.md`.
 
 [![CI](https://github.com/UlrichEisenecker/fingerprint/actions/workflows/ci.yml/badge.svg)](https://github.com/UlrichEisenecker/fingerprint/actions/workflows/ci.yml)
 
+**Language level: C++23.** The build compiles with `-std=c++23`, the code uses C++23 facilities
+(`std::to_underlying`, `std::ranges`) and an older language mode is rejected by a project-wide
+`#error`. Which feature works on which compiler — measured, with versions and dates — is recorded in
+the [C++23 compatibility matrix](docs/CPP23-COMPATIBILITY.md).
+
 ```console
 $ fingerprint README.md
 9f2c1d...e7a0            # 64-character hex digest on stdout
@@ -12,7 +17,8 @@ $ fingerprint README.md
 
 ## Build and test
 
-Requires a **C++23** compiler (Apple clang 16+, LLVM clang 18+, or GCC 13+), GNU Make,
+Requires a **C++23** compiler (Apple clang 16+, LLVM clang 18+, or GCC 13+ — see the
+[compatibility matrix](docs/CPP23-COMPATIBILITY.md)), GNU Make,
 OpenSSL (≥ 3.x, tested with 4.1) and
 [Catch2 v3](https://github.com/catchorg/Catch2) for the tests; Doxygen is needed only for
 `make docs`.
@@ -118,30 +124,28 @@ All tests passed (164 assertions in 24 test cases)
 
 ## C++23 status
 
-The blueprint's baseline is C++20 with a "migration path to C++23". The toolchain now builds at
-`-std=c++23`, and `include/fingerprint/errors.hpp` carries a single project-wide language gate so
-an older compiler fails with one readable message instead of a cascade.
+The blueprint's baseline was C++20 with a "migration path to C++23"; that migration is complete for the
+toolchain and for the library features this project uses. `include/fingerprint/errors.hpp` carries one
+project-wide language gate, so an older compiler fails with a single readable message.
 
-Adopted (available on both libstdc++ ≥ 13 and libc++):
+- **In use:** `std::to_underlying`, `std::ranges::all_of`.
+- **Deferred:** `std::expected<T, E>` (an API change, plus a libstdc++ floor) and
+  `std::print` / `std::println` (same floor).
 
-- `std::to_underlying` — scoped enum → exit status, in place of `static_cast<int>`.
-- `std::ranges::all_of` — hex payload validation in `src/io.cpp`.
-- `-Werror` is one flag away (`make EXTRA_CXXFLAGS=-Werror`) and CI runs with it on every push.
-
-Deliberately deferred, with the reason:
-
-| Feature | Why not yet |
-|---|---|
-| `std::expected<T, E>` error model | Blueprint §3 specifies "throws on read error"; switching return types is an API change that deserves its own step (and a toolchain floor of libstdc++ ≥ 14 — Ubuntu 24.04 ships 13). |
-| `std::print` / `std::println` for diagnostics | `<print>` is missing from libstdc++ ≤ 14, so it would force a non-distro toolchain in CI for cosmetic gain; iostreams stay. |
+Per-feature support by compiler version — with the date each result was measured — lives in the
+[compatibility matrix](docs/CPP23-COMPATIBILITY.md), which CI refreshes instead of anyone's memory.
 
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests and manual dispatch, over a
 matrix of **ubuntu-24.04 / GCC + libstdc++** and **macOS 15 / Apple clang + libc++**. Each job:
 builds with `-Werror`, runs the Catch2 suite, verifies the digest against the platform's own
-`sha256sum` / `shasum -a 256`, and generates the API documentation (the Doxyfile sets
-`WARN_AS_ERROR = YES`, so a missing doc comment fails the build).
+`sha256sum` / `shasum -a 256`, probes the toolchain's C++23 feature support, and generates the API
+documentation (the Doxyfile sets `WARN_AS_ERROR = YES`, so a missing doc comment fails the build).
+
+A separate workflow, **C++23 health check**, re-runs that probe weekly (and on demand) across both
+platforms and stores the report as an artifact — this is how the compatibility matrix stays current
+instead of rotting. `./scripts/probe-cxx23.sh --all` reproduces it locally.
 
 ## Continuing the work
 

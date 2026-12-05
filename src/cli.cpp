@@ -154,8 +154,8 @@ int shutdown_and_report(const ErrorContext& context) noexcept {
     // Diagnostics must never fail the shutdown path.
   }
 
-  // std::to_underlying (C++23) states the intent explicitly: map a scoped enum to its
-  // underlying integer for the process exit status.
+  // C++23 dependency: std::to_underlying maps a scoped enum to its underlying integer for the
+  // process exit status. Support is recorded in docs/CPP23-COMPATIBILITY.md.
   const int code = std::to_underlying(context.code);
   return (code == std::to_underlying(ExitCode::Success)) ? std::to_underlying(ExitCode::UnexpectedError) : code;
 }
