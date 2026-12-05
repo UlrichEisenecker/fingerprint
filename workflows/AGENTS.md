@@ -46,6 +46,6 @@ The flow is strictly controlled by the user's flags.
   • File Output (-o): Writes the 32-byte Binary Digest to the file. (Most efficient, canonical storage).
 • Explicit Overrides:
   • To force Hex Output to File: Use -hex flag with -o.
-  • To force Binary Output to Console: Use -b flag with -o.
+  • Binary output requires a file destination (-o); console output is always hexadecimal.
 
 
