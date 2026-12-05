@@ -68,6 +68,11 @@ Applying it requires the GitHub web UI or a repo-scoped token that the owner sup
 for `git push` cannot call the REST API. Do not go looking for other credentials to do this (constraint
 3) — ask instead.
 
+When supplying text for that field, hand the owner a plain-text block: GitHub renders the description as
+plain text (no Markdown, no HTML) and caps it at 350 characters, so markup would show up literally and
+eat the budget. The canonical text above is 272 characters; a 213-character short variant exists for
+places with tighter limits.
+
 ## Start here on a fresh machine
 
 ```console
