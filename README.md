@@ -71,12 +71,10 @@ Usage: fingerprint [options] <input-file>
 File output details: the hex form is written with a trailing newline so it can be consumed by
 tools such as `shasum -c`; the binary form is exactly 32 bytes with no padding.
 
-> **Console output is hexadecimal only.** Blueprint §4 originally routed `-b -o <path>` to the
-> console as raw bytes; that capability has been removed because 32 binary bytes on a terminal are
-> unreadable and corrupt the display. `-b` now simply selects the binary format, which requires a
-> file destination: using it without `-o` fails with exit code 1 and the message
-> `binary output requires '-o <path>': console output is always hexadecimal`. There is no code path
-> in `main()` that can write binary data to stdout.
+> **Console output is hexadecimal only.** Raw bytes on a terminal are unreadable, so `-b` selects
+> the binary format for file destinations exclusively; without `-o` it fails with exit code 1 and
+> `binary output requires '-o <path>': console output is always hexadecimal`. No code path in
+> `main()` can write binary data to stdout.
 
 ### Exit codes
 

@@ -74,9 +74,9 @@ struct ErrorContext {
  * | `-b -o`       | binary | `<path>`    |
  * | `-hex -o`     | hex    | `<path>`     |
  *
- * Console output is hexadecimal by construction, so `-b` without `-o` is rejected
- * as a usage error rather than dumping 32 raw bytes onto the terminal. (This
- * supersedes blueprint §4's "`-b` with `-o` forces binary to the console".)
+ * Console output is hexadecimal by construction: raw bytes on a terminal are unreadable,
+ * so `-b` selects the binary format only for file destinations and is rejected as a usage
+ * error without `-o`.
  *
  * @param argc Argument count from `main()`.
  * @param argv Argument vector from `main()`; `argv[0]` is used in messages.

@@ -106,11 +106,10 @@ same gates on ubuntu-24.04/GCC and macos-15/Apple clang; a red build is fixed fo
 - **D2 — `-o` alone means *binary into the file*.** The parser tracks "was `-b` explicitly given?"
   separately from the binary format that `-o` implies; conflating them once made plain `-o` print to
   stdout instead of writing the file (caught by `tests/test_cli.cpp`).
-- **D3 — Binary-to-console output was removed entirely** (supersedes blueprint §4's "`-b` with `-o`
-  forces binary to console"). Raw bytes on a terminal are unreadable, so `-b` is now only a format
-  selector that requires `-o`; violating it yields exit 1 with
-  `binary output requires '-o <path>': console output is always hexadecimal`. The blueprint's §4
-  bullet still states the old rule — see Open tasks.
+- **D3 — Console output is hexadecimal only.** Raw bytes on a terminal are unreadable, so `-b` is
+  purely a format selector that requires `-o`; violating it yields exit 1 with
+  `binary output requires '-o <path>': console output is always hexadecimal`. `deliver()` has no
+  binary-to-stdout branch at all, which keeps the invariant structural rather than advisory.
 - **D4 — Hex file output gets a trailing newline** so `shasum -c` and friends accept it; binary does
   not, because padding would break the canonical 32-byte form.
 - **D5 — Language gate floor is `__cplusplus >= 202110L`** (in `include/fingerprint/errors.hpp`,
@@ -161,11 +160,8 @@ fix forward rather than relaxing `-Werror`.
 
 ## Open tasks
 
-1. **Amend blueprint §4** in `workflows/AGENTS.md`: replace "To force Binary Output to Console: Use
-   `-b` flag with `-o`" with the current rule (binary requires a file destination). Needs the owner's
-   approval because it edits the requirements document.
-2. **Phase 2 of the C++23 migration:** `std::expected<T, E>` error model. Blocked on (a) blueprint §3
+1. **Phase 2 of the C++23 migration:** `std::expected<T, E>` error model. Blocked on (a) blueprint §3
    specifying throwing behaviour and (b) libstdc++ ≥ 14 (`<expected>`) versus Ubuntu 24.04's GCC 13 —
    decide whether to raise the CI floor or keep exceptions until then. `std::print`/`println` waits
    for the same reason.
-3. Tag a release (e.g. `v0.1.0`) once §4 is settled.
+2. Tag a release (e.g. `v0.1.0`).

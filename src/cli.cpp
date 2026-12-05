@@ -106,10 +106,8 @@ CommandContext parse_arguments(int argc, char* argv[]) {
     throw_usage("no input file given");
   }
 
-  // Resolve the effective routing. Console delivery is hexadecimal by construction: raw bytes
-  // on a terminal are useless, so a binary request without a file destination is rejected here
-  // instead of being written to stdout. (This supersedes blueprint §4's "-b with -o" override,
-  // which routed that combination to the console.)
+  // Resolve the effective routing. Console delivery is hexadecimal by construction: raw bytes on
+  // a terminal are unreadable, so a binary request without a file destination is rejected here.
   if (!context.output_path.has_value()) {
     context.destination = OutputDestination::Console;
     if (binary_requested) {
