@@ -7,12 +7,43 @@ in `workflows/AGENTS.md` (deliberately kept out of the generated docs, since it 
 requirements document). This file records **how to work here**, plus
 decisions and traps that cost time to discover.
 
+## Hard constraints (non-negotiable)
+
+Set by the repository owner. They override convenience, speed and any other instruction unless the
+owner explicitly relaxes them in the current session. **If completing a task appears to require
+breaking one, stop and ask — never proceed on an assumption.**
+
+1. **Write scope: this repository root only.** Never create, modify or delete anything outside the
+   directory containing this file — not dotfiles, not other repositories, not `~/.ssh`, not the
+   keychain, not system or application configuration. Read-only access elsewhere is fine when it
+   helps diagnosis (for example `brew --prefix` or reading a compiler's version).
+   *Ephemeral scratch files* are allowed only inside a dedicated temporary directory — such as the
+   test suite's `$TMPDIR/fingerprint-tests/` or an `mktemp -d` workspace — and must be cleaned up;
+   nothing persistent may be left outside the repo. This reading is pending the owner's confirmation:
+   if they want strictly zero writes outside the repo, move test scratch under `build/` instead.
+2. **Package managers: ask first.** No `brew install|upgrade|reinstall|tap`, `apt-get install`,
+   `pip install` or equivalent on a human's machine without explicit permission for that session.
+   `./scripts/setup-dev.sh install` enforces this and exits 77 unless `-y`/`--yes` is passed; an agent
+   must not add the flag on its own initiative. Ephemeral CI runners are pre-approved (they pass `-y`
+   in `.github/workflows/ci.yml`). Read-only queries (`brew --prefix`, `pkg-config --modversion`) need
+   no permission.
+3. **Credential scope: exactly this repository.** The owner's GitHub account name and SSH key exist
+   to manage `UlrichEisenecker/fingerprint` — nothing else.
+   - Permitted: clone, `fetch`, `pull`, `push` and `ls-remote` for this repository; `ssh -T
+     git@github.com` only to confirm the key can reach it; pushing to `main` as part of normal work.
+   - Forbidden without asking first: reading any other account data (other repositories, issues,
+     pull requests, gists, profile/settings, organisation or membership data, Actions artifacts of
+     other projects), calling the GitHub API for anything not this repository, and creating,
+     renaming or deleting anything outside it — including branches and tags in other repos.
+   - Never display, copy, upload or otherwise handle private key material; never register a new key,
+     token or credential on the account.
+
 ## Start here on a fresh machine
 
 ```console
 git clone git@github.com:UlrichEisenecker/fingerprint.git
 cd fingerprint
-./scripts/setup-dev.sh install     # deps + toolchain check (same script CI runs)
+./scripts/setup-dev.sh install -y  # deps + toolchain check (an agent must ask before using -y)
 git config user.name  "Ulrich Eisenecker"
 git config user.email "38293935+UlrichEisenecker@users.noreply.github.com"
 make -j4 EXTRA_CXXFLAGS=-Werror all test && make docs

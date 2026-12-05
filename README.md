@@ -20,8 +20,12 @@ OpenSSL (≥ 3.x, tested with 4.1) and
 Get the dependencies (macOS via Homebrew, Debian/Ubuntu via apt — this is also what CI runs):
 
 ```console
-./scripts/setup-dev.sh install     # then prints a toolchain check; use `check` to only verify
+./scripts/setup-dev.sh install -y  # installs deps, then prints a toolchain check
+./scripts/setup-dev.sh check       # verify only, changes nothing
 ```
+
+The `-y` is required because installing packages changes machine state; an automated agent must ask
+the owner before adding it (see [AGENTS.md](AGENTS.md), *Hard constraints*).
 
 ```console
 make            # -> build/fingerprint
@@ -147,3 +151,7 @@ builds with `-Werror`, runs the Catch2 suite, verifies the digest against the pl
 on the same machine or a new one. It holds the setup commands, the pre-commit verification checklist,
 the invariants that must not break, the decision log behind non-obvious code (including where we
 deliberately deviate from the blueprint), and platform gotchas that cost time to rediscover.
+
+It opens with **Hard constraints** set by the owner — write access limited to this repository root,
+package-manager changes only after asking, and credentials usable for exactly this repository. Those
+rules bind any agent working here.

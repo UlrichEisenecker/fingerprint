@@ -2,22 +2,44 @@
 #
 # Install or verify the dependencies of `fingerprint`.
 #
-#   ./scripts/setup-dev.sh install   # install what is missing (idempotent)
-#   ./scripts/setup-dev.sh check     # only report what is present / missing
+#   ./scripts/setup-dev.sh install [-y]   # install what is missing (idempotent)
+#   ./scripts/setup-dev.sh check          # only report what is present / missing
 #
 # Supports macOS (Homebrew) and Debian/Ubuntu (apt). GitHub Actions calls this same
 # script, so the dependency list exists in exactly one place.
+#
+# CONSENT GATE: `install` changes machine state outside this repository (package manager),
+# so it refuses to run without -y / --yes. A human operator can pass that flag freely; an AI
+# agent must first obtain the user's explicit permission (see AGENTS.md, "Hard constraints").
+# CI runners are ephemeral and therefore pre-approve it with -y. Exit code 77 = consent needed.
 
 set -euo pipefail
 
-MODE="${1:-install}"
-case "$MODE" in
-  install | check) ;;
-  *)
-    echo "usage: $0 [install|check]" >&2
-    exit 64
-    ;;
-esac
+ASSUME_YES="${FINGERPRINT_SETUP_ASSUME_YES:-0}"
+MODE=""
+for argument in "$@"; do
+  case "$argument" in
+    -y | --yes) ASSUME_YES=1 ;;
+    install | check) MODE="$argument" ;;
+    *)
+      echo "usage: $0 [install|check] [-y]" >&2
+      exit 64
+      ;;
+  esac
+done
+MODE="${MODE:-install}"
+
+if [ "$MODE" = install ] && [ "$ASSUME_YES" != 1 ]; then
+  cat >&2 <<'CONSENT'
+This installs system packages (Homebrew formulae or apt packages), which changes state outside
+this repository.
+
+  - Human operator: re-run with -y (or --yes) to proceed.
+  - AI agent: do NOT add the flag on your own initiative. Ask the user for explicit permission,
+    and only re-run with -y after they agree.
+CONSENT
+  exit 77
+fi
 
 SUDO=""
 if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
