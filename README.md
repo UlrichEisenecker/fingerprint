@@ -14,6 +14,12 @@ the [C++23 compatibility matrix](docs/CPP23-COMPATIBILITY.md).
 orchestrated by [Ulrich Eisenecker](https://github.com/UlrichEisenecker) — see the *Authorship,
 provenance and license* section below.
 
+**Purpose.** This repository illustrates how both code **and** documentation are created with locally
+executed large language models. The working rule is that not a single line is written by hand: every
+desired change — feature, fix, test, comment or document — is requested from an LLM and carried out by
+it, while the human supplies intent, judgement and review. The `fingerprint` CLI is the artefact; the
+process that produced it is the subject.
+
 ```console
 $ fingerprint README.md
 9f2c1d...e7a0            # 64-character hex digest on stdout
@@ -170,6 +176,9 @@ by [Ulrich Eisenecker](https://github.com/UlrichEisenecker)**. He defined the re
 between the designs that were proposed, reviewed every change and is responsible for the result.
 The same statement appears in [`NOTICE`](NOTICE) and as a one-line header in every source file and
 script; git history records the individual steps.
+
+Consistent with the *Purpose* statement above, no line in this repository was typed manually — including
+this sentence.
 
 OpenSSL and Catch2 are third-party components under their own licences. The project itself is licensed
 under the [Apache License, Version 2.0](LICENSE).

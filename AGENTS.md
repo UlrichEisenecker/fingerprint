@@ -47,6 +47,26 @@ breaking one, stop and ask — never proceed on an assumption.**
      provenance where it fits naturally.
    - Do not remove, shorten or weaken these notices. Commits may carry the trailer
      `Assisted-by: locally executed LLM, orchestrated by Ulrich Eisenecker`.
+5. **Every change is made by an LLM.** This repository demonstrates that workflow, so nobody hand-edits
+   its files: the owner states what should change and an agent performs it — code, tests, docs and
+   commit messages alike. If you notice content that appears to have been edited by hand (for example a
+   commit whose author is human with real diffs), say so rather than quietly continuing; the "not a
+   single line manually" claim has to stay true.
+
+## Repository description (GitHub "About")
+
+Canonical text for the repository's About field, kept here so it survives machine changes:
+
+> SHA-256 file fingerprint CLI in C++23. This repository demonstrates code and documentation creation
+> with locally executed LLMs: not a single line is written by hand — every change is requested from and
+> performed by an LLM, instructed and orchestrated by &#64;UlrichEisenecker.
+
+(The handle is written as the HTML entity `&#64;` because Doxygen treats a leading `@` as a command;
+both GitHub and the generated docs render it as `@UlrichEisenecker`.)
+
+Applying it requires the GitHub web UI or a repo-scoped token that the owner supplies; the SSH key used
+for `git push` cannot call the REST API. Do not go looking for other credentials to do this (constraint
+3) — ask instead.
 
 ## Start here on a fresh machine
 
