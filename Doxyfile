@@ -1,9 +1,11 @@
 # Doxygen configuration for the fingerprint utility (`make docs`).
 PROJECT_NAME           = "fingerprint"
-PROJECT_BRIEF          = "SHA-256 file fingerprint utility (C++20)"
+PROJECT_BRIEF          = "SHA-256 file fingerprint utility (C++23)"
 OUTPUT_DIRECTORY       = doc
 
-INPUT                  = include src README.md
+# README.md is the landing page; AGENTS.md keeps the contributor/agent working notes
+# in the same generated documentation set.
+INPUT                  = include src README.md AGENTS.md
 FILE_PATTERNS          = *.hpp *.cpp *.md
 RECURSIVE              = YES
 USE_MDFILE_AS_MAINPAGE = README.md

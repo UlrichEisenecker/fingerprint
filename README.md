@@ -17,6 +17,12 @@ OpenSSL (≥ 3.x, tested with 4.1) and
 [Catch2 v3](https://github.com/catchorg/Catch2) for the tests; Doxygen is needed only for
 `make docs`.
 
+Get the dependencies (macOS via Homebrew, Debian/Ubuntu via apt — this is also what CI runs):
+
+```console
+./scripts/setup-dev.sh install     # then prints a toolchain check; use `check` to only verify
+```
+
 ```console
 make            # -> build/fingerprint
 make test       # builds and runs the Catch2 unit suite
@@ -134,3 +140,10 @@ matrix of **ubuntu-24.04 / GCC + libstdc++** and **macOS 15 / Apple clang + libc
 builds with `-Werror`, runs the Catch2 suite, verifies the digest against the platform's own
 `sha256sum` / `shasum -a 256`, and generates the API documentation (the Doxyfile sets
 `WARN_AS_ERROR = YES`, so a missing doc comment fails the build).
+
+## Continuing the work
+
+[AGENTS.md](AGENTS.md) is the working notes file for agents and contributors resuming this project —
+on the same machine or a new one. It holds the setup commands, the pre-commit verification checklist,
+the invariants that must not break, the decision log behind non-obvious code (including where we
+deliberately deviate from the blueprint), and platform gotchas that cost time to rediscover.

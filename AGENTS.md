@@ -1,0 +1,140 @@
+# AGENTS.md — working notes for continuing this project
+
+Audience: AI agents and humans resuming work on `fingerprint`, possibly on a different machine.
+Everything needed to be productive is either in this repository or reproducible from the commands
+below. User-facing behaviour is documented in [README.md](README.md); the original requirements are
+in `workflows/AGENTS.md` (deliberately kept out of the generated docs, since it is a historical
+requirements document). This file records **how to work here**, plus
+decisions and traps that cost time to discover.
+
+## Start here on a fresh machine
+
+```console
+git clone git@github.com:UlrichEisenecker/fingerprint.git
+cd fingerprint
+./scripts/setup-dev.sh install     # deps + toolchain check (same script CI runs)
+git config user.name  "Ulrich Eisenecker"
+git config user.email "38293935+UlrichEisenecker@users.noreply.github.com"
+make -j4 EXTRA_CXXFLAGS=-Werror all test && make docs
+```
+
+Notes:
+
+- `.git/config` is not cloned, so the identity must be set again (repo-local commands above match
+  the existing commits and keep GitHub attribution intact).
+- The remote deliberately uses **SSH** (`git@github.com:...`): HTTPS cannot authenticate from a
+  non-interactive shell until a credential is stored in the keychain. The machine needs an SSH key
+  registered with the GitHub account; `ssh -T git@github.com` verifies.
+- Tested toolchains: Apple clang 21 (libc++), Homebrew clang 23 (libc++), Homebrew GCC 16
+  (libstdc++). Minimums: Apple clang 16+, LLVM clang 18+, GCC 13+.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Build binary | `make` → `build/fingerprint` |
+| Unit tests | `make test` (Catch2 v3, currently 24 cases / 173 assertions) |
+| API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`) |
+| Pick compiler | `make CXX=g++-16 …` |
+| Warnings as errors | `make EXTRA_CXXFLAGS=-Werror …` (what CI does) |
+| Clean | `make clean` |
+
+## Definition of done — run all of this before committing and pushing
+
+```console
+make clean
+make -j4 EXTRA_CXXFLAGS=-Werror all test     # must be warning-free AND all tests pass
+make docs                                     # must exit 0 with empty stderr
+./build/fingerprint <file> | tee /tmp/a       # cross-check against the platform tool:
+shasum -a 256 <file>                          #   (Linux: sha256sum) — digests must match
+```
+
+Then commit with an imperative subject and a body that explains *why*, and push `main`. CI runs the
+same gates on ubuntu-24.04/GCC and macos-15/Apple clang; a red build is fixed forward immediately.
+
+## Invariants — do not break these
+
+1. **Console output is hexadecimal only.** There must be no code path that writes binary data to
+   stdout (`deliver()` in `src/main.cpp` has no such branch by design). `-b` without `-o` stays a
+   usage error, exit 1. See decision D3.
+2. **File formats are byte-exact:** hex output = 64 lowercase hex chars + one trailing newline;
+   binary output = exactly 32 bytes, no padding. `write_output_file()` validates payload size/form
+   *before* creating the file.
+3. **Exit-code taxonomy** (`fingerprint::ExitCode`): 0 success, 1 usage, 2 input, 3 output,
+   4 hashing, 5 unexpected. Keep them stable — scripts and CI depend on them.
+4. **Blueprint §3 function names stay:** `calculate_fingerprint`, `digest_to_hex_string`,
+   `read_input_file`, `write_output_file`, `parse_arguments`, `shutdown_and_report`.
+5. **Layering (blueprint §2):** presentation (`cli`) → orchestration (`main`) → service
+   (`crypto`, `io`). Service code must not print; only `cli.cpp`/`main.cpp` touch the console.
+6. **Every public declaration needs Doxygen `@brief`/`@param`/`@return`** — warnings are errors.
+
+## Decision log (why the code looks like this)
+
+- **D1 — `read_input_file()` returns an owning `std::ifstream` by move**, not the blueprint's
+  `std::istream&`: a reference to a callee-owned stream dangles. Documented in `io.hpp`.
+- **D2 — `-o` alone means *binary into the file*.** The parser tracks "was `-b` explicitly given?"
+  separately from the binary format that `-o` implies; conflating them once made plain `-o` print to
+  stdout instead of writing the file (caught by `tests/test_cli.cpp`).
+- **D3 — Binary-to-console output was removed entirely** (supersedes blueprint §4's "`-b` with `-o`
+  forces binary to console"). Raw bytes on a terminal are unreadable, so `-b` is now only a format
+  selector that requires `-o`; violating it yields exit 1 with
+  `binary output requires '-o <path>': console output is always hexadecimal`. The blueprint's §4
+  bullet still states the old rule — see Open tasks.
+- **D4 — Hex file output gets a trailing newline** so `shasum -c` and friends accept it; binary does
+  not, because padding would break the canonical 32-byte form.
+- **D5 — Language gate floor is `__cplusplus >= 202110L`** (in `include/fingerprint/errors.hpp`,
+  included by every header). Clang and GCC ≥ 15 report `202302L` in C++23 mode, but **GCC 12–14
+  still report `202110L` there**; all C++20 modes report `202002L`. Using `202302L` would break the
+  Linux CI runner. Verify with: `c++ -std=c++20 -Iinclude -fsyntax-only src/errors.cpp` → must fail
+  with the gate message.
+- **D6 — Catch2 include dirs are always `-isystem`.** The Makefile prefers `pkg-config
+  catch2-with-main` and rewrites its `-I…` to `-isystem …`; otherwise Apple clang in C++23 mode
+  reports Catch2's internal `__COUNTER__` use as `-Wc2y-extensions`, which `-Werror` turns into a
+  build failure. Fallback path (`BREW_PREFIX/include`, else `/usr/local`) still links on Debian/Ubuntu
+  because their packages install into default search dirs.
+- **D7 — Makefile only, no CMake** (blueprint §1). GNU Make 3.81 ships with macOS, so there is no
+  `.RECIPEPREFIX`: recipes need real TAB characters, and `build/` + `build/tests` need explicit
+  rules because they are order-only prerequisites.
+
+## Environment gotchas (macOS especially)
+
+- Homebrew's `catch2*.pc` live in `$(brew --prefix)/share/pkgconfig`, **not** `lib/pkgconfig`;
+  `openssl.pc` is in `lib/pkgconfig`. Both dirs are on pkg-config's default search path, so no
+  `PKG_CONFIG_PATH` fiddling is required.
+- BSD grep has no `-P` and no `\b`/`\s`; use POSIX classes (`[[:space:]]`, `[[:<:]]`).
+- zsh globs bare `-?`, so test the help flag as `"$BIN" '-?'`.
+- `PIPESTATUS` is bash-only (zsh uses lowercase `pipestatus`) — don't trust pipeline exit codes in
+  ad-hoc shell checks; write to a file and check `$?`.
+- `/usr/bin/{gcc,g++,cc,c++}` are Apple clang shims. A real GCC is available as `gcc-16`/`g++-16`
+  after `brew install gcc`; note that Homebrew's Catch2 static libs were built against libc++, so
+  link tests with libstdc++ may fail for ABI reasons — use `g++-16 -fsyntax-only` for portability
+  checks.
+
+## Test-suite conventions (Catch2 v3.16)
+
+- String matchers: include `<catch2/matchers/catch_matchers_string.hpp>` and call
+  `Catch::Matchers::ContainsSubstring(...)` — plain `Catch::Contains` no longer exists in v3.
+- Avoid the most-vexing-parse in helpers: write `std::istringstream stream{std::string(text)};`.
+- Filesystem tests use a self-cleaning `TempDir` under `temp_directory_path()/fingerprint-tests/`;
+  never write into the repository.
+- Digest expectations are canonical NIST vectors (empty input, `"abc"`, one million `'a'`s) — keep
+  them byte-exact rather than copying whatever OpenSSL prints.
+
+## CI (`.github/workflows/ci.yml`)
+
+Matrix: `ubuntu-24.04` + `g++`/libstdc++, and `macos-15` + Apple clang/libc++. Steps: dependency
+script → `-Werror` build → unit tests → end-to-end digest compared against the platform's own
+`sha256sum` / `shasum -a 256` → docs. Known gap: GCC 13 (the Ubuntu runner default) is not
+installable here, so only GCC 16 was verified locally; if an older libstdc++ surfaces a new warning,
+fix forward rather than relaxing `-Werror`.
+
+## Open tasks
+
+1. **Amend blueprint §4** in `workflows/AGENTS.md`: replace "To force Binary Output to Console: Use
+   `-b` flag with `-o`" with the current rule (binary requires a file destination). Needs the owner's
+   approval because it edits the requirements document.
+2. **Phase 2 of the C++23 migration:** `std::expected<T, E>` error model. Blocked on (a) blueprint §3
+   specifying throwing behaviour and (b) libstdc++ ≥ 14 (`<expected>`) versus Ubuntu 24.04's GCC 13 —
+   decide whether to raise the CI floor or keep exceptions until then. `std::print`/`println` waits
+   for the same reason.
+3. Tag a release (e.g. `v0.1.0`) once §4 is settled.
