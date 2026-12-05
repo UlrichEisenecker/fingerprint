@@ -16,3 +16,5 @@ EXTRACT_ALL            = NO
 WARN_IF_UNDOCUMENTED   = YES
 WARN_NO_PARAMDOC       = YES
 QUIET                  = YES
+# Documentation warnings fail the build, locally and in CI (`make docs`).
+WARN_AS_ERROR          = YES

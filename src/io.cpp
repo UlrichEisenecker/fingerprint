@@ -5,9 +5,12 @@
  */
 #include "fingerprint/io.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <fstream>
+#include <ranges>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 #include "fingerprint/crypto.hpp"
@@ -22,19 +25,15 @@ std::string system_reason() { return std::error_code(errno, std::generic_categor
   throw FingerprintError(ErrorStage::Output, ExitCode::OutputError, message);
 }
 
-bool is_hex_payload(const std::string& content) {
-  if (content.size() != kHexDigestSize) {
-    return false;
-  }
-  for (const char character : content) {
-    const bool digit = (character >= '0' && character <= '9');
-    const bool lower_hex_letter = (character >= 'a' && character <= 'f');
-    const bool upper_hex_letter = (character >= 'A' && character <= 'F');
-    if (!digit && !lower_hex_letter && !upper_hex_letter) {
-      return false;
-    }
-  }
-  return true;
+constexpr bool is_hex_character(char character) noexcept {
+  const bool digit = (character >= '0' && character <= '9');
+  const bool lower_hex_letter = (character >= 'a' && character <= 'f');
+  const bool upper_hex_letter = (character >= 'A' && character <= 'F');
+  return digit || lower_hex_letter || upper_hex_letter;
+}
+
+bool is_hex_payload(std::string_view content) {
+  return content.size() == kHexDigestSize && std::ranges::all_of(content, is_hex_character);
 }
 
 }  // namespace

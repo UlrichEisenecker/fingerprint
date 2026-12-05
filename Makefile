@@ -5,21 +5,38 @@
 #   make docs       generate Doxygen HTML into doc/html
 #   make clean      remove all generated artefacts
 
+# Language level: C++23 (blueprint §1 "migration path to C++23" — completed for the
+# toolchain and library features that are available on both libstdc++ >= 13 and libc++;
+# see README "C++23 status" for what is deliberately deferred).
 CXX      ?= clang++
-CXXSTD   ?= -std=c++20
+CXXSTD   ?= -std=c++23
 WARNINGS := -Wall -Wextra -Wpedantic
+# Set by CI to promote warnings into errors: make EXTRA_CXXFLAGS=-Werror
+EXTRA_CXXFLAGS ?=
 
 PKG_CONFIG     ?= pkg-config
 OPENSSL_CFLAGS := $(shell $(PKG_CONFIG) --cflags openssl)
 OPENSSL_LIBS   := $(shell $(PKG_CONFIG) --libs openssl)
 
-# Catch2 v3 is keg-only on Homebrew, so point at the prefix explicitly.
-BREW_PREFIX  ?= $(shell brew --prefix 2>/dev/null || echo /opt/homebrew)
-CATCH_CFLAGS := -isystem $(BREW_PREFIX)/include
-CATCH_LIBS   := -L$(BREW_PREFIX)/lib -lCatch2Main -lCatch2
+
+# Catch2 v3: prefer pkg-config (Linux distro packages), fall back to Homebrew's
+# keg-only prefix on macOS.
+CATCH_VIA_PKGCONFIG := $(shell $(PKG_CONFIG) --exists catch2-with-main 2>/dev/null && echo yes)
+ifeq ($(CATCH_VIA_PKGCONFIG),yes)
+  # Rewrite -I to -isystem so Catch2's own headers (it uses __COUNTER__, which Apple
+  # clang flags as a C2y extension under -Wpedantic) never pollute our build.
+  CATCH_CFLAGS := $(patsubst -I%,-isystem %,$(shell $(PKG_CONFIG) --cflags catch2-with-main))
+  CATCH_LIBS   := $(shell $(PKG_CONFIG) --libs catch2-with-main)
+else
+  # No pkg-config metadata: use Homebrew's keg-only prefix on macOS, a conventional
+  # /usr/local install elsewhere (e.g. a source-built Catch2 in CI).
+  BREW_PREFIX  ?= $(shell brew --prefix 2>/dev/null || echo /usr/local)
+  CATCH_CFLAGS := -isystem $(BREW_PREFIX)/include
+  CATCH_LIBS   := -L$(BREW_PREFIX)/lib -lCatch2Main -lCatch2
+endif
 
 CPPFLAGS += -Iinclude $(OPENSSL_CFLAGS)
-CXXFLAGS += $(CXXSTD) $(WARNINGS) -O2 -g
+CXXFLAGS += $(CXXSTD) $(WARNINGS) -O2 -g $(EXTRA_CXXFLAGS)
 
 BUILD    := build
 BIN      := $(BUILD)/fingerprint

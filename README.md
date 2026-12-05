@@ -3,6 +3,8 @@
 Command-line tool that computes a collision-resistant SHA-256 fingerprint of a file's
 contents, implementing the blueprint in `workflows/AGENTS.md`.
 
+[![CI](https://github.com/UlrichEisenecker/fingerprint/actions/workflows/ci.yml/badge.svg)](https://github.com/UlrichEisenecker/fingerprint/actions/workflows/ci.yml)
+
 ```console
 $ fingerprint README.md
 9f2c1d...e7a0            # 64-character hex digest on stdout
@@ -10,19 +12,31 @@ $ fingerprint README.md
 
 ## Build and test
 
-Requires a C++20 compiler (tested with Homebrew clang 23), GNU Make, OpenSSL
-(≥ 3.x, tested with 4.1) and [Catch2 v3](https://github.com/catchorg/Catch2) for the tests.
+Requires a **C++23** compiler (Apple clang 16+, LLVM clang 18+, or GCC 13+), GNU Make,
+OpenSSL (≥ 3.x, tested with 4.1) and
+[Catch2 v3](https://github.com/catchorg/Catch2) for the tests; Doxygen is needed only for
+`make docs`.
 
 ```console
 make            # -> build/fingerprint
 make test       # builds and runs the Catch2 unit suite
-make docs       # Doxygen HTML in doc/html
+make docs       # Doxygen HTML in doc/html (warnings are errors)
 make clean
 ```
 
-On Apple Silicon the Makefile resolves Homebrew's keg-only prefixes via
-`brew --prefix`; override with `make BREW_PREFIX=/usr/local` if needed. OpenSSL flags come
-from `pkg-config openssl`.
+Useful knobs:
+
+```console
+make CXX=g++-16                       # pick a compiler
+make EXTRA_CXXFLAGS=-Werror           # treat warnings as errors (what CI does)
+make BREW_PREFIX=/usr/local           # override the Homebrew prefix used for Catch2
+```
+
+Dependency discovery: OpenSSL flags come from `pkg-config openssl`; Catch2 is looked up via
+`pkg-config catch2-with-main` first (Linux distro packages and current Homebrew bottles) and
+falls back to `-isystem $(BREW_PREFIX)/include` / `-L$(BREW_PREFIX)/lib`. Third-party include
+directories are always passed as `-isystem`, so Catch2's own headers cannot add warnings to our
+build. On Apple Silicon the keg-only prefix is resolved through `brew --prefix`.
 
 ## Usage contract (blueprint §4)
 
@@ -81,7 +95,7 @@ the blueprint's `std::istream&`, because a reference to a callee-owned stream wo
 ```console
 $ make test
 ...
-All tests passed (N assertions in 18 test cases)
+All tests passed (164 assertions in 24 test cases)
 ```
 
 - `tests/test_crypto.cpp` — canonical SHA-256 vectors (empty input, `"abc"`, one million `'a'`s),
@@ -89,3 +103,30 @@ All tests passed (N assertions in 18 test cases)
 - `tests/test_io.cpp` — opening files, typed errors for missing/uncreatable paths, empty-file
   handling, exact byte counts written per mode.
 - `tests/test_cli.cpp` — every routing row above, help flags, usage-error taxonomy, report text.
+
+## C++23 status
+
+The blueprint's baseline is C++20 with a "migration path to C++23". The toolchain now builds at
+`-std=c++23`, and `include/fingerprint/errors.hpp` carries a single project-wide language gate so
+an older compiler fails with one readable message instead of a cascade.
+
+Adopted (available on both libstdc++ ≥ 13 and libc++):
+
+- `std::to_underlying` — scoped enum → exit status, in place of `static_cast<int>`.
+- `std::ranges::all_of` — hex payload validation in `src/io.cpp`.
+- `-Werror` is one flag away (`make EXTRA_CXXFLAGS=-Werror`) and CI runs with it on every push.
+
+Deliberately deferred, with the reason:
+
+| Feature | Why not yet |
+|---|---|
+| `std::expected<T, E>` error model | Blueprint §3 specifies "throws on read error"; switching return types is an API change that deserves its own step (and a toolchain floor of libstdc++ ≥ 14 — Ubuntu 24.04 ships 13). |
+| `std::print` / `std::println` for diagnostics | `<print>` is missing from libstdc++ ≤ 14, so it would force a non-distro toolchain in CI for cosmetic gain; iostreams stay. |
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `main`, pull requests and manual dispatch, over a
+matrix of **ubuntu-24.04 / GCC + libstdc++** and **macOS 15 / Apple clang + libc++**. Each job:
+builds with `-Werror`, runs the Catch2 suite, verifies the digest against the platform's own
+`sha256sum` / `shasum -a 256`, and generates the API documentation (the Doxyfile sets
+`WARN_AS_ERROR = YES`, so a missing doc comment fails the build).

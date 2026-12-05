@@ -12,6 +12,17 @@
 #include <stdexcept>
 #include <string>
 
+// Project-wide language gate (single source of truth for the C++23 requirement).
+// Every header includes this one, so an old toolchain fails here with a readable
+// message instead of dozens of confusing diagnostics further down.
+//
+// The floor is 202110L rather than 202302L on purpose: Clang and GCC >= 15 report
+// 202302L in C++23 mode, but GCC 12-14 still report 202110L there. C++20 mode reports
+// 202002L everywhere, so this threshold accepts every C++23 compiler and rejects C++20.
+#if !defined(__cplusplus) || __cplusplus < 202110L
+#error "fingerprint requires C++23: build with -std=c++23 (or newer). See README, section 'C++23 status'."
+#endif
+
 namespace fingerprint {
 
 /// Process exit codes. 0 means success; every other value is a distinct failure.

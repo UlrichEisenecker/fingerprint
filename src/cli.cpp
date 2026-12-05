@@ -9,6 +9,7 @@
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace fingerprint {
 namespace {
@@ -155,8 +156,10 @@ int shutdown_and_report(const ErrorContext& context) noexcept {
     // Diagnostics must never fail the shutdown path.
   }
 
-  const int code = static_cast<int>(context.code);
-  return (code == static_cast<int>(ExitCode::Success)) ? static_cast<int>(ExitCode::UnexpectedError) : code;
+  // std::to_underlying (C++23) states the intent explicitly: map a scoped enum to its
+  // underlying integer for the process exit status.
+  const int code = std::to_underlying(context.code);
+  return (code == std::to_underlying(ExitCode::Success)) ? std::to_underlying(ExitCode::UnexpectedError) : code;
 }
 
 }  // namespace fingerprint

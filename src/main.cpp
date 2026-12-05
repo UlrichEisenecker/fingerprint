@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <utility>
 
 #include "fingerprint/cli.hpp"
 #include "fingerprint/crypto.hpp"
@@ -43,7 +44,7 @@ int run(int argc, char* argv[]) {
   if (context.action == Action::ShowHelp) {
     std::cout << usage_string(context.program_name);
     std::cout.flush();
-    return static_cast<int>(ExitCode::Success);
+    return std::to_underlying(ExitCode::Success);
   }
 
   std::ifstream input = read_input_file(context.input_path);
@@ -56,7 +57,7 @@ int run(int argc, char* argv[]) {
   }
 
   deliver(context, digest);
-  return static_cast<int>(ExitCode::Success);
+  return std::to_underlying(ExitCode::Success);
 }
 
 }  // namespace

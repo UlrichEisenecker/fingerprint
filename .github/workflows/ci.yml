@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-docs:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Linux / GCC + libstdc++
+            os: ubuntu-24.04
+            cxx: g++
+          - label: macOS / Apple clang + libc++
+            os: macos-15
+            cxx: clang++
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          # `catch2` and `libcatch2-dev` are the same upstream project split differently
+          # across releases, so install whichever the release provides.
+          for pkg in libssl-dev pkg-config doxygen catch2 libcatch2-dev; do
+            sudo apt-get install -y --no-install-recommends "$pkg" \
+              || echo "skipping '$pkg' (not available on this release)"
+          done
+          if ! ls /usr/include/catch2/catch_test_macros.hpp >/dev/null 2>&1 \
+             && ! pkg-config --exists catch2-with-main; then
+            echo "::error::Catch2 v3 headers were not installed"
+            exit 1
+          fi
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install openssl catch2 pkg-config doxygen
+
+      - name: Show toolchain
+        run: |
+          ${{ matrix.cxx }} --version | head -1
+          make --version | head -1
+          echo "doxygen $(doxygen --version)"
+          echo "openssl $(pkg-config --modversion openssl)"
+
+      - name: Build (warnings are errors)
+        run: make -j"$(getconf _NPROCESSORS_ONLN)" CXX=${{ matrix.cxx }} EXTRA_CXXFLAGS=-Werror all
+
+      - name: Unit tests
+        run: make test CXX=${{ matrix.cxx }}
+
+      - name: End-to-end digest must match the system SHA-256 tool
+        run: |
+          set -euo pipefail
+          printf 'hello fingerprint\n' > sample.txt
+          mine=$(./build/fingerprint sample.txt)
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            ref=$(sha256sum sample.txt | cut -d' ' -f1)
+          else
+            ref=$(shasum -a 256 sample.txt | cut -d' ' -f1)
+          fi
+          echo "fingerprint: $mine"
+          echo "reference:   $ref"
+          test "$mine" = "$ref" || { echo "::error::digest mismatch"; exit 1; }
+
+      - name: API documentation (Doxyfile sets WARN_AS_ERROR=YES)
+        run: make docs

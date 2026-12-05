@@ -165,12 +165,12 @@ TEST_CASE("shutdown_and_report prints a prefixed message and returns the exit co
   CaptureCerr captured;
 
   const ErrorContext usage_error{ErrorStage::ArgumentParsing, ExitCode::UsageError, "no input file given"};
-  CHECK(shutdown_and_report(usage_error) == static_cast<int>(ExitCode::UsageError));
+  CHECK(shutdown_and_report(usage_error) == std::to_underlying(ExitCode::UsageError));
   CHECK_THAT(captured.text(), Catch::Matchers::ContainsSubstring("fingerprint: usage: no input file given"));
   CHECK_THAT(captured.text(), Catch::Matchers::ContainsSubstring("Try 'fingerprint -help'"));
 
   const ErrorContext input_error{ErrorStage::Input, ExitCode::InputError, "cannot open 'x'"};
-  CHECK(shutdown_and_report(input_error) == static_cast<int>(ExitCode::InputError));
+  CHECK(shutdown_and_report(input_error) == std::to_underlying(ExitCode::InputError));
 }
 
 TEST_CASE("to_error_context preserves stage, code and message") {
