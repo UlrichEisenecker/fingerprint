@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 // Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 /**
  * @file test_crypto.cpp

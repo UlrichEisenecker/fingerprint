@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
 # Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 #
 # Install or verify the dependencies of `fingerprint`.

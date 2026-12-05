@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
 # Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 #
 # Probe a C++23 toolchain for the language and library features this project uses or
