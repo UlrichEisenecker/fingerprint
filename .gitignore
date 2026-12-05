@@ -76,3 +76,8 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Local probe / verification scratch output
+probe.md
+probe.txt
+cxx23-probe-*.md
