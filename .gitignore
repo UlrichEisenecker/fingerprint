@@ -1,3 +1,15 @@
+# Build artefacts (project-specific)
+build/
+doc/
+html/
+
+# OS / editor noise
+.DS_Store
+*.swp
+
+# --- From GitHub's C++ template (origin/main), with `Makefile` removed: this
+# --- project's Makefile is hand-written source, not a generated file.
+
 # Prerequisites
 *.d
 
@@ -47,7 +59,6 @@ cmake-build-*/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
-Makefile
 install_manifest.txt
 compile_commands.json
 
@@ -55,7 +66,6 @@ compile_commands.json
 *.tmp
 *.log
 *.bak
-*.swp
 
 # vcpkg
 vcpkg_installed/

@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: MIT
+/**
+ * @file cli.cpp
+ * @brief Command-line parsing, usage text and the graceful failure sequence.
+ */
+#include "fingerprint/cli.hpp"
+
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <string_view>
+
+namespace fingerprint {
+namespace {
+
+[[noreturn]] void throw_usage(const std::string& message) {
+  throw FingerprintError(ErrorStage::ArgumentParsing, ExitCode::UsageError, message);
+}
+
+bool is_help_flag(std::string_view argument) {
+  return argument == "-?" || argument == "-h" || argument == "-help" || argument == "--help";
+}
+
+/// Strips any directory component so diagnostics echo what the user typed.
+std::string program_name(char* argv_zero) {
+  if (argv_zero == nullptr || std::string_view(argv_zero).empty()) {
+    return "fingerprint";
+  }
+  const std::string base = std::filesystem::path(argv_zero).filename().string();
+  return base.empty() ? std::string(argv_zero) : base;
+}
+
+}  // namespace
+
+ErrorContext to_error_context(const FingerprintError& error) {
+  return ErrorContext{error.stage(), error.exit_code(), error.what()};
+}
+
+CommandContext parse_arguments(int argc, char* argv[]) {
+  CommandContext context;
+  context.program_name = program_name((argc > 0) ? argv[0] : nullptr);
+  bool format_requested = false;
+  bool binary_requested = false;
+
+  for (int index = 1; index < argc; ++index) {
+    const std::string argument = (argv[index] == nullptr) ? std::string() : std::string(argv[index]);
+
+    if (is_help_flag(argument)) {
+      context.action = Action::ShowHelp;
+      return context;  // Help wins immediately, per blueprint §3B.
+    }
+
+    if (argument == "-o" || argument == "--output") {
+      if (index + 1 >= argc) {
+        throw_usage("option '" + argument + "' requires a file path");
+      }
+      const std::string path = (argv[index + 1] == nullptr) ? std::string() : std::string(argv[index + 1]);
+      if (path.empty()) {
+        throw_usage("option '" + argument + "' requires a non-empty file path");
+      }
+      context.output_path = path;
+      ++index;
+      continue;
+    }
+
+    if (argument == "-hex" || argument == "--hex") {
+      if (format_requested && context.format == OutputFormat::Binary) {
+        throw_usage("options '-b' and '-hex' are mutually exclusive");
+      }
+      context.format = OutputFormat::Hex;
+      format_requested = true;
+      continue;
+    }
+
+    if (argument == "-b" || argument == "--binary") {
+      if (format_requested && context.format == OutputFormat::Hex) {
+        throw_usage("options '-b' and '-hex' are mutually exclusive");
+      }
+      context.format = OutputFormat::Binary;
+      format_requested = true;
+      binary_requested = true;
+      continue;
+    }
+
+    if (argument.empty()) {
+      throw_usage("unexpected empty operand");
+    }
+    if (argument == "-") {
+      throw_usage("standard input is not supported; pass a file path");
+    }
+    if (argument.front() == '-') {
+      throw_usage("unknown option '" + argument + "'");
+    }
+
+    if (!context.input_path.empty()) {
+      throw_usage("unexpected extra operand '" + argument + "'");
+    }
+    context.input_path = argument;
+  }
+
+  if (context.action == Action::ShowHelp) {
+    return context;
+  }
+  if (context.input_path.empty()) {
+    throw_usage("no input file given");
+  }
+
+  // Resolve the effective routing (blueprint §4).
+  if (!context.output_path.has_value()) {
+    context.destination = OutputDestination::Console;  // No -o: console, hex unless -b was given.
+  } else if (binary_requested) {
+    // Spec: an explicit "-b with -o" forces binary output to the console, leaving the file untouched.
+    context.format = OutputFormat::Binary;
+    context.destination = OutputDestination::Console;
+    context.binary_console_requested = true;
+  } else {
+    // `-o` alone stores the canonical 32-byte digest; `-hex -o` stores the printable form.
+    if (!format_requested) {
+      context.format = OutputFormat::Binary;
+    }
+    context.destination = OutputDestination::File;
+  }
+
+  return context;
+}
+
+std::string usage_string(const std::string& program_name_value) {
+  const std::string name = program_name_value.empty() ? std::string("fingerprint") : program_name_value;
+  std::string usage;
+  usage += "Usage: " + name + " [options] <input-file>\n\n";
+  usage += "Computes a SHA-256 fingerprint of <input-file>.\n\n";
+  usage += "Options:\n";
+  usage += "  -o, --output <path>   Write the digest to <path> instead of the console.\n";
+  usage += "  -hex, --hex           Force the 64-character hexadecimal form.\n";
+  usage += "  -b, --binary          Force the raw 32-byte binary form.\n";
+  usage += "  -?, -h, -help         Show this help and exit successfully.\n\n";
+  usage += "Output routing (default: hex digest on stdout):\n";
+  usage += "  <no flags>            hex   -> console\n";
+  usage += "  -o <path>             binary-> file\n";
+  usage += "  -hex -o <path>        hex   -> file\n";
+  usage += "  -b -o <path>          binary-> console (the file is not written)\n";
+  usage += "  -b                    binary-> console\n\n";
+  usage += "Exit codes: 0 success, 1 usage, 2 input, 3 output, 4 hashing, 5 unexpected.\n";
+  return usage;
+}
+
+int shutdown_and_report(const ErrorContext& context) noexcept {
+  try {
+    std::cerr << "fingerprint: " << to_string(context.stage) << ": " << context.message << '\n';
+    if (context.code == ExitCode::UsageError) {
+      std::cerr << "Try 'fingerprint -help' for more information.\n";
+    }
+    std::cerr.flush();
+  } catch (...) {
+    // Diagnostics must never fail the shutdown path.
+  }
+
+  const int code = static_cast<int>(context.code);
+  return (code == static_cast<int>(ExitCode::Success)) ? static_cast<int>(ExitCode::UnexpectedError) : code;
+}
+
+}  // namespace fingerprint

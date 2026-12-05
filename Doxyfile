@@ -1,0 +1,18 @@
+# Doxygen configuration for the fingerprint utility (`make docs`).
+PROJECT_NAME           = "fingerprint"
+PROJECT_BRIEF          = "SHA-256 file fingerprint utility (C++20)"
+OUTPUT_DIRECTORY       = doc
+
+INPUT                  = include src README.md
+FILE_PATTERNS          = *.hpp *.cpp *.md
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE = README.md
+
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_LATEX         = NO
+
+EXTRACT_ALL            = NO
+WARN_IF_UNDOCUMENTED   = YES
+WARN_NO_PARAMDOC       = YES
+QUIET                  = YES
