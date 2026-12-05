@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 /**
  * @file main.cpp
  * @brief Orchestration layer: the transaction boundary of one fingerprint run

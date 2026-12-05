@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 #
 # Probe a C++23 toolchain for the language and library features this project uses or
 # plans to use, and print results that can be pasted into docs/CPP23-COMPATIBILITY.md.

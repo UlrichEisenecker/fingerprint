@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 /**
  * @file io.cpp
  * @brief File opening and result writing (Service layer).

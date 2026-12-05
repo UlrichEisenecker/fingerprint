@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 /**
  * @file errors.hpp
  * @brief Shared error type, failure stages and process exit codes.

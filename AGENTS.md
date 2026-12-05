@@ -37,6 +37,16 @@ breaking one, stop and ask — never proceed on an assumption.**
      renaming or deleting anything outside it — including branches and tags in other repos.
    - Never display, copy, upload or otherwise handle private key material; never register a new key,
      token or credential on the account.
+4. **Provenance disclosure stays.** The repository's content was created by locally executed LLMs,
+   instructed and orchestrated by Ulrich Eisenecker, and that must remain visible to visitors:
+   - README carries it twice (intro note + "Authorship, provenance and license"), `NOTICE` states it
+     in licence terms, and every source file and script has a one-line header:
+     `// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.`
+     (use `#` for shell scripts).
+   - New files must get that header; new documentation about the project should mention the same
+     provenance where it fits naturally.
+   - Do not remove, shorten or weaken these notices. Commits may carry the trailer
+     `Assisted-by: locally executed LLM, orchestrated by Ulrich Eisenecker`.
 
 ## Start here on a fresh machine
 
@@ -80,8 +90,9 @@ make docs                                     # must exit 0 with empty stderr
 shasum -a 256 <file>                          #   (Linux: sha256sum) — digests must match
 ```
 
-Then commit with an imperative subject and a body that explains *why*, and push `main`. CI runs the
-same gates on ubuntu-24.04/GCC and macos-15/Apple clang; a red build is fixed forward immediately.
+Also check that any file you added carries the provenance header (constraint 4). Then commit with an
+imperative subject and a body that explains *why*, and push `main`. CI runs the same gates on
+ubuntu-24.04/GCC and macos-15/Apple clang; a red build is fixed forward immediately.
 
 ## Invariants — do not break these
 

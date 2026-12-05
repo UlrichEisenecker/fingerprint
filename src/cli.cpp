@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 /**
  * @file cli.cpp
  * @brief Command-line parsing, usage text and the graceful failure sequence.

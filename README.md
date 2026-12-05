@@ -10,6 +10,10 @@ contents, implementing the blueprint in `workflows/AGENTS.md`.
 `#error`. Which feature works on which compiler — measured, with versions and dates — is recorded in
 the [C++23 compatibility matrix](docs/CPP23-COMPATIBILITY.md).
 
+**Provenance:** the content of this repository was created by locally executed LLMs, instructed and
+orchestrated by [Ulrich Eisenecker](https://github.com/UlrichEisenecker) — see the *Authorship,
+provenance and license* section below.
+
 ```console
 $ fingerprint README.md
 9f2c1d...e7a0            # 64-character hex digest on stdout
@@ -155,5 +159,17 @@ the invariants that must not break, the decision log behind non-obvious code (in
 deliberately deviate from the blueprint), and platform gotchas that cost time to rediscover.
 
 It opens with **Hard constraints** set by the owner — write access limited to this repository root,
-package-manager changes only after asking, and credentials usable for exactly this repository. Those
-rules bind any agent working here.
+package-manager changes only after asking, credentials usable for exactly this repository, and keeping
+the provenance notices intact. Those rules bind any agent working here.
+
+## Authorship, provenance and license
+
+This repository's content — source code, tests, build files, CI workflows, documentation and working
+notes — was **created by locally executed large language models (LLMs), instructed and orchestrated
+by [Ulrich Eisenecker](https://github.com/UlrichEisenecker)**. He defined the requirements, chose
+between the designs that were proposed, reviewed every change and is responsible for the result.
+The same statement appears in [`NOTICE`](NOTICE) and as a one-line header in every source file and
+script; git history records the individual steps.
+
+OpenSSL and Catch2 are third-party components under their own licences. The project itself is licensed
+under the [Apache License, Version 2.0](LICENSE).

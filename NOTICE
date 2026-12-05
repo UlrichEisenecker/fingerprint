@@ -1,0 +1,15 @@
+fingerprint
+Copyright 2026 Ulrich Eisenecker
+
+Authorship and provenance
+
+The contents of this repository — source code, tests, build files, continuous-integration
+workflows, documentation and working notes — were created by locally executed large language
+models (LLMs), acting on instructions from and under the orchestration of Ulrich Eisenecker.
+He defined the requirements, chose between the offered designs, reviewed every change and is
+responsible for the result.
+
+Third-party components that this project links against or refers to — OpenSSL and Catch2 —
+remain the work of their respective authors under their own licences.
+
+This project is licensed under the Apache License, Version 2.0 (see LICENSE).

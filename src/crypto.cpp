@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 /**
  * @file crypto.cpp
  * @brief SHA-256 fingerprinting via OpenSSL's EVP interface.

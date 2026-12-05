@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 /**
  * @file test_crypto.cpp
  * @brief Unit tests for the pure hashing logic (NIST / canonical SHA-256 vectors).

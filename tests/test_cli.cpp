@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 /**
  * @file test_cli.cpp
  * @brief Unit tests for argument parsing, routing rules and the failure report.

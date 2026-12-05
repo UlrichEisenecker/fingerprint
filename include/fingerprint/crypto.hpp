@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
 /**
  * @file crypto.hpp
  * @brief Pure hashing logic (Service layer, blueprint §2 / §3A).
