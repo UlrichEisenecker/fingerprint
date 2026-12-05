@@ -99,19 +99,27 @@ TEST_CASE("-hex with -o forces the hexadecimal form into the file") {
   CHECK(result.context.destination == OutputDestination::File);
 }
 
-TEST_CASE("-b with -o forces binary output to the console") {
+TEST_CASE("-b with -o writes the binary digest to the file") {
   const ParseResult result = attempt({"fingerprint", "-b", "-o", "digest.bin", "input.txt"});
   REQUIRE_FALSE(result.threw);
   CHECK(result.context.format == OutputFormat::Binary);
-  CHECK(result.context.destination == OutputDestination::Console);
-  CHECK(result.context.binary_console_requested);
+  CHECK(result.context.destination == OutputDestination::File);
 }
 
-TEST_CASE("-b alone prints the binary digest to the console") {
-  const ParseResult result = attempt({"fingerprint", "-b", "input.txt"});
-  REQUIRE_FALSE(result.threw);
-  CHECK(result.context.format == OutputFormat::Binary);
-  CHECK(result.context.destination == OutputDestination::Console);
+TEST_CASE("binary output to the console is rejected in every spelling and order") {
+  const std::initializer_list<const char*> requests[] = {
+      {"fingerprint", "-b", "input.txt"},
+      {"fingerprint", "--binary", "input.txt"},
+      {"fingerprint", "input.txt", "-b"},
+  };
+
+  for (const auto& request : requests) {
+    const ParseResult result = attempt(request);
+    REQUIRE(result.threw);
+    CHECK(result.stage == ErrorStage::ArgumentParsing);
+    CHECK(result.code == ExitCode::UsageError);
+    CHECK_THAT(result.message, Catch::Matchers::ContainsSubstring("binary output requires '-o <path>'"));
+  }
 }
 
 TEST_CASE("long-form options behave like their short counterparts") {
@@ -156,7 +164,9 @@ TEST_CASE("usage errors are typed, and each names the offending input") {
 TEST_CASE("usage_string documents the flags and the routing matrix") {
   const std::string usage = usage_string("fingerprint");
   CHECK_THAT(usage, Catch::Matchers::ContainsSubstring("Usage: fingerprint [options] <input-file>"));
-  for (const char* fragment : {"-o, --output", "-hex, --hex", "-b, --binary", "-?, -h, -help", "Exit codes"}) {
+  for (const char* fragment :
+       {"-o, --output", "-hex, --hex", "-b, --binary", "-?, -h, -help", "rejected: binary output needs a file",
+        "Exit codes"}) {
     CHECK_THAT(usage, Catch::Matchers::ContainsSubstring(fragment));
   }
 }

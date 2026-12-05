@@ -106,19 +106,18 @@ CommandContext parse_arguments(int argc, char* argv[]) {
     throw_usage("no input file given");
   }
 
-  // Resolve the effective routing (blueprint §4).
+  // Resolve the effective routing. Console delivery is hexadecimal by construction: raw bytes
+  // on a terminal are useless, so a binary request without a file destination is rejected here
+  // instead of being written to stdout. (This supersedes blueprint §4's "-b with -o" override,
+  // which routed that combination to the console.)
   if (!context.output_path.has_value()) {
-    context.destination = OutputDestination::Console;  // No -o: console, hex unless -b was given.
-  } else if (binary_requested) {
-    // Spec: an explicit "-b with -o" forces binary output to the console, leaving the file untouched.
-    context.format = OutputFormat::Binary;
     context.destination = OutputDestination::Console;
-    context.binary_console_requested = true;
+    if (binary_requested) {
+      throw_usage("binary output requires '-o <path>': console output is always hexadecimal");
+    }
   } else {
     // `-o` alone stores the canonical 32-byte digest; `-hex -o` stores the printable form.
-    if (!format_requested) {
-      context.format = OutputFormat::Binary;
-    }
+    context.format = format_requested ? context.format : OutputFormat::Binary;
     context.destination = OutputDestination::File;
   }
 
@@ -133,14 +132,15 @@ std::string usage_string(const std::string& program_name_value) {
   usage += "Options:\n";
   usage += "  -o, --output <path>   Write the digest to <path> instead of the console.\n";
   usage += "  -hex, --hex           Force the 64-character hexadecimal form.\n";
-  usage += "  -b, --binary          Force the raw 32-byte binary form.\n";
+  usage += "  -b, --binary          Force the raw 32-byte binary form (requires -o).\n";
   usage += "  -?, -h, -help         Show this help and exit successfully.\n\n";
   usage += "Output routing (default: hex digest on stdout):\n";
   usage += "  <no flags>            hex   -> console\n";
+  usage += "  -hex                  hex   -> console\n";
   usage += "  -o <path>             binary-> file\n";
+  usage += "  -b -o <path>          binary-> file\n";
   usage += "  -hex -o <path>        hex   -> file\n";
-  usage += "  -b -o <path>          binary-> console (the file is not written)\n";
-  usage += "  -b                    binary-> console\n\n";
+  usage += "  -b (without -o)       rejected: binary output needs a file\n\n";
   usage += "Exit codes: 0 success, 1 usage, 2 input, 3 output, 4 hashing, 5 unexpected.\n";
   return usage;
 }

@@ -45,24 +45,28 @@ Usage: fingerprint [options] <input-file>
 
   -o, --output <path>   Write the digest to <path> instead of the console.
   -hex, --hex           Force the 64-character hexadecimal form.
-  -b, --binary          Force the raw 32-byte binary form.
+  -b, --binary          Force the raw 32-byte binary form (requires -o).
   -?, -h, -help         Show help and exit successfully.
 ```
 
-| Flags            | Format | Destination        |
-|------------------|--------|--------------------|
-| *(none)*         | hex    | console (stdout)   |
-| `-o <path>`      | binary | `<path>`           |
-| `-hex -o <path>` | hex    | `<path>`           |
-| `-b -o <path>`   | binary | console (see note) |
-| `-b`             | binary | console (stdout)   |
+| Flags            | Format | Destination      | Exit code on success |
+|------------------|--------|------------------|----------------------|
+| *(none)*         | hex    | console (stdout) | 0                    |
+| `-hex`           | hex    | console (stdout) | 0                    |
+| `-o <path>`      | binary | `<path>`         | 0                    |
+| `-b -o <path>`   | binary | `<path>`         | 0                    |
+| `-hex -o <path>` | hex    | `<path>`         | 0                    |
+| `-b` (no `-o`)   | —      | **rejected**     | 1 (usage)            |
 
 File output details: the hex form is written with a trailing newline so it can be consumed by
 tools such as `shasum -c`; the binary form is exactly 32 bytes with no padding.
 
-> **Note on `-b -o <path>`** — blueprint §4 states that combining `-b` with `-o` forces *binary
-> output to the console*. That combination therefore writes nothing to `<path>` and prints a note
-> on `stderr` explaining why, keeping stdout a clean binary channel.
+> **Console output is hexadecimal only.** Blueprint §4 originally routed `-b -o <path>` to the
+> console as raw bytes; that capability has been removed because 32 binary bytes on a terminal are
+> unreadable and corrupt the display. `-b` now simply selects the binary format, which requires a
+> file destination: using it without `-o` fails with exit code 1 and the message
+> `binary output requires '-o <path>': console output is always hexadecimal`. There is no code path
+> in `main()` that can write binary data to stdout.
 
 ### Exit codes
 

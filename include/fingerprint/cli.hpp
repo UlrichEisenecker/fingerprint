@@ -21,9 +21,12 @@ enum class OutputFormat : int {
 };
 
 /// Where the digest is delivered.
+///
+/// Console delivery is always hexadecimal: raw bytes on a terminal are useless, so
+/// `parse_arguments()` rejects any request that would send binary data to stdout.
 enum class OutputDestination : int {
-  Console,  ///< stdout.
-  File,     ///< The path given with `-o`.
+  Console,  ///< stdout; hexadecimal form only.
+  File,     ///< The path given with `-o`; either format.
 };
 
 /// What @c main() has to do after parsing.
@@ -38,9 +41,8 @@ struct CommandContext {
   std::string program_name = "fingerprint";              ///< `argv[0]` basename, for help text.
   std::string input_path;                                ///< Operand: file to fingerprint.
   std::optional<std::string> output_path;                ///< `-o <path>`, if supplied.
-  OutputFormat format = OutputFormat::Hex;               ///< Effective byte layout.
+  OutputFormat format = OutputFormat::Hex;               ///< Effective byte layout (hex if console).
   OutputDestination destination = OutputDestination::Console;  ///< Effective sink.
-  bool binary_console_requested = false;                  ///< `-b` combined with `-o`.
 };
 
 /// Everything @ref shutdown_and_report needs to report one failure.
@@ -62,26 +64,27 @@ struct ErrorContext {
  *
  * Recognised options: `-?` / `-h` / `-help` / `--help`, `-o <path>` /
  * `--output <path>`, `-hex` / `--hex`, `-b` / `--binary`. Exactly one operand
- * (the input file) is required. Routing follows blueprint §4:
+ * (the input file) is required. Routing:
  *
  * | Flags         | Format | Destination |
  * |---------------|--------|-------------|
  * | *(none)*      | hex    | console     |
+ * | `-hex`        | hex    | console     |
  * | `-o <path>`   | binary | `<path>`    |
+ * | `-b -o`       | binary | `<path>`    |
  * | `-hex -o`     | hex    | `<path>`     |
- * | `-b -o`       | binary | console     |
- * | `-b`          | binary | console     |
  *
- * In the spec-mandated `-b -o <path>` combination nothing is written to
- * @c path; a note explaining that the file was left untouched goes to
- * `std::cerr` so stdout stays a clean binary channel.
+ * Console output is hexadecimal by construction, so `-b` without `-o` is rejected
+ * as a usage error rather than dumping 32 raw bytes onto the terminal. (This
+ * supersedes blueprint §4's "`-b` with `-o` forces binary to the console".)
  *
  * @param argc Argument count from `main()`.
  * @param argv Argument vector from `main()`; `argv[0]` is used in messages.
  * @return A fully resolved `CommandContext`.
  * @throws FingerprintError with `ErrorStage::ArgumentParsing` and
  *         `ExitCode::UsageError` for unknown flags, missing operands, extra
- *         operands or conflicting format flags.
+ *         operands, conflicting format flags, or `-b` without `-o` (binary output
+ *         to the console is not supported).
  */
 [[nodiscard]] CommandContext parse_arguments(int argc, char* argv[]);
 
