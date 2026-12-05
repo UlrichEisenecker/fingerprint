@@ -77,7 +77,10 @@ vcpkg_installed/
 Testing/
 .cache/
 
-# Local probe / verification scratch output
+# Local probe / verification scratch output (repo root only, so real sources stay tracked)
+/*.err
+/*.out
+/*.log
 probe.md
 probe.txt
 cxx23-probe-*.md
