@@ -73,6 +73,25 @@ plain text (no Markdown, no HTML) and caps it at 350 characters, so markup would
 eat the budget. The canonical text above is 272 characters; a 213-character short variant exists for
 places with tighter limits.
 
+## Published design transcript (`docs/HISTORY.md`)
+
+The complete dialog — nine prompts, ten answers — between the owner and a locally executed LLM (a small
+model, about 5.25 GiB) that produced `workflows/AGENTS.md`. Published for completeness, pedagogy and
+historical interest.
+
+Rules for agents:
+
+- Treat it as a **primary source**: never edit, reformat or "correct" it — including statements it holds
+  that have since been superseded (it still shows §4 allowing binary output to the console). Clarify in
+  README/AGENTS instead of touching the transcript.
+- Primary sources are exempt from the per-file provenance header of constraint 4; their context lives
+  here and in README. Apply the same pattern to any further transcript: verbatim file plus a pointer.
+- It stays out of the generated API docs (`EXCLUDE = docs/HISTORY.md` in `Doxyfile`) because it contains
+  literal `<placeholders>` that Doxygen rejects as HTML tags; GitHub renders it correctly.
+- **Scan before publishing.** The existing transcript was checked on 2026-12-06 for tokens, private keys,
+  credentials and personal data (none found). Repeat that scan for any newly added dialog *before*
+  committing it — a published transcript cannot be un-published cleanly.
+
 ## Start here on a fresh machine
 
 ```console

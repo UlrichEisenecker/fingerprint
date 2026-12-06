@@ -18,7 +18,9 @@ provenance and license* section below.
 executed large language models. The working rule is that not a single line is written by hand: every
 desired change — feature, fix, test, comment or document — is requested from an LLM and carried out by
 it, while the human supplies intent, judgement and review. The `fingerprint` CLI is the artefact; the
-process that produced it is the subject.
+process that produced it is the subject. For completeness, pedagogy and historical interest the full
+dialog that produced the project blueprint is published: <a href="docs/HISTORY.md">docs/HISTORY.md</a>
+(the raw link is written as HTML because Doxygen does not include the transcript in the API docs).
 
 ```console
 $ fingerprint README.md
@@ -179,6 +181,19 @@ script; git history records the individual steps.
 
 Consistent with the *Purpose* statement above, no line in this repository was typed manually — including
 this sentence.
+
+### Design transcript
+
+<a href="docs/HISTORY.md"><code>docs/HISTORY.md</code></a> is the complete dialog — nine prompts and
+ten answers — between Ulrich Eisenecker and a locally executed LLM (a small model, about 5.25 GiB) that
+produced the project blueprint in `workflows/AGENTS.md`. It is published for completeness, pedagogical
+value and historical interest: it shows how the requirements were shaped by questioning rather than
+written down once.
+
+The transcript is archived **verbatim**, so it still contains decisions that were later revised — most
+notably blueprint §4 originally allowed forcing binary output to the console, which has since been
+removed. Where the transcript and the current code disagree, the code and README describe today's
+behaviour; the transcript shows how we got here.
 
 OpenSSL and Catch2 are third-party components under their own licences. The project itself is licensed
 under the [Apache License, Version 2.0](LICENSE).
