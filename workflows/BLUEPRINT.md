@@ -5,18 +5,24 @@
 > `AGENTS.md` per directory cannot mistake superseded requirements for live ones, and so that prose
 > mentions of "the AGENTS.md" are unambiguous. The original first line below is kept verbatim, including
 > its own spelling of the old name.
+>
+> Two amendments have been made to the text below since implementation began, and both are recorded here
+> rather than left behind as stale requirements or explanatory comments: §4's binary-to-console override
+> was dropped on 2026-12-05 once console output became hexadecimal-only (commit `199a138`), and the target
+> language was raised from "C++20 baseline, migration path to C++23" to **C++23** on 2026-12-06 now that
+> the migration is complete. Per-feature compiler gaps are tracked in `../docs/CPP23-COMPATIBILITY.md`.
 
 📄 AGENT.md: Project Blueprint for "fingerprint" Utility
 
 Project Name: fingerprint Goal: To create a command-line tool that takes a file path and produces a unique, collision-resistant cryptographic fingerprint (SHA-256 digest) of its contents.
 
-Target Environment: Local development machine supporting Unix-like tooling (make, standard libraries). Target Language: Modern C++ (C++20 baseline, migration path to C++23). Version Control: Local Git repository $\rightarrow$ Synchronization $\rightarrow$ GitHub.
+Target Environment: Local development machine supporting Unix-like tooling (make, standard libraries). Target Language: Modern C++ (C++23; see the editorial note above). Version Control: Local Git repository $\rightarrow$ Synchronization $\rightarrow$ GitHub.
 
 ⚙️ 1. Technical Stack & Dependencies (The Toolchain)
 
 Component Purpose Proposed Tool/Standard Rationale
 Build System Compiling and linking targets. Makefile Required for target machine compatibility.
-Language Core implementation. C++20 Modern standard, balances features with stability.
+Language Core implementation. C++23 Modern standard; compiler support verified per docs/CPP23-COMPATIBILITY.md.
 Hashing Generating the unique key. OpenSSL Library (or vetted equivalent) Provides battle-tested, high-performance SHA-256 implementation.
 CLI Parsing Handling command-line arguments (-?, -o, etc.). [To be selected/specified in implementation phase] Must be robust against unexpected input.
 Testing Verification of correctness. Catch2 Modern, header-only framework for unit testing.
