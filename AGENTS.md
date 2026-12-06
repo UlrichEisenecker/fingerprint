@@ -32,8 +32,8 @@ breaking one, stop and ask — never proceed on an assumption.**
    no permission.
 3. **Credential scope: exactly this repository.** The owner's GitHub account name and SSH key exist
    to manage `UlrichEisenecker/fingerprint` — nothing else.
-   - Permitted: clone, `fetch`, `pull`, `push` and `ls-remote` for this repository; `ssh -T
-     git@github.com` only to confirm the key can reach it; pushing to `main` as part of normal work.
+   - Permitted: clone, `fetch`, `pull`, `push` and `ls-remote` for this repository; pushing to `main`
+     as part of normal work; `ssh -T git@github.com` only to confirm the key can reach it.
    - Forbidden without asking first: reading any other account data (other repositories, issues,
      pull requests, gists, profile/settings, organisation or membership data, Actions artifacts of
      other projects), calling the GitHub API for anything not this repository, and creating,
@@ -98,7 +98,7 @@ Rules for agents:
   `blueprint/BLUEPRINT.md`. Do not update those mentions: they are quoted history, and renaming them
   would misreport what was on screen during the dialog.
 - The one permitted change class is **syntax for tooling**, and only where rendered wording is unchanged.
-  Keep GitHub's rendering identical: wrap placeholders in code spans (a bare `<name>` in Markdown is
+  Keep GitHub's rendering identical: wrap placeholders in code spans (a bare \<name\> in Markdown is
   treated as an HTML tag by GitHub and silently disappears), and turn LaTeX math such as `$\rightarrow$`
   into the Unicode character it already renders as. Never reflow paragraphs or "fix" prose. Log every such
   edit here with date and content.
@@ -229,8 +229,8 @@ least quarterly.
   - Substitute each measured value into the real condition and compile: `202002` rejected, `202100` and
     `202302` accepted. BSD `sed` does not expand `\n` in replacements, so prepend the `#define` rather
     than rewriting the line in place.
-- **D6 — Catch2 include dirs are always `-isystem`.** The Makefile prefers `pkg-config
-  catch2-with-main` and rewrites its `-I…` to `-isystem …`; otherwise Apple clang in C++23 mode
+- **D6 — Catch2 include dirs are always `-isystem`.** The Makefile prefers pkg-config's
+  `catch2-with-main` and rewrites its `-I…` to `-isystem …`; otherwise Apple clang in C++23 mode
   reports Catch2's internal `__COUNTER__` use as `-Wc2y-extensions`, which `-Werror` turns into a
   build failure. Fallback path (`BREW_PREFIX/include`, else `/usr/local`) still links on Debian/Ubuntu
   because their packages install into default search dirs.
@@ -275,6 +275,10 @@ least quarterly.
   `std::x`, and escape any remaining placeholder as `\<name\>`. Doxygen stops at the first warning under
   `WARN_AS_ERROR`, and it reads `AGENTS.md` before `README.md`, so one error hides every later one — sweep
   all parsed Markdown, not just the reported line.
+- **Keep inline code spans on one line.** GitHub renders a span that wraps across a newline; Doxygen up to
+  at least 1.9.x does not — it emits an unclosed tt element and reports the mismatch far from the cause,
+  typically "found \</tt\> tag without matching \<tt\>" hundreds of lines later. Check per-line backtick
+  parity within each paragraph (cumulative count odd at end of a line = straddling), not whole-file parity.
 - A relative Markdown link to a `.md` file that is **not** in `INPUT` (excluded or never added) becomes an
   unresolvable `\ref`: "unable to resolve reference to … for \ref command". Link excluded documents by
   absolute URL, and remember that Doxygen's line numbers can point at prose far from the fragment that
