@@ -245,6 +245,13 @@ least quarterly.
   after `brew install gcc`; note that Homebrew's Catch2 static libs were built against libc++, so
   link tests with libstdc++ may fail for ABI reasons — use `g++-16 -fsyntax-only` for portability
   checks.
+- Compare digests as **strings**, not by piping: `a=$(./build/fingerprint f)` and
+  `b=$(shasum -a 256 f | cut -d' ' -f1)`. Piping the tool's output into `shasum` hashes the 64 hex
+  *characters* and reports a mismatch that does not exist. To inspect the exact console bytes use
+  `cat -ve` — BSD `cat` has no `-A`.
+- `git add <paths>` is atomic: one stale pathspec (a directory just renamed away, for instance) aborts
+  the whole add and stages nothing. Never silence its stderr, and after amending run
+  `git show --stat HEAD` — otherwise a message can claim edits that were never committed.
 
 ## Test-suite conventions (Catch2 v3.16)
 
