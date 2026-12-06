@@ -98,17 +98,22 @@ Rules for agents:
   `blueprint/BLUEPRINT.md`. Do not update those mentions: they are quoted history, and renaming them
   would misreport what was on screen during the dialog.
 - The one permitted change class is **syntax for tooling**, and only where rendered wording is unchanged.
-  Prefer substitutions that keep GitHub's rendering identical: Unicode characters for LaTeX math such as
-  `$\rightarrow$` (Doxygen reads `\command` as its own), and backslash-escaped angle brackets — `\<name\>`
-  renders as \<name\> on both GitHub and Doxygen, whereas a code span does **not** protect the brackets
-  from older Doxygen. Never reflow paragraphs or "fix" prose. Log every such edit here with date and
-  content. Applied so far — 2026-12-06: three placeholders wrapped in code spans, and 30 math spans
-  converted to → / ×; later the same day those two placeholder spans were re-escaped as `\<input_file\>` /
-  `\<output_file\>` because CI's older Doxygen still rejected them inside code spans.
+  Keep GitHub's rendering identical: wrap placeholders in code spans (a bare `<name>` in Markdown is
+  treated as an HTML tag by GitHub and silently disappears), and turn LaTeX math such as `$\rightarrow$`
+  into the Unicode character it already renders as. Never reflow paragraphs or "fix" prose. Log every such
+  edit here with date and content.
+  Applied so far, all 2026-12-06: three placeholders wrapped in code spans; 30 LaTeX math spans converted
+  to → / × — **except two `$>0$` spans that remain unconverted**, so "all" would be wrong. An intermediate
+  pass also re-escaped those placeholders as `\<input_file\>` for the sake of an old Doxygen; that was
+  reverted the same day once the transcript left the generated doc set, and it is recorded here because a
+  reader comparing revisions will see it.
 - Primary sources are exempt from the per-file provenance header of constraint 4; their context lives
   here and in README. Apply the same pattern to any further transcript: verbatim file plus a pointer.
-- It is part of the generated documentation set (under `INPUT`), so plain Markdown links to it resolve in
-  both GitHub and Doxygen — keep them as ordinary `[text](docs/HISTORY.md)` links.
+- It is **not** part of the generated doc set: `Doxyfile` excludes `*/docs/HISTORY.md`, because its C++
+  fragments (`std::array<>`, `$>0$`) are misparsed as link requests by Doxygen older than ~1.18 and
+  `WARN_AS_ERROR` makes that fatal on ubuntu-24.04 (apt ships 1.9.8). Link to it with the absolute GitHub
+  URL, never a relative path: Doxygen resolves a relative `.md` link against `INPUT`, so an excluded
+  target becomes an unresolvable `\ref` and aborts the docs build as well.
 - **Scan before publishing.** The existing transcript was checked on 2026-12-06 for tokens, private keys,
   credentials and personal data (none found). Repeat that scan for any newly added dialog *before*
   committing it — a published transcript cannot be un-published cleanly.
@@ -270,6 +275,10 @@ least quarterly.
   `std::x`, and escape any remaining placeholder as `\<name\>`. Doxygen stops at the first warning under
   `WARN_AS_ERROR`, and it reads `AGENTS.md` before `README.md`, so one error hides every later one — sweep
   all parsed Markdown, not just the reported line.
+- A relative Markdown link to a `.md` file that is **not** in `INPUT` (excluded or never added) becomes an
+  unresolvable `\ref`: "unable to resolve reference to … for \ref command". Link excluded documents by
+  absolute URL, and remember that Doxygen's line numbers can point at prose far from the fragment that
+  actually triggered it — grep for the token named in the message rather than trusting the line.
 
 ## Test-suite conventions (Catch2 v3.16)
 

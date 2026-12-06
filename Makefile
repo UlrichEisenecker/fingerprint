@@ -72,6 +72,10 @@ $(TEST_BIN): $(TEST_OBJS) $(LIB_OBJS) | $(BUILD)
 test: $(TEST_BIN)
 	$(TEST_BIN)
 
+# docs/HISTORY.md is excluded from the doc set in Doxyfile: it is a verbatim transcript whose
+# C++ fragments older Doxygen releases (apt on ubuntu-24.04 ships 1.9.8) misparse as link requests,
+# and README/AGENTS therefore link to it by GitHub URL rather than relative path — a relative link to
+# an excluded file becomes an unresolvable \ref and would abort the build here too.
 docs: Doxyfile
 	doxygen Doxyfile
 

@@ -19,7 +19,8 @@ executed large language models. The working rule is that not a single line is wr
 desired change — feature, fix, test, comment or document — is requested from an LLM and carried out by
 it, while the human supplies intent, judgement and review. The `fingerprint` CLI is the artefact; the
 process that produced it is the subject. For completeness, pedagogy and historical interest the full
-dialog that produced the project blueprint is published: [docs/HISTORY.md](docs/HISTORY.md).
+dialog that produced the project blueprint is published:
+[docs/HISTORY.md](https://github.com/UlrichEisenecker/fingerprint/blob/main/docs/HISTORY.md).
 
 ```console
 $ fingerprint README.md
@@ -195,7 +196,8 @@ this sentence.
 
 ### Design transcript
 
-[`docs/HISTORY.md`](docs/HISTORY.md) is the complete dialog — nine prompts and ten answers — between
+[`docs/HISTORY.md`](https://github.com/UlrichEisenecker/fingerprint/blob/main/docs/HISTORY.md)
+is the complete dialog — nine prompts and ten answers — between
 Ulrich Eisenecker and a locally executed LLM (a small model, about 5.25 GiB) that produced the project
 blueprint in `blueprint/BLUEPRINT.md`. It is published for completeness, pedagogical value and
 historical interest: it shows how the requirements were shaped by questioning rather than written
