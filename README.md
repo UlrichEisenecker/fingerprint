@@ -80,18 +80,24 @@ Usage: fingerprint [options] <input-file>
 |------------------|--------|------------------|----------------------|
 | *(none)*         | hex    | console (stdout) | 0                    |
 | `-hex`           | hex    | console (stdout) | 0                    |
-| `-o <path>`      | binary | `<path>`         | 0                    |
-| `-b -o <path>`   | binary | `<path>`         | 0                    |
-| `-hex -o <path>` | hex    | `<path>`         | 0                    |
+| `-o PATH`        | binary | file `PATH`      | 0                    |
+| `-b -o PATH`     | binary | file `PATH`      | 0                    |
+| `-hex -o PATH`   | hex    | file `PATH`      | 0                    |
 | `-b` (no `-o`)   | —      | **rejected**     | 1 (usage)            |
+
+In this table `PATH` means a file name you supply; the usage text above spells the same thing as an
+angle-bracket placeholder.
 
 File output details: the hex form is written with a trailing newline so it can be consumed by
 tools such as `shasum -c`; the binary form is exactly 32 bytes with no padding.
 
 > **Console output is hexadecimal only.** Raw bytes on a terminal are unreadable, so `-b` selects
-> the binary format for file destinations exclusively; without `-o` it fails with exit code 1 and
-> `binary output requires '-o <path>': console output is always hexadecimal`. No code path in
-> `main()` can write binary data to stdout.
+> the binary format for file destinations exclusively; without `-o` it fails with exit code 1 and this
+> message. No code path in `main()` can write binary data to stdout.
+
+```
+binary output requires '-o <path>': console output is always hexadecimal
+```
 
 ### Exit codes
 
@@ -141,7 +147,7 @@ project-wide language gate: it requires `__cplusplus >= 202100L` *and* `std::to_
 compiler fails with a single readable message rather than dozens of diagnostics.
 
 - **In use:** `std::to_underlying`, `std::ranges::all_of`.
-- **Deliberately not adopted for now:** `std::expected<T, E>` — available on every toolchain we test,
+- **Deliberately not adopted for now:** `std::expected` — available on every toolchain we test,
   including the CI floor, but adopting it means changing public signatures and blueprint §3 specifies
   throwing behaviour, so the tool keeps exceptions (decision D8). `std::print` / `std::println` are not
   available on libstdc++ at that floor, which is a genuine blocker there.
@@ -200,11 +206,12 @@ blueprint §4 originally allowed forcing binary output to the console, which has
 Where the transcript and the current code disagree, the code and README describe today's behaviour; the
 transcript shows how we got here.
 
-The only edits ever made to it are typographical, both on 2026-12-06 and both so that documentation
-tooling stops misreading markup: three literal placeholders (`<input_file>` twice, `<output_file>` once)
-were wrapped in code spans, and 30 LaTeX math spans — `$\rightarrow$` twenty-nine times and
-`$32 \times 2 = 64$` once — became the Unicode characters they already rendered as (→ and ×). No word was
-added, removed or rephrased, and how GitHub renders the transcript is unchanged.
+The only edits ever made to it are typographical, all on 2026-12-06 and all so that documentation tooling
+stops misreading markup: three literal placeholders (two `\<input_file\>` and one `\<output_file\>`) were
+first wrapped in code spans and then backslash-escaped, because an older Doxygen reads unescaped angle
+brackets as an HTML tag even inside a code span; and 30 LaTeX math spans — `$\rightarrow$` twenty-nine
+times and `$32 \times 2 = 64$` once — became the Unicode characters they already rendered as (→ and ×). No
+word was added, removed or rephrased, and how GitHub renders the transcript is unchanged.
 
 OpenSSL and Catch2 are third-party components under their own licences. The project itself is licensed
 under the [Apache License, Version 2.0](LICENSE).

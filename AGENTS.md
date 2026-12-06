@@ -98,11 +98,13 @@ Rules for agents:
   `blueprint/BLUEPRINT.md`. Do not update those mentions: they are quoted history, and renaming them
   would misreport what was on screen during the dialog.
 - The one permitted change class is **syntax for tooling**, and only where rendered wording is unchanged.
-  Prefer substitutions that keep GitHub's rendering identical: code spans for literal `<placeholders>`
-  (Doxygen reads them as HTML tags) and Unicode characters for LaTeX math such as `$\rightarrow$`
-  (Doxygen reads `\command` as its own). Never reflow paragraphs or "fix" prose. Log every such edit here
-  with date and content. Applied so far — 2026-12-06: three placeholders wrapped in code spans, and 30
-  math spans converted to → / ×; this is what let the transcript join the `make docs` input.
+  Prefer substitutions that keep GitHub's rendering identical: Unicode characters for LaTeX math such as
+  `$\rightarrow$` (Doxygen reads `\command` as its own), and backslash-escaped angle brackets — `\<name\>`
+  renders as \<name\> on both GitHub and Doxygen, whereas a code span does **not** protect the brackets
+  from older Doxygen. Never reflow paragraphs or "fix" prose. Log every such edit here with date and
+  content. Applied so far — 2026-12-06: three placeholders wrapped in code spans, and 30 math spans
+  converted to → / ×; later the same day those two placeholder spans were re-escaped as `\<input_file\>` /
+  `\<output_file\>` because CI's older Doxygen still rejected them inside code spans.
 - Primary sources are exempt from the per-file provenance header of constraint 4; their context lives
   here and in README. Apply the same pattern to any further transcript: verbatim file plus a pointer.
 - It is part of the generated documentation set (under `INPUT`), so plain Markdown links to it resolve in
@@ -206,8 +208,8 @@ least quarterly.
   separately from the binary format that `-o` implies; conflating them once made plain `-o` print to
   stdout instead of writing the file (caught by `tests/test_cli.cpp`).
 - **D3 — Console output is hexadecimal only.** Raw bytes on a terminal are unreadable, so `-b` is
-  purely a format selector that requires `-o`; violating it yields exit 1 with
-  `binary output requires '-o <path>': console output is always hexadecimal`. `deliver()` has no
+  purely a format selector that requires `-o`; violating it yields exit 1 with binary output requires
+  '-o \<path\>': console output is always hexadecimal (verbatim in README). `deliver()` has no
   binary-to-stdout branch at all, which keeps the invariant structural rather than advisory.
 - **D4 — Hex file output gets a trailing newline** so `shasum -c` and friends accept it; binary does
   not, because padding would break the canonical 32-byte form.
@@ -234,8 +236,8 @@ least quarterly.
 - **D8 — Exceptions stay; `std::expected` is parked, not scheduled** (owner decision, 2026-12-06).
   The throwing error model specified in blueprint §3 stays as written rather than being rewritten to a
   value-based one, and nobody should "modernise" error handling in passing.
-  - **The reason originally recorded for this is false.** It said the CI floor's libstdc++ has no
-    `<expected>`; the first CI probe measured `std::expected` **available** on GCC 13.3.0 / libstdc++ 13
+  - **The reason originally recorded for this is false.** It said the CI floor's libstdc++ lacks the
+    `expected` header; the first CI probe measured `std::expected` **available** on GCC 13.3.0 / libstdc++ 13
     (finding F5). What remains true is the other half: adopting it means changing public signatures, and
     blueprint §3 specifies throwing behaviour.
   - The owner has been asked whether the decision stands now that availability is not a blocker. Until
@@ -258,13 +260,20 @@ least quarterly.
   `b=$(shasum -a 256 f | cut -d' ' -f1)`. Piping the tool's output into `shasum` hashes the 64 hex
   *characters* and reports a mismatch that does not exist. To inspect the exact console bytes use
   `cat -ve` — BSD `cat` has no `-A`.
-- `git add <paths>` is atomic: one stale pathspec (a directory just renamed away, for instance) aborts
-  the whole add and stages nothing. Never silence its stderr, and after amending run
+- `git add` with a list of paths is atomic: one stale pathspec (a directory just renamed away, for
+  instance) aborts the whole add and stages nothing. Never silence its stderr, and after amending run
   `git show --stat HEAD` — otherwise a message can claim edits that were never committed.
+- **CI's Doxygen is older than this machine's** (apt on ubuntu-24.04 versus Homebrew 1.18 here) and it is
+  stricter about angle-bracket placeholders: a bare \<path\> inside an inline code span is a hard error
+  there, while 1.18 accepts it silently. So `make docs` passing locally proves nothing about CI. Put verbatim
+  program messages in fenced blocks at column 0 (not nested inside a list item), spell library names as
+  `std::x`, and escape any remaining placeholder as `\<name\>`. Doxygen stops at the first warning under
+  `WARN_AS_ERROR`, and it reads `AGENTS.md` before `README.md`, so one error hides every later one — sweep
+  all parsed Markdown, not just the reported line.
 
 ## Test-suite conventions (Catch2 v3.16)
 
-- String matchers: include `<catch2/matchers/catch_matchers_string.hpp>` and call
+- String matchers: include `catch2/matchers/catch_matchers_string.hpp` with angle brackets, then call
   `Catch::Matchers::ContainsSubstring(...)` — plain `Catch::Contains` no longer exists in v3.
 - Avoid the most-vexing-parse in helpers: write `std::istringstream stream{std::string(text)};`.
 - Filesystem tests use a self-cleaning `TempDir` under `temp_directory_path()/fingerprint-tests/`;
@@ -297,13 +306,13 @@ exactly that case: all `required` features probed fine on GCC 13 while no transl
    - **Check which commit a run tested before believing its result.** `workflow_dispatch` runs the default
      branch as it was when the button was pressed, and a red run can therefore predate the fix — that is
      exactly what happened here. Match the commit subject shown in the run list against the fix's subject,
-     or compare the reported source line number with `git show <sha>:<file>`.
+     or compare the reported source line number against that commit's copy of the file.
    - An agent cannot read Actions results (constraint 3), so ask the owner for the job outcome and record
      it against F6.
 2. **Owner decision requested:** does D8 still stand now that `std::expected` is measured available on the
    CI floor? The recorded reason was falsified by finding F5; only the API-churn argument remains, plus
    blueprint §3 specifying throwing behaviour. Do not act on this unilaterally.
-3. **Unmeasured floors still claimed in prose:** libstdc++ `>= 15` for `<print>` (only "> 13" is measured)
+3. **Unmeasured floors still claimed in prose:** libstdc++ `>= 15` for `std::print` (only "> 13" is measured)
    and the exact GCC release that adds deducing `this` / `flat_map`. Close them from a future probe run on
    a newer runner rather than from release notes — that is how F1 and F3 went wrong.
 

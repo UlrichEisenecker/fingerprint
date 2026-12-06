@@ -46,7 +46,7 @@ Local toolchains measured 2026-12-05; the two CI runners were measured by GitHub
 | `std::ranges::all_of` | **required** (C++20 facility still used, `io.cpp`) | supported | supported | supported | supported | supported |
 | `std::ranges::contains` | optional candidate | supported | supported | supported | supported | supported |
 | `std::optional` monadic ops (`and_then`, …) | optional candidate | supported | supported | supported | supported | supported |
-| `std::expected<T, E>` | not adopted — decision D8 (see F3, F5) | supported | supported | supported | **supported** | supported |
+| `std::expected` | not adopted — decision D8 (see F3, F5) | supported | supported | supported | **supported** | supported |
 | `std::print` / `std::println` | not adopted — absent at the CI floor (F5) | supported | supported | supported | **MISSING** | supported |
 | `std::flat_map` | optional candidate | supported | supported | supported | **MISSING** | **MISSING** |
 | `if consteval` | optional candidate | supported | supported | supported | supported | supported |
@@ -90,14 +90,14 @@ those runs failed exactly as predicted, and none of them exercised the fix.
 
 **Still to confirm:** a green ubuntu-24.04 job on code containing this fix.
 
-### F5 — 2026-12-06 — first CI probe: `<expected>` works on libstdc++ 13; `<print>`, `flat_map` and deducing `this` do not
+### F5 — 2026-12-06 — first CI probe: `std::expected` works on libstdc++ 13; `std::print`, `flat_map` and deducing `this` do not
 
 Measured on GitHub Actions run 1 (ubuntu-24.04 / GCC 13.3.0, macos-15 / Apple clang 17.0.0), reports in
 `docs/probes/`. Three results contradict earlier entries:
 
 - **`std::expected` is available on libstdc++ 13.** F3's "needs libstdc++ ≥ 14" was wrong, so the reason
   recorded for decision D8 does not hold; the decision itself stands until the owner revisits it.
-- **`std::print` / `std::println` are absent on libstdc++ 13** and present on libc++ (Apple clang 17) —
+- **`std::print` and `std::println` are absent on libstdc++ 13** and present on libc++ (Apple clang 17) —
   so "needs a newer libstdc++" is confirmed as "> 13", while the specific floor of 15 remains unmeasured.
 - **`std::flat_map` is missing on both CI runners** although all three local toolchains have it, and
   deducing `this` is missing on GCC 13 but present on Apple clang 17. Neither is used, so nothing breaks;
@@ -115,15 +115,15 @@ wrong.** The measurements below are correct as far as they go.
 Measured with a compiled probe: Apple clang 21.0.0, Homebrew clang 23.1.5 and GCC 16.2.0 each print
 `202302`. Older GCC releases differ — see F1 — so the gate threshold stays at `202110L`.
 
-### F3 — 2026-12-05 — `<expected>` and `<print>` are present in libc++ here, but not in older libstdc++
+### F3 — 2026-12-05 — the `expected` and `print` headers are present in libc++ here, but not in older libstdc++
 
 **Superseded by F5 (2026-12-06): the version floors below were release notes, not measurements.**
-`<expected>` turned out to be available on libstdc++ 13; `<print>` is indeed absent there. The open item
-is closed — reports are in `docs/probes/`.
+The `expected` header turned out to be available on libstdc++ 13; `print` is indeed absent there. The open
+item is closed — reports are in `docs/probes/`.
 
 Both headers compile on all three local toolchains. The blockers for adopting them are on the **CI**
-side: Ubuntu 24.04 ships GCC 13 / libstdc++ 13, where `<expected>` needs libstdc++ ≥ 14 and `<print>`
-needs ≥ 15. Decision (owner, 2026-12-06, recorded as D8 in `AGENTS.md`): the CI floor stays at GCC 13,
+side: Ubuntu 24.04 ships GCC 13 / libstdc++ 13, where the `expected` header was believed to need
+libstdc++ ≥ 14 and `print` ≥ 15. Decision (owner, 2026-12-06, recorded as D8 in `AGENTS.md`): the CI floor stays at GCC 13,
 so exceptions stay — `std::expected` is parked rather than scheduled, and `std::print` remains unused for
 diagnostics. **Open:** confirm those two version floors with the weekly CI probe on ubuntu-24.04 (first
 run due 2026-12-07) and record the measured result here with its date.

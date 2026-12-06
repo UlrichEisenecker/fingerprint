@@ -27,7 +27,7 @@ Requirement: A function taking a reference to a binary input stream and returnin
 • Stream Handling: Passing a reference to a stream (std::istream&) is excellent for decoupling the hashing logic from the file I/O mechanics. This is key for testing.
 
 2. Application Layer: CLI Parsing & I/O
-Requirement: Main program handles command-line arguments (`<input_file>`), options (-o `<output_file>`), and file opening. My Thoughts & Questions:
+Requirement: Main program handles command-line arguments (\<input_file\>), options (-o \<output_file\>), and file opening. My Thoughts & Questions:
 
 • Error Handling: You mention checking if the file can be opened in binary, read-only mode. This is good. We must also consider:
   • File Not Found: The input file doesn't exist.
@@ -138,7 +138,7 @@ Phase 2: Application Integration (The Body)
 Goal: Connect the core logic to the real world (File I/O and CLI). Focus: The main() function and helper utilities. Task Breakdown:
 
 1. File I/O Wrapper: Create a function that takes a file path, opens it in binary mode, and returns a successfully opened std::istream& (or throws if opening fails).
-2. CLI Parsing: Implement argument parsing (argc/argv or library usage) to correctly identify `<input_file>`, -o, and -?.
+2. CLI Parsing: Implement argument parsing (argc/argv or library usage) to correctly identify \<input_file\>, -o, and -?.
 3. Error Flow Control: Implement the error code mapping logic discussed (e.g., Argument missing → Exit Code 1).
 4. Execution Sequence: main() → Parse Args → Open Input File → Call calculate_fingerprint() → Handle Success/Failure → If -o present, write output to the specified file.
 
