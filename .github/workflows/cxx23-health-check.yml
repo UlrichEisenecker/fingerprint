@@ -26,8 +26,10 @@ jobs:
             cxx: clang++
 
     steps:
+      # v5 rather than the newest major on purpose: it is the smallest step off the deprecated Node 20
+      # runtime, and majors newer than this have not been assessed against our usage.
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # The -y consent flag is valid here only because this runner is ephemeral.
       - name: Install and verify dependencies
@@ -53,7 +55,7 @@ jobs:
           cat "$report" >>"$GITHUB_STEP_SUMMARY"
 
       - name: Upload probe report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: cxx23-probe-${{ runner.os }}-run${{ github.run_number }}
           path: cxx23-probe-*.md

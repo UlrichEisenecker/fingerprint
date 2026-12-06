@@ -29,8 +29,10 @@ jobs:
             cxx: clang++
 
     steps:
+      # v5 rather than the newest major on purpose: it is the smallest step off the deprecated Node 20
+      # runtime, and majors newer than this have not been assessed against our usage.
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # One dependency list for local machines and CI; `install` ends with a check that
       # also proves the compiler can build in C++23 mode. The -y consent flag is valid here
