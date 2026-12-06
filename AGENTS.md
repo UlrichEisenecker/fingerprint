@@ -68,10 +68,12 @@ Applying it requires the GitHub web UI or a repo-scoped token that the owner sup
 for `git push` cannot call the REST API. Do not go looking for other credentials to do this (constraint
 3) — ask instead.
 
-Status: applied by the owner through the GitHub web UI on 2026-12-06. That single manual step is not a
-violation of constraint 5 — it concerns repository files, and the About field cannot be written by an
-agent without credentials (the SSH key has no REST access; the repository is private, so anonymous reads
-of its metadata return `Not Found`).
+Status: **closed**. Applied by the owner through the GitHub web UI on 2026-12-06 and declared complete
+by the owner the same day. Treat this as finished — do not re-open it, offer to verify it again, or go
+looking for a token that would let an agent read it back. The SSH key has no REST access and the
+repository is private, so anonymous reads of its metadata return `Not Found`: only the owner can see the
+field, and their word is the evidence. That single manual step is not a violation of constraint 5 either,
+since that constraint concerns files inside the repository and the About field is not one.
 
 When supplying text for that field, hand the owner a plain-text block: GitHub renders the description as
 plain text (no Markdown, no HTML) and caps it at 350 characters, so markup would show up literally and
