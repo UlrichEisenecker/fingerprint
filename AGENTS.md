@@ -3,11 +3,12 @@
 Audience: AI agents and humans resuming work on `fingerprint`, possibly on a different machine.
 Everything needed to be productive is either in this repository or reproducible from the commands
 below. User-facing behaviour is documented in [README.md](README.md); the original requirements are
-in `workflows/BLUEPRINT.md` (deliberately kept out of the generated docs, since it is a historical
-requirements document). That file was named `workflows/AGENTS.md` until 2026-12-06, when it was renamed
-to stop tools that load a nested `AGENTS.md` per directory from treating superseded requirements as live
-instructions; commit history and `docs/HISTORY.md` still use the old name. This file records
-**how to work here**, plus decisions and traps that cost time to discover.
+in `blueprint/BLUEPRINT.md` (deliberately kept out of the generated docs, since it is a historical
+requirements document). It has been moved twice, both on 2026-12-06: first from `workflows/AGENTS.md` to
+`workflows/BLUEPRINT.md`, so that tools loading a nested `AGENTS.md` per directory cannot treat superseded
+requirements as live instructions, then into `blueprint/` so its folder no longer shadows the GitHub
+Actions directory `.github/workflows/`. Commit history and `docs/HISTORY.md` still use the original name.
+This file records **how to work here**, plus decisions and traps that cost time to discover.
 
 ## Hard constraints (non-negotiable)
 
@@ -85,7 +86,7 @@ places with tighter limits.
 ## Published design transcript (`docs/HISTORY.md`)
 
 The complete dialog — nine prompts, ten answers — between the owner and a locally executed LLM (a small
-model, about 5.25 GiB) that produced `workflows/BLUEPRINT.md` (then named `workflows/AGENTS.md`).
+model, about 5.25 GiB) that produced `blueprint/BLUEPRINT.md` (then named `workflows/AGENTS.md`).
 Published for completeness, pedagogy and historical interest.
 
 Rules for agents:
@@ -94,7 +95,7 @@ Rules for agents:
   statements it holds that have since been superseded (it still shows §4 allowing binary output to the
   console). Clarify in README/AGENTS instead of touching the transcript.
 - When the transcript says "AGENT.md" or "AGENTS.md" it means the blueprint, now at
-  `workflows/BLUEPRINT.md`. Do not update those mentions: they are quoted history, and renaming them
+  `blueprint/BLUEPRINT.md`. Do not update those mentions: they are quoted history, and renaming them
   would misreport what was on screen during the dialog.
 - The one permitted change class is **syntax for tooling**, and only where rendered wording is unchanged.
   Prefer substitutions that keep GitHub's rendering identical: code spans for literal `<placeholders>`

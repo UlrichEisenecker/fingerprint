@@ -1,10 +1,11 @@
 > **Editorial note, added 2026-12-06 — not part of the original blueprint text below.** This file is a
 > historical requirements document: it is the artefact produced by the design dialog published in
 > `../docs/HISTORY.md`. It is *not* agent operating instructions — those live in `../AGENTS.md` at the
-> repository root. Renamed from `workflows/AGENTS.md` on 2026-12-06 so that tools which load a nested
-> `AGENTS.md` per directory cannot mistake superseded requirements for live ones, and so that prose
-> mentions of "the AGENTS.md" are unambiguous. The original first line below is kept verbatim, including
-> its own spelling of the old name.
+> repository root. It has been moved twice on 2026-12-06: from `workflows/AGENTS.md` to
+> `workflows/BLUEPRINT.md`, so that tools which load a nested `AGENTS.md` per directory cannot mistake
+> superseded requirements for live ones and prose mentions of "the AGENTS.md" are unambiguous; then into
+> `blueprint/`, so the folder no longer shadows the GitHub Actions directory `.github/workflows/`. The
+> original first line below is kept verbatim, including its own spelling of the old name.
 >
 > Two amendments have been made to the text below since implementation began, and both are recorded here
 > rather than left behind as stale requirements or explanatory comments: §4's binary-to-console override
