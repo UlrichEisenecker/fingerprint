@@ -290,10 +290,16 @@ exactly that case: all `required` features probed fine on GCC 13 while no transl
 
 ## Open tasks
 
-1. **Confirm the ubuntu-24.04 CI job builds** after finding F6 lowered the language gate floor. It has
-   never passed: the previous `__cplusplus >= 202110L` check rejected GCC 13.3.0, which reports `202100L`.
-   An agent cannot read Actions results (constraint 3), so ask the owner for the job outcome and record it
-   against F6.
+1. **Confirm the ubuntu-24.04 CI job builds** on code containing the finding-F6 gate fix. The failure mode
+   is now proven from a run log (see F6): every run from #1 failed at our own `#error`, because the old
+   `__cplusplus >= 202110L` floor rejected GCC 13.3.0, which reports `202100L`. No run has yet exercised
+   the fixed gate.
+   - **Check which commit a run tested before believing its result.** `workflow_dispatch` runs the default
+     branch as it was when the button was pressed, and a red run can therefore predate the fix — that is
+     exactly what happened here. Match the commit subject shown in the run list against the fix's subject,
+     or compare the reported source line number with `git show <sha>:<file>`.
+   - An agent cannot read Actions results (constraint 3), so ask the owner for the job outcome and record
+     it against F6.
 2. **Owner decision requested:** does D8 still stand now that `std::expected` is measured available on the
    CI floor? The recorded reason was falsified by finding F5; only the API-churn argument remains, plus
    blueprint §3 specifying throwing behaviour. Do not act on this unilaterally.

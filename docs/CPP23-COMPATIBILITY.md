@@ -74,8 +74,21 @@ this went wrong. Verified locally by substituting each measured value into the r
 condition: `202002` rejected, `202100` accepted, `202302` accepted; `-std=c++20` still fails with the
 gate message. Full build and tests green on Apple clang 21.0.0 after the change.
 
-Evidence: `docs/probes/2026-12-06-actions-run1-linux.md`. **Re-check:** whether the ubuntu-24.04 CI job
-now builds, on the next push.
+Evidence: `docs/probes/2026-12-06-actions-run1-linux.md`.
+
+**Confirmed by CI history (2026-12-06):** every workflow run from #1 onward failed — including commits that
+touch no code at all (`Create LICENSE`, README-only notes) — which rules out a change-specific cause. The
+Linux log shows our own gate firing under `-std=c++23`:
+
+```console
+g++ -Iinclude -std=c++23 -Wall -Wextra -Wpedantic -O2 -g -Werror -c src/errors.cpp -o build/errors.o
+include/fingerprint/errors.hpp:27:2: error: #error "fingerprint requires C++23: ..."
+```
+
+Line 27 is where that `#error` sat **before** this fix; in the fixed file it is a comment. So every one of
+those runs failed exactly as predicted, and none of them exercised the fix.
+
+**Still to confirm:** a green ubuntu-24.04 job on code containing this fix.
 
 ### F5 — 2026-12-06 — first CI probe: `<expected>` works on libstdc++ 13; `<print>`, `flat_map` and deducing `this` do not
 
