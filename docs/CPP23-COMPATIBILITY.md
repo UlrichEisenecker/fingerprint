@@ -30,36 +30,83 @@ probe script.
 |---|---|---|---|
 | Apple clang | 16 (Xcode 16) | libc++ | Verified on 21.0.0 (clang-2100.4.1.1), 2026-12-05 |
 | LLVM clang | 18 | libc++ | Verified on Homebrew 23.1.5, 2026-12-05 |
-| GCC | 13 | libstdc++ 13 | Verified on Homebrew 16.2.0 (libstdc++ 16), 2026-12-05; GCC 13 is the ubuntu-24.04 CI default and is covered by the scheduled probe, not yet measured locally |
+| GCC | 13 | libstdc++ 13 | Measured on the ubuntu-24.04 CI runner, GCC 13.3.0 (libstdc++ 13), 2026-12-06 — all `required` features present. Note that this minimum was **not** buildable until finding F6 fixed the gate |
 
-The language gate accepts `__cplusplus >= 202110L` rather than `202302L`; see finding **F1**.
+The language gate accepts `__cplusplus >= 202100L` and additionally requires `__cpp_lib_to_underlying`;
+see findings **F1**, **F4** and **F6**.
 
-## Feature matrix (measured 2026-12-05)
+## Feature matrix
 
-| Feature | Level | Apple clang 21.0.0 / libc++ | Homebrew clang 23.1.5 / libc++ | GCC 16.2.0 / libstdc++ 16 |
-|---|---|---|---|---|
-| `std::to_underlying` | **required** (used in `cli.cpp`, `main.cpp`) | supported | supported | supported |
-| `std::ranges::all_of` | **required** (C++20 facility still used, `io.cpp`) | supported | supported | supported |
-| `std::ranges::contains` | optional candidate | supported | supported | supported |
-| `std::optional` monadic ops (`and_then`, …) | optional candidate | supported | supported | supported |
-| `std::expected<T, E>` | not adopted — decision D8 (see F3) | supported | supported | supported |
-| `std::print` / `std::println` | not adopted — needs libstdc++ ≥ 15 (F3) | supported | supported | supported |
-| `std::flat_map` | optional candidate | supported | supported | supported |
-| `if consteval` | optional candidate | supported | supported | supported |
-| `[[assume]]` | optional, placement differs (F2) | supported | supported | supported |
-| Deducing `this` | optional candidate | supported | supported | supported |
+Local toolchains measured 2026-12-05; the two CI runners were measured by GitHub Actions on 2026-12-06
+(verbatim reports: `docs/probes/2026-12-06-actions-run1-linux.md` and `…-macos.md`).
+
+| Feature | Level | Apple clang 21.0.0 / libc++ | Homebrew clang 23.1.5 / libc++ | GCC 16.2.0 / libstdc++ 16 | GCC 13.3.0 / libstdc++ 13 *(CI)* | Apple clang 17.0.0 / libc++ *(CI)* |
+|---|---|---|---|---|---|---|
+| `std::to_underlying` | **required** (used in `cli.cpp`, `main.cpp`) | supported | supported | supported | supported | supported |
+| `std::ranges::all_of` | **required** (C++20 facility still used, `io.cpp`) | supported | supported | supported | supported | supported |
+| `std::ranges::contains` | optional candidate | supported | supported | supported | supported | supported |
+| `std::optional` monadic ops (`and_then`, …) | optional candidate | supported | supported | supported | supported | supported |
+| `std::expected<T, E>` | not adopted — decision D8 (see F3, F5) | supported | supported | supported | **supported** | supported |
+| `std::print` / `std::println` | not adopted — absent at the CI floor (F5) | supported | supported | supported | **MISSING** | supported |
+| `std::flat_map` | optional candidate | supported | supported | supported | **MISSING** | **MISSING** |
+| `if consteval` | optional candidate | supported | supported | supported | supported | supported |
+| `[[assume]]` | optional, placement differs (F2) | supported | supported | supported | supported | supported |
+| Deducing `this` | optional candidate | supported | supported | supported | **MISSING** | supported |
 
 "Level" describes this project's dependency: **required** means the build breaks without it; optional
 entries are tracked so adoption decisions are evidence-based.
 
 ## Findings log (append-only, newest first)
 
+Entries are never rewritten. When a later measurement contradicts one, the older entry gets a superseded
+marker pointing forward and keeps its original wording, so it stays clear what was believed when.
+
+### F6 — 2026-12-06 — the language gate excluded our own stated minimum compiler (GCC 13)
+
+The first CI probe measured `__cplusplus == 202100` for `g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0` in
+`-std=c++23` mode — not the `202110` recorded in F1, which had come from release notes rather than a
+measurement. The gate required `>= 202110L`, so on that runner **every** translation unit failed at
+`errors.hpp`: the Linux CI job could never have built, while the baseline table claimed GCC 13 support.
+
+Fixed by lowering the floor to `202100L` and adding a second check for `__cpp_lib_to_underlying`, the
+facility this project actually requires — a date value cannot identify a standard, which is exactly how
+this went wrong. Verified locally by substituting each measured value into the real preprocessor
+condition: `202002` rejected, `202100` accepted, `202302` accepted; `-std=c++20` still fails with the
+gate message. Full build and tests green on Apple clang 21.0.0 after the change.
+
+Evidence: `docs/probes/2026-12-06-actions-run1-linux.md`. **Re-check:** whether the ubuntu-24.04 CI job
+now builds, on the next push.
+
+### F5 — 2026-12-06 — first CI probe: `<expected>` works on libstdc++ 13; `<print>`, `flat_map` and deducing `this` do not
+
+Measured on GitHub Actions run 1 (ubuntu-24.04 / GCC 13.3.0, macos-15 / Apple clang 17.0.0), reports in
+`docs/probes/`. Three results contradict earlier entries:
+
+- **`std::expected` is available on libstdc++ 13.** F3's "needs libstdc++ ≥ 14" was wrong, so the reason
+  recorded for decision D8 does not hold; the decision itself stands until the owner revisits it.
+- **`std::print` / `std::println` are absent on libstdc++ 13** and present on libc++ (Apple clang 17) —
+  so "needs a newer libstdc++" is confirmed as "> 13", while the specific floor of 15 remains unmeasured.
+- **`std::flat_map` is missing on both CI runners** although all three local toolchains have it, and
+  deducing `this` is missing on GCC 13 but present on Apple clang 17. Neither is used, so nothing breaks;
+  they are tracked as optional candidates only.
+
+All `required` features were present on both runners, which is why the probe exited zero even though the
+build itself was broken (F6) — the probe compiles its own snippets and never includes project headers.
+That blind spot is worth remembering when reading a green probe next to a red build.
+
 ### F4 — 2026-12-05 — all three local toolchains report `__cplusplus = 202302` for `-std=c++23`
+
+**Superseded in part by F6 (2026-12-06): the conclusion "the gate threshold stays at 202110L" was
+wrong.** The measurements below are correct as far as they go.
 
 Measured with a compiled probe: Apple clang 21.0.0, Homebrew clang 23.1.5 and GCC 16.2.0 each print
 `202302`. Older GCC releases differ — see F1 — so the gate threshold stays at `202110L`.
 
 ### F3 — 2026-12-05 — `<expected>` and `<print>` are present in libc++ here, but not in older libstdc++
+
+**Superseded by F5 (2026-12-06): the version floors below were release notes, not measurements.**
+`<expected>` turned out to be available on libstdc++ 13; `<print>` is indeed absent there. The open item
+is closed — reports are in `docs/probes/`.
 
 Both headers compile on all three local toolchains. The blockers for adopting them are on the **CI**
 side: Ubuntu 24.04 ships GCC 13 / libstdc++ 13, where `<expected>` needs libstdc++ ≥ 14 and `<print>`
@@ -81,6 +128,9 @@ project is therefore the standalone-statement form, which all three accept — v
 the date above.
 
 ### F1 — 2026-12-05 — `__cplusplus` value in C++23 mode is not uniform across GCC releases
+
+**Superseded by F6 (2026-12-06): the values attributed to GCC here were wrong.** GCC 13.3.0 reports
+`202100L`, not `202110L`; the gate floor is now `202100L` plus a feature-test check.
 
 Clang (both local toolchains) and GCC ≥ 15 define `__cplusplus` as `202302L` for `-std=c++23`, while
 GCC 12–14 still report `202110L`. Every C++20 mode reports `202002L`, so the project-wide gate in

@@ -137,12 +137,17 @@ All tests passed (164 assertions in 24 test cases)
 
 The blueprint's baseline was C++20 with a "migration path to C++23"; that migration is complete for the
 toolchain and for the library features this project uses. `include/fingerprint/errors.hpp` carries one
-project-wide language gate, so an older compiler fails with a single readable message.
+project-wide language gate: it requires `__cplusplus >= 202100L` *and* `std::to_underlying`, so an older
+compiler fails with a single readable message rather than dozens of diagnostics.
 
 - **In use:** `std::to_underlying`, `std::ranges::all_of`.
-- **Deliberately not adopted for now:** `std::expected<T, E>` and `std::print` / `std::println`. Both
-  need a newer libstdc++ than the CI floor provides, so the tool keeps exceptions — a decision, not an
-  oversight (see finding F3).
+- **Deliberately not adopted for now:** `std::expected<T, E>` — available on every toolchain we test,
+  including the CI floor, but adopting it means changing public signatures and blueprint §3 specifies
+  throwing behaviour, so the tool keeps exceptions (decision D8). `std::print` / `std::println` are not
+  available on libstdc++ at that floor, which is a genuine blocker there.
+
+Both statements rest on measurements taken by CI, not on release notes — an earlier version of this list
+carried floors copied from documentation, and they were wrong (findings F5 and F6).
 
 Per-feature support by compiler version — with the date each result was measured — lives in the
 [compatibility matrix](docs/CPP23-COMPATIBILITY.md), which CI refreshes instead of anyone's memory.

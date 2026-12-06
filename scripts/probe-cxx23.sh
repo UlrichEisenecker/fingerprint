@@ -54,17 +54,19 @@ probe_source() {
 }
 
 # id | level | bucket (C++20 / C++23 language / C++23 library)
+# Parenthetical notes record *measured* results and name the toolchain they were measured on; never put
+# a release-note claim here. Findings with dates: docs/CPP23-COMPATIBILITY.md.
 FEATURES=(
   "to_underlying|required|C++23 library"
   "ranges_all_of|required|C++20 library (used)"
   "ranges_contains|optional|C++23 library"
   "monadic_optional|optional|C++23 library"
-  "expected|optional|C++23 library (not adopted: needs libstdc++ >= 14)"
-  "print|optional|C++23 library (not adopted: needs libstdc++ >= 15)"
-  "flat_map|optional|C++23 library"
+  "expected|optional|C++23 library (present on GCC 13.3 CI runner; not adopted - decision D8)"
+  "print|optional|C++23 library (absent on GCC 13.3 CI runner)"
+  "flat_map|optional|C++23 library (absent on both CI runners, 2026-12-06)"
   "if_consteval|optional|C++23 language"
   "assume_attribute|optional|C++23 language (placement differs)"
-  "deducing_this|optional|C++23 language"
+  "deducing_this|optional|C++23 language (absent on GCC 13.3 CI runner)"
 )
 
 missing_required=0

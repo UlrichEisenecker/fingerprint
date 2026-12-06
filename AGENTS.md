@@ -211,11 +211,17 @@ least quarterly.
   binary-to-stdout branch at all, which keeps the invariant structural rather than advisory.
 - **D4 — Hex file output gets a trailing newline** so `shasum -c` and friends accept it; binary does
   not, because padding would break the canonical 32-byte form.
-- **D5 — Language gate floor is `__cplusplus >= 202110L`** (in `include/fingerprint/errors.hpp`,
-  included by every header). Clang and GCC ≥ 15 report `202302L` in C++23 mode, but **GCC 12–14
-  still report `202110L` there**; all C++20 modes report `202002L`. Using `202302L` would break the
-  Linux CI runner. Verify with: `c++ -std=c++20 -Iinclude -fsyntax-only src/errors.cpp` → must fail
-  with the gate message.
+- **D5 — Language gate is `__cplusplus >= 202100L` plus a feature-test check** (in
+  `include/fingerprint/errors.hpp`, included by every header). Measured in `-std=c++23` mode: GCC 13.3.0
+  reports **`202100L`**, while Apple clang 17/21, Homebrew clang 23.1.5 and GCC 16.2.0 report `202302L`;
+  every C++20 mode reports `202002L`. The previous floor of `202110L` was wrong and **rejected our own
+  stated minimum compiler**, so the Linux CI job could not build at all — see finding F6. Because a date
+  cannot identify a standard, the gate also requires `__cpp_lib_to_underlying`, the facility actually
+  used. Verify both directions:
+  - `c++ -std=c++20 -Iinclude -fsyntax-only src/errors.cpp` → must fail with the gate message.
+  - Substitute each measured value into the real condition and compile: `202002` rejected, `202100` and
+    `202302` accepted. BSD `sed` does not expand `\n` in replacements, so prepend the `#define` rather
+    than rewriting the line in place.
 - **D6 — Catch2 include dirs are always `-isystem`.** The Makefile prefers `pkg-config
   catch2-with-main` and rewrites its `-I…` to `-isystem …`; otherwise Apple clang in C++23 mode
   reports Catch2's internal `__COUNTER__` use as `-Wc2y-extensions`, which `-Werror` turns into a
@@ -225,12 +231,15 @@ least quarterly.
   `.RECIPEPREFIX`: recipes need real TAB characters, and `build/` + `build/tests` need explicit
   rules because they are order-only prerequisites.
 
-- **D8 — Exceptions stay; `std::expected` is parked, not scheduled** (owner decision, 2026-12-06). The
-  CI floor remains `ubuntu-24.04` + GCC 13, whose libstdc++ has no `<expected>`, so the throwing error
-  model specified in blueprint §3 stays as written instead of being rewritten to a value-based one.
-  Revisit only if the CI floor moves to libstdc++ ≥ 14; `./scripts/probe-cxx23.sh --all` on every runner
-  says whether that is safe. Until then, do not "modernise" error handling in passing — it would break
-  the Linux build.
+- **D8 — Exceptions stay; `std::expected` is parked, not scheduled** (owner decision, 2026-12-06).
+  The throwing error model specified in blueprint §3 stays as written rather than being rewritten to a
+  value-based one, and nobody should "modernise" error handling in passing.
+  - **The reason originally recorded for this is false.** It said the CI floor's libstdc++ has no
+    `<expected>`; the first CI probe measured `std::expected` **available** on GCC 13.3.0 / libstdc++ 13
+    (finding F5). What remains true is the other half: adopting it means changing public signatures, and
+    blueprint §3 specifies throwing behaviour.
+  - The owner has been asked whether the decision stands now that availability is not a blocker. Until
+    they answer, treat exceptions as settled — do not open the migration on the strength of F5 alone.
 
 ## Environment gotchas (macOS especially)
 
@@ -267,23 +276,29 @@ least quarterly.
 
 Matrix: `ubuntu-24.04` + `g++`/libstdc++, and `macos-15` + Apple clang/libc++. Steps: dependency
 script → `-Werror` build → unit tests → end-to-end digest compared against the platform's own
-`sha256sum` / `shasum -a 256` → docs. Known gap: GCC 13 (the Ubuntu runner default) is not
-installable here, so only GCC 16 was verified locally; if an older libstdc++ surfaces a new warning,
-fix forward rather than relaxing `-Werror`.
+`sha256sum` / `shasum -a 256` → docs. The runners are **older than the local dev toolchains** — measured
+on 2026-12-06: ubuntu-24.04 has GCC 13.3.0, macos-15 has Apple clang 17.0.0 (local is Apple clang 21 and
+Homebrew clang 23 / GCC 16). So CI is the portability check, not a copy of the laptop; if an older
+libstdc++ surfaces a new warning, fix forward rather than relaxing `-Werror`.
+
+**A green probe does not mean a green build.** `scripts/probe-cxx23.sh` compiles its own snippets and never
+includes project headers, so it cannot see the language gate or anything else in `include/`. Finding F6 is
+exactly that case: all `required` features probed fine on GCC 13 while no translation unit could compile.
 
 **Releases** are annotated tags pushed with the branch (`git push --follow-tags`). `v0.1.0` was cut on
 2026-12-06: full build, tests and docs gate green at that commit.
 
 ## Open tasks
 
-1. **Close finding F3 with measured evidence** once the weekly **C++23 health check** has run on
-   ubuntu-24.04: copy its `<expected>` / `<print>` probe results, with date and GCC version, into
-   `docs/CPP23-COMPATIBILITY.md` so the libstdc++ floors rest on measurements rather than release notes.
-   - The first scheduled run is due Monday **2026-12-07 04:17 UTC** (cron `17 4 * * 1`; the workflow
-     landed 2026-12-05). GitHub can delay a new schedule's first run by up to a week, and schedules only
-     fire on the default branch.
-   - An agent cannot read the outcome itself: Actions artifacts need REST access, which the SSH key does
-     not have (constraint 3), and the repository is private. Ask the owner to paste either the artifact
-     `cxx23-probe-Linux-run<N>.md` or the probe step's log, then record it — do not go looking for a token.
-   - The same run also settles whether GCC 13 emits any new warning under `-Werror`; if it does, fix
-     forward rather than relaxing the flag.
+1. **Confirm the ubuntu-24.04 CI job builds** after finding F6 lowered the language gate floor. It has
+   never passed: the previous `__cplusplus >= 202110L` check rejected GCC 13.3.0, which reports `202100L`.
+   An agent cannot read Actions results (constraint 3), so ask the owner for the job outcome and record it
+   against F6.
+2. **Owner decision requested:** does D8 still stand now that `std::expected` is measured available on the
+   CI floor? The recorded reason was falsified by finding F5; only the API-churn argument remains, plus
+   blueprint §3 specifying throwing behaviour. Do not act on this unilaterally.
+3. **Unmeasured floors still claimed in prose:** libstdc++ `>= 15` for `<print>` (only "> 13" is measured)
+   and the exact GCC release that adds deducing `this` / `flat_map`. Close them from a future probe run on
+   a newer runner rather than from release notes — that is how F1 and F3 went wrong.
+
+Closed: finding F3 (measured CI evidence, 2026-12-06; verbatim reports kept in `docs/probes/`).

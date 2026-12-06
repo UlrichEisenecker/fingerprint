@@ -9,6 +9,10 @@ OUTPUT_DIRECTORY       = doc
 INPUT                  = include src README.md AGENTS.md docs
 FILE_PATTERNS          = *.hpp *.cpp *.md
 RECURSIVE              = YES
+# docs/probes/ holds verbatim CI probe artifacts (evidence for the compatibility record). They are
+# historical logs rather than documentation, so they stay out of the generated doc set; GitHub renders
+# them fine and docs/CPP23-COMPATIBILITY.md links to them by path.
+EXCLUDE_PATTERNS       = */docs/probes/*
 USE_MDFILE_AS_MAINPAGE = README.md
 
 GENERATE_HTML          = YES
