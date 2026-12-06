@@ -140,8 +140,9 @@ toolchain and for the library features this project uses. `include/fingerprint/e
 project-wide language gate, so an older compiler fails with a single readable message.
 
 - **In use:** `std::to_underlying`, `std::ranges::all_of`.
-- **Deferred:** `std::expected<T, E>` (an API change, plus a libstdc++ floor) and
-  `std::print` / `std::println` (same floor).
+- **Deliberately not adopted for now:** `std::expected<T, E>` and `std::print` / `std::println`. Both
+  need a newer libstdc++ than the CI floor provides, so the tool keeps exceptions — a decision, not an
+  oversight (see finding F3).
 
 Per-feature support by compiler version — with the date each result was measured — lives in the
 [compatibility matrix](docs/CPP23-COMPATIBILITY.md), which CI refreshes instead of anyone's memory.

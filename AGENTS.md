@@ -189,8 +189,8 @@ C++23 facilities currently depended upon (both marked `required` by the probe):
 `scripts/probe-cxx23.sh`, run `./scripts/probe-cxx23.sh --all`, then record the outcome in
 [docs/CPP23-COMPATIBILITY.md](docs/CPP23-COMPATIBILITY.md) with the compiler *and* standard-library
 versions and the date of the finding. Mark a feature `required` only if the build genuinely cannot
-work without it — that flag is what CI fails on. Deferred candidates (`std::expected`,
-`std::print`/`println`) stay unused until their libstdc++ floors are confirmed; see findings F1–F3.
+work without it — that flag is what CI fails on. Not adopted (`std::expected`, `std::print`/`println`)
+stay unused by decision D8 unless the CI floor moves above their libstdc++ requirements; see F1–F3.
 
 **Keeping the record current:** `ci.yml` probes both matrix toolchains on every push and writes the
 table into the job summary; `.github/workflows/cxx23-health-check.yml` repeats it weekly (and on
@@ -225,6 +225,13 @@ least quarterly.
   `.RECIPEPREFIX`: recipes need real TAB characters, and `build/` + `build/tests` need explicit
   rules because they are order-only prerequisites.
 
+- **D8 — Exceptions stay; `std::expected` is parked, not scheduled** (owner decision, 2026-12-06). The
+  CI floor remains `ubuntu-24.04` + GCC 13, whose libstdc++ has no `<expected>`, so the throwing error
+  model specified in blueprint §3 stays as written instead of being rewritten to a value-based one.
+  Revisit only if the CI floor moves to libstdc++ ≥ 14; `./scripts/probe-cxx23.sh --all` on every runner
+  says whether that is safe. Until then, do not "modernise" error handling in passing — it would break
+  the Linux build.
+
 ## Environment gotchas (macOS especially)
 
 - Homebrew's `catch2*.pc` live in `$(brew --prefix)/share/pkgconfig`, **not** `lib/pkgconfig`;
@@ -257,13 +264,19 @@ script → `-Werror` build → unit tests → end-to-end digest compared against
 installable here, so only GCC 16 was verified locally; if an older libstdc++ surfaces a new warning,
 fix forward rather than relaxing `-Werror`.
 
+**Releases** are annotated tags pushed with the branch (`git push --follow-tags`). `v0.1.0` was cut on
+2026-12-06: full build, tests and docs gate green at that commit.
+
 ## Open tasks
 
-1. **Phase 2 of the C++23 migration:** `std::expected<T, E>` error model. Blocked on (a) blueprint §3
-   specifying throwing behaviour and (b) libstdc++ ≥ 14 (`<expected>`) versus Ubuntu 24.04's GCC 13 —
-   decide whether to raise the CI floor or keep exceptions until then. `std::print`/`println` waits
-   for the same reason.
-2. Tag a release (e.g. `v0.1.0`).
-3. After the first weekly **C++23 health check** run, copy the measured ubuntu-24.04 results into
-   `docs/CPP23-COMPATIBILITY.md` to close finding F3's open question (libstdc++ floors for
-   `<expected>` and `<print>`) with evidence instead of documentation memory.
+1. **Close finding F3 with measured evidence** once the weekly **C++23 health check** has run on
+   ubuntu-24.04: copy its `<expected>` / `<print>` probe results, with date and GCC version, into
+   `docs/CPP23-COMPATIBILITY.md` so the libstdc++ floors rest on measurements rather than release notes.
+   - The first scheduled run is due Monday **2026-12-07 04:17 UTC** (cron `17 4 * * 1`; the workflow
+     landed 2026-12-05). GitHub can delay a new schedule's first run by up to a week, and schedules only
+     fire on the default branch.
+   - An agent cannot read the outcome itself: Actions artifacts need REST access, which the SSH key does
+     not have (constraint 3), and the repository is private. Ask the owner to paste either the artifact
+     `cxx23-probe-Linux-run<N>.md` or the probe step's log, then record it — do not go looking for a token.
+   - The same run also settles whether GCC 13 emits any new warning under `-Werror`; if it does, fix
+     forward rather than relaxing the flag.

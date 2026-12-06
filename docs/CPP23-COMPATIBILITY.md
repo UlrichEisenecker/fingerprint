@@ -42,8 +42,8 @@ The language gate accepts `__cplusplus >= 202110L` rather than `202302L`; see fi
 | `std::ranges::all_of` | **required** (C++20 facility still used, `io.cpp`) | supported | supported | supported |
 | `std::ranges::contains` | optional candidate | supported | supported | supported |
 | `std::optional` monadic ops (`and_then`, …) | optional candidate | supported | supported | supported |
-| `std::expected<T, E>` | phase 2 (see F3) | supported | supported | supported |
-| `std::print` / `std::println` | deferred (see F3) | supported | supported | supported |
+| `std::expected<T, E>` | not adopted — decision D8 (see F3) | supported | supported | supported |
+| `std::print` / `std::println` | not adopted — needs libstdc++ ≥ 15 (F3) | supported | supported | supported |
 | `std::flat_map` | optional candidate | supported | supported | supported |
 | `if consteval` | optional candidate | supported | supported | supported |
 | `[[assume]]` | optional, placement differs (F2) | supported | supported | supported |
@@ -63,9 +63,10 @@ Measured with a compiled probe: Apple clang 21.0.0, Homebrew clang 23.1.5 and GC
 
 Both headers compile on all three local toolchains. The blockers for adopting them are on the **CI**
 side: Ubuntu 24.04 ships GCC 13 / libstdc++ 13, where `<expected>` needs libstdc++ ≥ 14 and `<print>`
-needs ≥ 15. Consequences recorded in `AGENTS.md`: `std::expected` is phase 2 of the migration, and
-`std::print` stays unused for diagnostics. **Open:** confirm those two version floors with the weekly
-CI probe on ubuntu-24.04 and record the measured result here with its date.
+needs ≥ 15. Decision (owner, 2026-12-06, recorded as D8 in `AGENTS.md`): the CI floor stays at GCC 13,
+so exceptions stay — `std::expected` is parked rather than scheduled, and `std::print` remains unused for
+diagnostics. **Open:** confirm those two version floors with the weekly CI probe on ubuntu-24.04 (first
+run due 2026-12-07) and record the measured result here with its date.
 
 ### F2 — 2026-12-05 — `[[assume]]` placement is stricter in clang than in GCC
 
