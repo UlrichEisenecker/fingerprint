@@ -1,3 +1,11 @@
+> **Editorial note, added 2026-12-06 — not part of the original blueprint text below.** This file is a
+> historical requirements document: it is the artefact produced by the design dialog published in
+> `../docs/HISTORY.md`. It is *not* agent operating instructions — those live in `../AGENTS.md` at the
+> repository root. Renamed from `workflows/AGENTS.md` on 2026-12-06 so that tools which load a nested
+> `AGENTS.md` per directory cannot mistake superseded requirements for live ones, and so that prose
+> mentions of "the AGENTS.md" are unambiguous. The original first line below is kept verbatim, including
+> its own spelling of the old name.
+
 📄 AGENT.md: Project Blueprint for "fingerprint" Utility
 
 Project Name: fingerprint Goal: To create a command-line tool that takes a file path and produces a unique, collision-resistant cryptographic fingerprint (SHA-256 digest) of its contents.

@@ -1,7 +1,7 @@
 # fingerprint
 
 Command-line tool that computes a collision-resistant SHA-256 fingerprint of a file's
-contents, implementing the blueprint in `workflows/AGENTS.md`.
+contents, implementing the blueprint in `workflows/BLUEPRINT.md`.
 
 [![CI](https://github.com/UlrichEisenecker/fingerprint/actions/workflows/ci.yml/badge.svg)](https://github.com/UlrichEisenecker/fingerprint/actions/workflows/ci.yml)
 
@@ -185,7 +185,7 @@ this sentence.
 
 [`docs/HISTORY.md`](docs/HISTORY.md) is the complete dialog — nine prompts and ten answers — between
 Ulrich Eisenecker and a locally executed LLM (a small model, about 5.25 GiB) that produced the project
-blueprint in `workflows/AGENTS.md`. It is published for completeness, pedagogical value and
+blueprint in `workflows/BLUEPRINT.md`. It is published for completeness, pedagogical value and
 historical interest: it shows how the requirements were shaped by questioning rather than written
 down once.
 
