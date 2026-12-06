@@ -19,8 +19,7 @@ executed large language models. The working rule is that not a single line is wr
 desired change — feature, fix, test, comment or document — is requested from an LLM and carried out by
 it, while the human supplies intent, judgement and review. The `fingerprint` CLI is the artefact; the
 process that produced it is the subject. For completeness, pedagogy and historical interest the full
-dialog that produced the project blueprint is published: <a href="docs/HISTORY.md">docs/HISTORY.md</a>
-(the raw link is written as HTML because Doxygen does not include the transcript in the API docs).
+dialog that produced the project blueprint is published: [docs/HISTORY.md](docs/HISTORY.md).
 
 ```console
 $ fingerprint README.md
@@ -184,16 +183,22 @@ this sentence.
 
 ### Design transcript
 
-<a href="docs/HISTORY.md"><code>docs/HISTORY.md</code></a> is the complete dialog — nine prompts and
-ten answers — between Ulrich Eisenecker and a locally executed LLM (a small model, about 5.25 GiB) that
-produced the project blueprint in `workflows/AGENTS.md`. It is published for completeness, pedagogical
-value and historical interest: it shows how the requirements were shaped by questioning rather than
-written down once.
+[`docs/HISTORY.md`](docs/HISTORY.md) is the complete dialog — nine prompts and ten answers — between
+Ulrich Eisenecker and a locally executed LLM (a small model, about 5.25 GiB) that produced the project
+blueprint in `workflows/AGENTS.md`. It is published for completeness, pedagogical value and
+historical interest: it shows how the requirements were shaped by questioning rather than written
+down once.
 
-The transcript is archived **verbatim**, so it still contains decisions that were later revised — most
-notably blueprint §4 originally allowed forcing binary output to the console, which has since been
-removed. Where the transcript and the current code disagree, the code and README describe today's
-behaviour; the transcript shows how we got here.
+Its wording is **verbatim**, so it still contains decisions that were later revised — most notably
+blueprint §4 originally allowed forcing binary output to the console, which has since been removed.
+Where the transcript and the current code disagree, the code and README describe today's behaviour; the
+transcript shows how we got here.
+
+The only edits ever made to it are typographical, both on 2026-12-06 and both so that documentation
+tooling stops misreading markup: three literal placeholders (`<input_file>` twice, `<output_file>` once)
+were wrapped in code spans, and 30 LaTeX math spans — `$\rightarrow$` twenty-nine times and
+`$32 \times 2 = 64$` once — became the Unicode characters they already rendered as (→ and ×). No word was
+added, removed or rephrased, and how GitHub renders the transcript is unchanged.
 
 OpenSSL and Catch2 are third-party components under their own licences. The project itself is licensed
 under the [Apache License, Version 2.0](LICENSE).

@@ -86,13 +86,19 @@ historical interest.
 
 Rules for agents:
 
-- Treat it as a **primary source**: never edit, reformat or "correct" it — including statements it holds
-  that have since been superseded (it still shows §4 allowing binary output to the console). Clarify in
-  README/AGENTS instead of touching the transcript.
+- Treat it as a **primary source**: never rewrite its wording, reflow its paragraphs or "correct" the
+  statements it holds that have since been superseded (it still shows §4 allowing binary output to the
+  console). Clarify in README/AGENTS instead of touching the transcript.
+- The one permitted change class is **syntax for tooling**, and only where rendered wording is unchanged.
+  Prefer substitutions that keep GitHub's rendering identical: code spans for literal `<placeholders>`
+  (Doxygen reads them as HTML tags) and Unicode characters for LaTeX math such as `$\rightarrow$`
+  (Doxygen reads `\command` as its own). Never reflow paragraphs or "fix" prose. Log every such edit here
+  with date and content. Applied so far — 2026-12-06: three placeholders wrapped in code spans, and 30
+  math spans converted to → / ×; this is what let the transcript join the `make docs` input.
 - Primary sources are exempt from the per-file provenance header of constraint 4; their context lives
   here and in README. Apply the same pattern to any further transcript: verbatim file plus a pointer.
-- It stays out of the generated API docs (`EXCLUDE = docs/HISTORY.md` in `Doxyfile`) because it contains
-  literal `<placeholders>` that Doxygen rejects as HTML tags; GitHub renders it correctly.
+- It is part of the generated documentation set (under `INPUT`), so plain Markdown links to it resolve in
+  both GitHub and Doxygen — keep them as ordinary `[text](docs/HISTORY.md)` links.
 - **Scan before publishing.** The existing transcript was checked on 2026-12-06 for tokens, private keys,
   credentials and personal data (none found). Repeat that scan for any newly added dialog *before*
   committing it — a published transcript cannot be un-published cleanly.

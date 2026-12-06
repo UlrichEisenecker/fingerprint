@@ -7,9 +7,6 @@ OUTPUT_DIRECTORY       = doc
 # holds reference material such as the C++23 compatibility matrix — all in one doc set, which also
 # makes cross-links between them resolvable (WARN_AS_ERROR would flag a broken one).
 INPUT                  = include src README.md AGENTS.md docs
-# docs/HISTORY.md is the original design conversation (a transcript, not API documentation).
-# GitHub renders it fine; Doxygen would reject its literal <placeholders> as HTML tags.
-EXCLUDE                = docs/HISTORY.md
 FILE_PATTERNS          = *.hpp *.cpp *.md
 RECURSIVE              = YES
 USE_MDFILE_AS_MAINPAGE = README.md

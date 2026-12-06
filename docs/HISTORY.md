@@ -27,7 +27,7 @@ Requirement: A function taking a reference to a binary input stream and returnin
 • Stream Handling: Passing a reference to a stream (std::istream&) is excellent for decoupling the hashing logic from the file I/O mechanics. This is key for testing.
 
 2. Application Layer: CLI Parsing & I/O
-Requirement: Main program handles command-line arguments (<input_file>), options (-o <output_file>), and file opening. My Thoughts & Questions:
+Requirement: Main program handles command-line arguments (`<input_file>`), options (-o `<output_file>`), and file opening. My Thoughts & Questions:
 
 • Error Handling: You mention checking if the file can be opened in binary, read-only mode. This is good. We must also consider:
   • File Not Found: The input file doesn't exist.
@@ -89,7 +89,7 @@ Let's address your points systematically before moving to the execution plan.
 • Performance: Since speed is paramount for bulk processing, the implementation of SHA-256 must be highly optimized. If the underlying library is well-implemented (e.g., using hardware acceleration instructions if available on the target platform), the performance bottleneck will likely shift from the hash calculation to the I/O operations (disk read speed). This is acceptable and expected.
 
 2. Core Function Signature & Error Handling
-• Core Function: calculate_fingerprint(std::istream& input_stream) $\rightarrow$ std::string. This remains sound.
+• Core Function: calculate_fingerprint(std::istream& input_stream) → std::string. This remains sound.
 • Exception vs. Return Codes: You are proposing a hybrid model:
   • Core Logic (Hashing): If the stream fails mid-read, throwing a standard exception (e.g., std::runtime_error) is the most modern C++ way to signal an unrecoverable, unexpected failure during computation.
   • Application Layer (CLI): The main() function, which handles the user input (file paths, flags), should manage the overall program flow and translate low-level errors into high-level exit codes.
@@ -138,9 +138,9 @@ Phase 2: Application Integration (The Body)
 Goal: Connect the core logic to the real world (File I/O and CLI). Focus: The main() function and helper utilities. Task Breakdown:
 
 1. File I/O Wrapper: Create a function that takes a file path, opens it in binary mode, and returns a successfully opened std::istream& (or throws if opening fails).
-2. CLI Parsing: Implement argument parsing (argc/argv or library usage) to correctly identify <input_file>, -o, and -?.
-3. Error Flow Control: Implement the error code mapping logic discussed (e.g., Argument missing $\rightarrow$ Exit Code 1).
-4. Execution Sequence: main() $\rightarrow$ Parse Args $\rightarrow$ Open Input File $\rightarrow$ Call calculate_fingerprint() $\rightarrow$ Handle Success/Failure $\rightarrow$ If -o present, write output to the specified file.
+2. CLI Parsing: Implement argument parsing (argc/argv or library usage) to correctly identify `<input_file>`, -o, and -?.
+3. Error Flow Control: Implement the error code mapping logic discussed (e.g., Argument missing → Exit Code 1).
+4. Execution Sequence: main() → Parse Args → Open Input File → Call calculate_fingerprint() → Handle Success/Failure → If -o present, write output to the specified file.
 
 Phase 3: Polish and Hardening (The Polish)
 Goal: Achieve production readiness. Focus: Documentation and Edge Cases. Task Breakdown:
@@ -187,7 +187,7 @@ The Solution: Hexadecimal Encoding. The universal standard for representing bina
 
 • A SHA-256 hash produces 32 bytes of data.
 • Each byte requires 2 hexadecimal characters to represent.
-• Therefore, the output string must be $32 \times 2 = 64$ characters long.
+• Therefore, the output string must be 32 × 2 = 64 characters long.
 
 Revised Core Function Return Type: The function should return a std::string containing the 64-character hexadecimal representation of the hash. This is the canonical, safe way to represent the result.
 
@@ -205,7 +205,7 @@ Proposed Layered Architecture:
 
 1. CryptoService: Handles the low-level, pure computation (e.g., calculate_fingerprint(stream)). Throws on computational failure.
 2. IOHandler: Handles all interaction with the OS (e.g., open_file(path), write_to_file(path, content)). Throws on OS failure.
-3. CLIManager: Handles the intent of the user input (e.g., parse_arguments(argc, argv) $\rightarrow$ returns a structured CommandContext object).
+3. CLIManager: Handles the intent of the user input (e.g., parse_arguments(argc, argv) → returns a structured CommandContext object).
 4. main(): The orchestrator. It calls CLIManager first. If successful, it passes the CommandContext to the execution sequence, catching any exceptions thrown by the lower layers and translating them into the final exit code.
 
 4. Error Handling: Embrace Exceptions
@@ -271,8 +271,8 @@ Recommendation: We should make the flags explicit. The user must declare their i
 
 The most robust design is to keep the mapping clean:
 
-• Input $\rightarrow$ Hash (32-byte binary digest)
-• Hash $\rightarrow$ Output (User chooses: 32-byte binary OR 64-char hex string)
+• Input → Hash (32-byte binary digest)
+• Hash → Output (User chooses: 32-byte binary OR 64-char hex string)
 
 🚀 Revised, Finalized Architectural Blueprint
 
@@ -286,11 +286,11 @@ User Intent Mapping Determines how the hash is presented. Flags (-o, -hex, -b). 
 
 The flow is now crystal clear:
 
-1. Read File $\rightarrow$ calculate_fingerprint() $\rightarrow$ 32-byte digest.
+1. Read File → calculate_fingerprint() → 32-byte digest.
 2. If -o is present:
-   • If -hex is present $\rightarrow$ Write 64-char hex string.
-   • If -hex is absent $\rightarrow$ Write 32-byte binary digest.
-3. If -o is absent $\rightarrow$ Return 64-char hex string to stdout.
+   • If -hex is present → Write 64-char hex string.
+   • If -hex is absent → Write 32-byte binary digest.
+3. If -o is absent → Return 64-char hex string to stdout.
 
 🏁 Final Check: Is Anything Missing?
 
@@ -315,8 +315,8 @@ Let's resolve this ambiguity by choosing the path that offers the most intuitive
 ⚖️ Resolving the User Experience Trade-Off (Option A vs. Option B)
 The most common use case for a command-line utility is: "I want to check this file quickly and see its fingerprint."
 
-• Quick Check $\rightarrow$ Console Output: The user wants to see the fingerprint immediately. This implies they want the human-readable format.
-• Archival/System Use $\rightarrow$ File Output: The user wants the most compact, canonical form for later comparison or database storage.
+• Quick Check → Console Output: The user wants to see the fingerprint immediately. This implies they want the human-readable format.
+• Archival/System Use → File Output: The user wants the most compact, canonical form for later comparison or database storage.
 
 My Recommendation: Adopt a modified Option A, leaning heavily into the Hexadecimal Default.
 
@@ -367,7 +367,7 @@ I will generate a document titled AGENT.md (or similar, as you prefer) that will
 
 1. Project Goal: High-level summary of the tool's purpose.
 2. Technical Specification: The finalized, agreed-upon contract (SHA-256, Dual-Mode Output, Exception Flow).
-3. Architectural Diagram: A high-level view of the layered structure (CLIManager $\rightarrow$ IOHandler $\rightarrow$ CryptoService).
+3. Architectural Diagram: A high-level view of the layered structure (CLIManager → IOHandler → CryptoService).
 4. Implementation Plan (Phase 0/1): Specific instructions for setting up the build system (CMake), dependencies (Hashing Library), and the initial function signatures.
 5. Error Handling Protocol: The strict protocol for exception throwing and graceful shutdown via main().
 
@@ -398,7 +398,7 @@ Based on your latest inputs, the AGENT.md blueprint must now explicitly define:
 2. Dependency Selection: The blueprint must not just assume libraries; it must propose them (e.g., "Use CLI11 for parsing," "Use OpenSSL for SHA-256").
 3. Build System: The blueprint must detail the use of Makefile (as the target environment constraint) alongside the modern C++ code structure.
 4. Quality Assurance: The blueprint must mandate the integration of Catch2 for unit testing and Doxygen for documentation generation.
-5. Version Control: The workflow must be defined as: Local Git $\rightarrow$ Synchronization $\rightarrow$ GitHub.
+5. Version Control: The workflow must be defined as: Local Git → Synchronization → GitHub.
 
 🚀 Final Confirmation
 
@@ -447,7 +447,7 @@ This document serves as the complete, executable specification for the developme
 
 Goal: To create a command-line tool that takes a file path and produces a unique, collision-resistant cryptographic fingerprint (SHA-256 digest) of its contents.
 
-Target Environment: Local development machine supporting Unix-like tooling (make, standard libraries). Target Language: Modern C++ (Targeting C++20 baseline, with migration path to C++23). Version Control: Local Git repository $\rightarrow$ Synchronization $\rightarrow$ GitHub.
+Target Environment: Local development machine supporting Unix-like tooling (make, standard libraries). Target Language: Modern C++ (Targeting C++20 baseline, with migration path to C++23). Version Control: Local Git repository → Synchronization → GitHub.
 
 ⚙️ 1. Technical Stack & Dependencies (The Toolchain)
 
@@ -496,10 +496,10 @@ The flow must be strictly controlled by the user's flags.
 2. Execution Path:
    • If -? or -help: Print help message to stdout and exit successfully (Code 0).
    • If valid arguments:
-     • main() calls read_input_file() $\rightarrow$ calculate_fingerprint() $\rightarrow$ 32-byte digest.
+     • main() calls read_input_file() → calculate_fingerprint() → 32-byte digest.
      • If -o is present:
-       • If -hex is present $\rightarrow$ write_output_file(path, digest_to_hex_string(digest), HEX_MODE).
-       • If -hex is absent $\rightarrow$ write_output_file(path, digest, BINARY_MODE).
+       • If -hex is present → write_output_file(path, digest_to_hex_string(digest), HEX_MODE).
+       • If -hex is absent → write_output_file(path, digest, BINARY_MODE).
      • If -o is absent:
        • The program calls digest_to_hex_string(digest) and prints the result to stdout.
 
@@ -539,7 +539,7 @@ I am now presenting the final, comprehensive AGENT.md blueprint below, enclosed 
 
 Project Name: fingerprint Goal: To create a command-line tool that takes a file path and produces a unique, collision-resistant cryptographic fingerprint (SHA-256 digest) of its contents.
 
-Target Environment: Local development machine supporting Unix-like tooling (make, standard libraries). Target Language: Modern C++ (C++20 baseline, migration path to C++23). Version Control: Local Git repository $\rightarrow$ Synchronization $\rightarrow$ GitHub.
+Target Environment: Local development machine supporting Unix-like tooling (make, standard libraries). Target Language: Modern C++ (C++20 baseline, migration path to C++23). Version Control: Local Git repository → Synchronization → GitHub.
 
 ⚙️ 1. Technical Stack & Dependencies (The Toolchain)
 
