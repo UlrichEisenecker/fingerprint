@@ -54,6 +54,55 @@ note_missing() {
   failures=$((failures + 1))
 }
 
+# --- Doxygen version pin -----------------------------------------------------
+# `make docs` gates on WARN_AS_ERROR, so it is only as strict as the Doxygen that runs it. apt on
+# ubuntu-24.04 provides 1.9.8, whose Markdown parser interprets backslash commands and angle brackets
+# even inside inline code spans; 1.18 (Homebrew here) does not. Same files, same Doxyfile: macOS green,
+# Linux red — see docs/CPP23-COMPATIBILITY.md finding F7. Rather than write Markdown for the oldest
+# parser we might meet, Linux installs this exact version from Doxygen's own release so CI matches local
+# toolchains. GitHub Actions caches it (.github/workflows/ci.yml), so it costs one fetch per cache key.
+DOXYGEN_PIN=1.18.0
+DOXYGEN_TAG="Release_$(printf '%s' "$DOXYGEN_PIN" | tr '.' '_')"
+DOXYGEN_PREFIX="${DOXYGEN_PREFIX:-$HOME/.local/opt/doxygen-$DOXYGEN_PIN}"
+
+version_ge() { # version_ge <have> <want>, dot-separated, no GNU-only sort -V
+  local h w
+  h=$(printf '%s' "$1" | awk -F. '{printf "%d%03d%03d", $1, $2, ($3 == "" ? 0 : $3)}')
+  w=$(printf '%s' "$2" | awk -F. '{printf "%d%03d%03d", $1, $2, ($3 == "" ? 0 : $3)}')
+  [ "$h" -ge "$w" ]
+}
+
+install_pinned_doxygen() {
+  local bin="$DOXYGEN_PREFIX/bin/doxygen"
+  if [ ! -x "$bin" ]; then
+    local url="https://github.com/doxygen/doxygen/releases/download/$DOXYGEN_TAG/doxygen-$DOXYGEN_PIN.linux.bin.tar.gz"
+    echo "  installing doxygen $DOXYGEN_PIN from the upstream release (apt's 1.9.x parses Markdown differently — F7)"
+    local tmp root candidate
+    tmp=$(mktemp -d)
+    curl -fsSL --retry 3 "$url" | tar -xz -C "$tmp"
+    # The archive may or may not wrap its contents in one directory; locate bin/doxygen.
+    root="$tmp"
+    if [ ! -x "$tmp/bin/doxygen" ]; then
+      for candidate in "$tmp"/*/; do
+        if [ -x "${candidate}bin/doxygen" ]; then root="${candidate%/}"; break; fi
+      done
+    fi
+    if [ ! -x "$root/bin/doxygen" ]; then
+      echo "  could not find bin/doxygen after extracting $url" >&2
+      rm -rf "$tmp"
+      exit 1
+    fi
+    mkdir -p "$(dirname "$DOXYGEN_PREFIX")"
+    rm -rf "$DOXYGEN_PREFIX"
+    mv "$root" "$DOXYGEN_PREFIX"
+    rm -rf "$tmp"
+  fi
+  export PATH="$DOXYGEN_PREFIX/bin:$PATH"
+  # Each Actions step is a new shell, so persist the lookup order for later steps.
+  if [ -n "${GITHUB_PATH:-}" ]; then echo "$DOXYGEN_PREFIX/bin" >>"$GITHUB_PATH"; fi
+  echo "  doxygen  $("$bin" --version | head -1) (pinned at $DOXYGEN_PREFIX)"
+}
+
 install_macos() {
   if ! command -v brew >/dev/null 2>&1; then
     echo "Homebrew is required on macOS: https://brew.sh" >&2
@@ -67,12 +116,14 @@ install_macos() {
 install_linux() {
   $SUDO apt-get update -qq
   # `catch2` and `libcatch2-dev` are the same upstream project split differently across
-  # releases, so install whichever the release provides.
-  for pkg in libssl-dev pkg-config doxygen catch2 libcatch2-dev; do
+  # releases, so install whichever the release provides. doxygen is deliberately absent: apt's
+  # version is pinned by install_pinned_doxygen below instead.
+  for pkg in libssl-dev pkg-config catch2 libcatch2-dev; do
     if ! $SUDO apt-get install -y --no-install-recommends "$pkg"; then
       echo "  skipping '$pkg' (not available on this release)"
     fi
   done
+  install_pinned_doxygen
 }
 
 check_dependencies() {
@@ -109,7 +160,11 @@ check_dependencies() {
   fi
 
   if command -v doxygen >/dev/null 2>&1; then
-    echo "  doxygen  $(doxygen --version)"
+    local dver
+    dver="$(doxygen --version | head -1)"
+    echo "  doxygen  $dver"
+    version_ge "$dver" "$DOXYGEN_PIN" ||
+      echo "           note: docs are verified on $DOXYGEN_PIN; older parsers reject Markdown this repo uses (F7)" >&2
   else
     note_missing "doxygen (only needed for 'make docs')"
   fi

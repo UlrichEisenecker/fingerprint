@@ -65,23 +65,30 @@ marker pointing forward and keeps its original wording, so it stays clear what w
 
 `make docs` gates on `WARN_AS_ERROR`, so the doc build is only as strict as whichever Doxygen runs it.
 Local Homebrew has **1.18.0**; apt on ubuntu-24.04 provides **1.9.8**. The same files, same `Doxyfile`:
-macOS green, Linux red — three separate failures before parity was understood:
+macOS green, Linux red — four separate failures before parity was understood:
 
 | Construct | 1.18.0 (local) | 1.9.8 (CI) | Resolution |
 |---|---|---|---|
 | An angle-bracket placeholder such as \<path\> inside an inline code span | literal text | "Unsupported xml/html tag" | placeholders rewritten (`PATH`, `std::x`) or escaped as \<name\> |
 | Relative link to a `.md` outside `INPUT` | resolves | unresolvable `\ref` | transcript linked by absolute GitHub URL |
-| Code span wrapping across a newline | renders | unclosed tt element, error reported far away | spans kept on one line |
+| Code span wrapping across a newline | renders | unclosed tt element, error reported far away | spans kept on one line (good practice — but this was **not** the cause of the third failure) |
+| A Doxygen command such as `\ref` quoted inside an inline code span | literal text | interpreted as a real command; unbalanced markup reported elsewhere in the file | stopped working around it: CI now pins 1.18.0 (below) |
 
-The transcript in `docs/HISTORY.md` is now excluded from the doc set rather than edited: its C++
-fragments (an empty template argument list on std::array, two dollar-sign math spans reading \>0\>) are
-quoted history and must stay byte-verbatim. Still
-unmeasured: whether 1.9.8 also rejects angle brackets inside **fenced** blocks — README's usage text has to
-match what the tool prints, so those cannot be rewritten without lying. If that fails next, pin Doxygen in
-CI instead of touching prose.
+The transcript in `docs/HISTORY.md` is excluded from the doc set rather than edited: its C++ fragments
+(an empty template argument list on std::array, two dollar-sign math spans reading \>0\>) are quoted history
+and must stay byte-verbatim.
 
-**Re-check:** whenever the ubuntu-24.04 image or Homebrew's doxygen moves a version; and before trusting
-`make docs` locally as proof that CI will pass — it is not proof while the two versions differ.
+**Resolution — pin the toolchain, not the prose.** After three rounds of guessing what 1.9.8 dislikes,
+`scripts/setup-dev.sh` installs Doxygen **1.18.0** from the upstream release on Linux (apt's package is no
+longer used), and `.github/workflows/ci.yml` caches it under `doxygen-1.18.0-linux-<arch>` so the ~115 MB
+archive is fetched once per key rather than per run. `make docs` prints the version in charge, so every log
+says which parser ran. What remains unmeasured — whether 1.9.x rejects angle brackets inside fenced blocks
+— no longer matters for CI; it would only bite someone deliberately running an old Doxygen.
+
+**Re-check:** when the pinned version changes, when Homebrew's doxygen moves off 1.18.x (keep
+`DOXYGEN_PIN` in `scripts/setup-dev.sh`, `Makefile`'s note and this finding aligned), and whenever a docs
+failure appears locally but not in CI — or vice versa: that asymmetry is the whole lesson of F7. Until
+parity existed, `make docs` passing locally was not evidence about CI; now it is.
 
 ### F6 — 2026-12-06 — the language gate excluded our own stated minimum compiler (GCC 13)
 

@@ -268,17 +268,21 @@ least quarterly.
 - `git add` with a list of paths is atomic: one stale pathspec (a directory just renamed away, for
   instance) aborts the whole add and stages nothing. Never silence its stderr, and after amending run
   `git show --stat HEAD` — otherwise a message can claim edits that were never committed.
-- **CI's Doxygen is older than this machine's** (apt on ubuntu-24.04 versus Homebrew 1.18 here) and it is
-  stricter about angle-bracket placeholders: a bare \<path\> inside an inline code span is a hard error
-  there, while 1.18 accepts it silently. So `make docs` passing locally proves nothing about CI. Put verbatim
-  program messages in fenced blocks at column 0 (not nested inside a list item), spell library names as
-  `std::x`, and escape any remaining placeholder as `\<name\>`. Doxygen stops at the first warning under
-  `WARN_AS_ERROR`, and it reads `AGENTS.md` before `README.md`, so one error hides every later one — sweep
-  all parsed Markdown, not just the reported line.
+- **Doxygen parity is now enforced, not assumed.** apt on ubuntu-24.04 ships 1.9.8 while Homebrew here has
+  1.18.0, and their Markdown parsers differ enough that identical files passed on macOS and failed four
+  different ways on Linux (finding F7 lists them: angle brackets in code spans, relative links to excluded
+  files, multi-line spans, Doxygen commands quoted inside code spans). `scripts/setup-dev.sh` therefore pins
+  **1.18.0** on Linux via `DOXYGEN_PIN`, and `make docs` prints the version it is using — so if a docs
+  failure ever appears locally but not in CI, or vice versa, compare those two lines first.
+- Under `WARN_AS_ERROR`, Doxygen stops at the **first** warning and its reported line can sit far from the
+  construct that caused it (one run blamed a line with no markup at all). Grep for the token named in the
+  message rather than trusting the number, and sweep every parsed Markdown file — `AGENTS.md` is read before
+  `README.md`, so one error hides everything after it.
 - **Keep inline code spans on one line.** GitHub renders a span that wraps across a newline; Doxygen up to
   at least 1.9.x does not — it emits an unclosed tt element and reports the mismatch far from the cause,
   typically "found \</tt\> tag without matching \<tt\>" hundreds of lines later. Check per-line backtick
   parity within each paragraph (cumulative count odd at end of a line = straddling), not whole-file parity.
+  A real limitation — though it was **not** what caused F7's third failure; don't stop at the first match.
 - A relative Markdown link to a `.md` file that is **not** in `INPUT` (excluded or never added) becomes an
   unresolvable `\ref`: "unable to resolve reference to … for \ref command". Link excluded documents by
   absolute URL, and remember that Doxygen's line numbers can point at prose far from the fragment that
@@ -307,15 +311,21 @@ libstdc++ surfaces a new warning, fix forward rather than relaxing `-Werror`.
 includes project headers, so it cannot see the language gate or anything else in `include/`. Finding F6 is
 exactly that case: all `required` features probed fine on GCC 13 while no translation unit could compile.
 
-**Releases** are annotated tags pushed with the branch (`git push --follow-tags`). `v0.1.0` was cut on
-2026-12-06: full build, tests and docs gate green at that commit.
+**Doxygen on Linux CI is pinned to 1.18.0** by `scripts/setup-dev.sh` (apt's 1.9.8 parses Markdown
+differently — finding F7) and cached under `doxygen-1.18.0-linux-<arch>`, so the ~115 MB archive is fetched
+once per key rather than per run. When bumping it, keep `DOXYGEN_PIN`, the note in `Makefile` and F7 aligned.
+
+**Releases** are annotated tags pushed with the branch (`git push --follow-tags`). **`v0.1.0` is not a
+clean release**: it was cut on 2026-12-06 from a commit whose Linux job could not compile at all (finding
+F6), and "green" then meant green *locally*. Treat the first fully green CI run as the baseline for any
+subsequent tag.
 
 ## Open tasks
 
-1. **Confirm the ubuntu-24.04 CI job builds** on code containing the finding-F6 gate fix. The failure mode
-   is now proven from a run log (see F6): every run from #1 failed at our own `#error`, because the old
-   `__cplusplus >= 202110L` floor rejected GCC 13.3.0, which reports `202100L`. No run has yet exercised
-   the fixed gate.
+1. **Watch the first CI run with Doxygen pinned to 1.18.0** (finding F7) and record whether ubuntu-24.04
+   goes fully green. Build and unit tests already pass there — later runs reached `make docs`, the last step
+   — so this is the outstanding item, not the language gate (F6 is confirmed closed). Once green: ask the
+   owner about tagging `v0.1.1`, since `v0.1.0` still points at pre-gate-fix code.
    - **Check which commit a run tested before believing its result.** `workflow_dispatch` runs the default
      branch as it was when the button was pressed, and a red run can therefore predate the fix — that is
      exactly what happened here. Match the commit subject shown in the run list against the fix's subject,

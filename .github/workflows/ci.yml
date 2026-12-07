@@ -34,6 +34,16 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v5
 
+      # scripts/setup-dev.sh pins Doxygen to 1.18.0 on Linux (apt's 1.9.8 parses Markdown
+      # differently — see docs/CPP23-COMPATIBILITY.md F7). The archive is ~115 MB, so cache it:
+      # one download per key instead of one per run.
+      - name: Cache pinned Doxygen
+        if: runner.os == 'Linux'
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.home }}/.local/opt/doxygen-1.18.0
+          key: doxygen-1.18.0-linux-${{ runner.arch }}
+
       # One dependency list for local machines and CI; `install` ends with a check that
       # also proves the compiler can build in C++23 mode. The -y consent flag is valid here
       # only because this runner is ephemeral; on a real machine an agent must ask first.

@@ -73,10 +73,15 @@ test: $(TEST_BIN)
 	$(TEST_BIN)
 
 # docs/HISTORY.md is excluded from the doc set in Doxyfile: it is a verbatim transcript whose
-# C++ fragments older Doxygen releases (apt on ubuntu-24.04 ships 1.9.8) misparse as link requests,
-# and README/AGENTS therefore link to it by GitHub URL rather than relative path — a relative link to
-# an excluded file becomes an unresolvable \ref and would abort the build here too.
+# C++ fragments older Doxygen releases misparse, and README/AGENTS therefore link to it by GitHub URL
+# rather than relative path — a relative link to an excluded file becomes an unresolvable \ref.
+#
+# The docs gate is only as strict as the Doxygen running it (WARN_AS_ERROR), so CI pins 1.18.0 on Linux
+# via scripts/setup-dev.sh instead of accepting apt's 1.9.8, whose Markdown parser rejects constructs
+# this repo uses — see docs/CPP23-COMPATIBILITY.md finding F7. The version is printed below so every
+# log says which parser was in charge.
 docs: Doxyfile
+	@echo "docs: doxygen $$(doxygen --version 2>/dev/null | head -1) — gate verified on 1.18 (F7)"
 	doxygen Doxyfile
 
 # Usage: make run FILE=path/to/file
