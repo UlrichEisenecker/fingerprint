@@ -315,16 +315,23 @@ exactly that case: all `required` features probed fine on GCC 13 while no transl
 differently — finding F7) and cached under `doxygen-1.18.0-linux-<arch>`, so the ~115 MB archive is fetched
 once per key rather than per run. When bumping it, keep `DOXYGEN_PIN`, the note in `Makefile` and F7 aligned.
 
-**Releases** are annotated tags pushed with the branch (`git push --follow-tags`). **`v0.1.0` is not a
-clean release**: it was cut on 2026-12-06 from a commit whose Linux job could not compile at all (finding
-F6), and "green" then meant green *locally*. Treat the first fully green CI run as the baseline for any
-subsequent tag.
+**Releases** are annotated tags, and **the newest tag is the current release**. Ask git rather than this
+file: `git describe --tags --abbrev=0` for the local answer, `git ls-remote --tags origin` for what is
+actually published. Deliberately no "current version" sentence lives here — any such claim goes stale the
+moment a tag is cut, and an agent that trusts it over git repeats the `v0.1.0` mistake. Cut tags as
+annotated (`git tag -a`) and push them with the branch; if the branch has not moved, push the tag on its
+own (`git push origin <tag>`), since `--follow-tags` carries nothing then. Do not re-tag: moving a
+published tag rewrites history for anyone who has already cloned it.
 
-**`v0.1.1` is that baseline**, cut on 2026-12-07 at `f9bea88` and pushed (`git push origin v0.1.1` — the
-branch itself had not moved, so there was nothing for `--follow-tags` to carry). The owner's green report
-covers `f7ff94e`; the two commits between them touch only documentation and a cache step in the weekly
-workflow — no source, headers, tests, `Makefile` or `Doxyfile` — so the buildable artifact is the one CI
-verified. Do not re-tag: moving a published tag rewrites history for anyone who has already cloned it.
+History of the tags, as past-tense fact (this part does not rot):
+
+- **`v0.1.0`** — cut 2026-12-06, and **not a clean release**: its commit's Linux job could not compile at
+  all (finding F6), while "green" meant green *locally*. Kept as evidence of how that happened; it is not
+  a usable baseline.
+- **`v0.1.1`** — cut 2026-12-07 at `f9bea88`, the first release taken from a CI-green tree, so every later
+  tag inherits its baseline. The owner's green report names `f7ff94e`; the two commits between them touch
+  only documentation and a cache step in the weekly workflow — no source, headers, tests, `Makefile` or
+  `Doxyfile` — so the buildable artifact is the one CI verified.
 
 ## Open tasks
 
