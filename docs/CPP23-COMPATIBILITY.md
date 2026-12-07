@@ -85,6 +85,11 @@ archive is fetched once per key rather than per run. `make docs` prints the vers
 says which parser ran. What remains unmeasured — whether 1.9.x rejects angle brackets inside fenced blocks
 — no longer matters for CI; it would only bite someone deliberately running an old Doxygen.
 
+**Confirmed 2026-12-07:** with the pin in place, CI is fully green — both matrix jobs build under `-Werror`,
+pass the unit tests, cross-check the digest against the platform tool and generate documentation without a
+single warning. That closes the sequence that began with runs #1–#21 all red: two distinct causes (the
+language gate rejecting GCC 13, F6; and parser skew in the docs gate, F7), never a defect in the code itself.
+
 **Re-check:** when the pinned version changes, when Homebrew's doxygen moves off 1.18.x (keep
 `DOXYGEN_PIN` in `scripts/setup-dev.sh`, `Makefile`'s note and this finding aligned), and whenever a docs
 failure appears locally but not in CI — or vice versa: that asymmetry is the whole lesson of F7. Until

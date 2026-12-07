@@ -322,21 +322,23 @@ subsequent tag.
 
 ## Open tasks
 
-1. **Watch the first CI run with Doxygen pinned to 1.18.0** (finding F7) and record whether ubuntu-24.04
-   goes fully green. Build and unit tests already pass there — later runs reached `make docs`, the last step
-   — so this is the outstanding item, not the language gate (F6 is confirmed closed). Once green: ask the
-   owner about tagging `v0.1.1`, since `v0.1.0` still points at pre-gate-fix code.
-   - **Check which commit a run tested before believing its result.** `workflow_dispatch` runs the default
-     branch as it was when the button was pressed, and a red run can therefore predate the fix — that is
-     exactly what happened here. Match the commit subject shown in the run list against the fix's subject,
-     or compare the reported source line number against that commit's copy of the file.
-   - An agent cannot read Actions results (constraint 3), so ask the owner for the job outcome and record
-     it against F6.
-2. **Owner decision requested:** does D8 still stand now that `std::expected` is measured available on the
+1. **Owner decision requested:** does D8 still stand now that `std::expected` is measured available on the
    CI floor? The recorded reason was falsified by finding F5; only the API-churn argument remains, plus
    blueprint §3 specifying throwing behaviour. Do not act on this unilaterally.
-3. **Unmeasured floors still claimed in prose:** libstdc++ `>= 15` for `std::print` (only "> 13" is measured)
+2. **Unmeasured floors still claimed in prose:** libstdc++ `>= 15` for `std::print` (only "> 13" is measured)
    and the exact GCC release that adds deducing `this` / `flat_map`. Close them from a future probe run on
    a newer runner rather than from release notes — that is how F1 and F3 went wrong.
+3. **Confirm the Doxygen cache actually hits.** The first pinned run necessarily missed it, so its cost is
+   still unmeasured: a later Linux log should say `Cache hit`. If every run downloads ~115 MB, the key or
+   path is wrong — compare what `actions/cache` reports against `$DOXYGEN_PREFIX` in `scripts/setup-dev.sh`
+   and `${{ runner.home }}` in `.github/workflows/ci.yml`; they must resolve to the same directory.
 
-Closed: finding F3 (measured CI evidence, 2026-12-06; verbatim reports kept in `docs/probes/`).
+Reading CI results: an agent cannot open Actions itself (constraint 3), so ask the owner for the outcome —
+and check **which commit a run tested** before believing it. `workflow_dispatch` runs the default branch as
+it stood when the button was pressed, so a red run can predate the fix; match the commit subject in the run
+list, or compare a reported source line against that commit's copy of the file.
+
+Closed: finding F3 (measured CI evidence, 2026-12-06; verbatim reports kept in `docs/probes/`). Findings F6
+and F7 — on **2026-12-07 CI went fully green** on both matrix jobs after the language-gate fix and the
+Doxygen pin; runs #1–#21 were red for those two reasons, never because of a defect in the code. Release tag
+`v0.1.1` awaits the owner's go-ahead: `v0.1.0` predates the gate fix and is not a clean release.
