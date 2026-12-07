@@ -132,7 +132,9 @@ Measured on GitHub Actions run 1 (ubuntu-24.04 / GCC 13.3.0, macos-15 / Apple cl
 `docs/probes/`. Three results contradict earlier entries:
 
 - **`std::expected` is available on libstdc++ 13.** F3's "needs libstdc++ ≥ 14" was wrong, so the reason
-  recorded for decision D8 does not hold; the decision itself stands until the owner revisits it.
+  recorded for decision D8 does not hold. **Revisited and confirmed by the owner on 2026-12-07: exceptions
+  stay.** Availability was never the argument that mattered — API churn and blueprint §3 are — so this
+  finding changes nothing about what gets built, and no entry here should be read as scheduling a migration.
 - **`std::print` and `std::println` are absent on libstdc++ 13** and present on libc++ (Apple clang 17) —
   so "needs a newer libstdc++" is confirmed as "> 13", while the specific floor of 15 remains unmeasured.
 - **`std::flat_map` is missing on both CI runners** although all three local toolchains have it, and

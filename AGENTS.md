@@ -197,7 +197,9 @@ C++23 facilities currently depended upon (both marked `required` by the probe):
 [docs/CPP23-COMPATIBILITY.md](docs/CPP23-COMPATIBILITY.md) with the compiler *and* standard-library
 versions and the date of the finding. Mark a feature `required` only if the build genuinely cannot
 work without it — that flag is what CI fails on. Not adopted (`std::expected`, `std::print`/`println`)
-stay unused by decision D8 unless the CI floor moves above their libstdc++ requirements; see F1–F3.
+stay unused, for different reasons that must not be conflated: `std::expected` is available at the current
+floor and is excluded purely by decision D8 (owner reaffirmed 2026-12-07), whereas `std::print`/`println`
+also need a libstdc++ newer than the CI floor. See F1–F3 and F5.
 
 **Keeping the record current:** `ci.yml` probes both matrix toolchains on every push and writes the
 table into the job summary; `.github/workflows/cxx23-health-check.yml` repeats it weekly (and on
@@ -245,8 +247,12 @@ least quarterly.
     `expected` header; the first CI probe measured `std::expected` **available** on GCC 13.3.0 / libstdc++ 13
     (finding F5). What remains true is the other half: adopting it means changing public signatures, and
     blueprint §3 specifies throwing behaviour.
-  - The owner has been asked whether the decision stands now that availability is not a blocker. Until
-    they answer, treat exceptions as settled — do not open the migration on the strength of F5 alone.
+  - **Answered by the owner on 2026-12-07: it stands** — "we currently stay with exceptions." Availability
+    is therefore *not* the reason; what remains is API churn plus blueprint §3 specifying throwing behaviour.
+    Treat error handling as settled. Anyone tempted to migrate on the strength of F5 alone should stop:
+    `std::expected` being usable is not a request to use it, and such a change would be owner-initiated
+    work worthy of its own release, not a drive-by modernisation. "Currently" is the owner's qualifier —
+    reopen only if they raise it again.
 
 ## Environment gotchas (macOS especially)
 
@@ -335,18 +341,26 @@ History of the tags, as past-tense fact (this part does not rot):
 
 ## Open tasks
 
-1. **Owner decision requested:** does D8 still stand now that `std::expected` is measured available on the
-   CI floor? The recorded reason was falsified by finding F5; only the API-churn argument remains, plus
-   blueprint §3 specifying throwing behaviour. Do not act on this unilaterally.
-2. **Unmeasured floors still claimed in prose:** libstdc++ `>= 15` for `std::print` (only "> 13" is measured)
+1. **Unmeasured floors still claimed in prose:** libstdc++ `>= 15` for `std::print` (only "> 13" is measured)
    and the exact GCC release that adds deducing `this` / `flat_map`. Close them from a future probe run on
    a newer runner rather than from release notes — that is how F1 and F3 went wrong.
-3. **Confirm from a Linux job log** two things an agent cannot see for itself: that the run which tested
-   `f9bea88` (the commit `v0.1.1` points at) concluded green, and whether its "Cache pinned Doxygen" step
-   says `Cache hit`. The first pinned run necessarily missed, so the ~115 MB cost is still unmeasured; if
-   every run downloads it, the key or path is wrong — compare what `actions/cache` reports against
-   `$DOXYGEN_PREFIX` in `scripts/setup-dev.sh` and `${{ runner.home }}` in `.github/workflows/ci.yml`,
-   which must resolve to the same directory.
+2. **Settle whether the Doxygen cache ever saves.** Reported by the owner on 2026-12-07:
+   `Cache not found for input keys: doxygen-1.18.0-linux-X64` after 0 s — a miss, so the ~115 MB cost is
+   still unmeasured. The key and path are *not* the problem: `$DOXYGEN_PREFIX` in `scripts/setup-dev.sh`
+   (`$HOME/.local/opt/doxygen-1.18.0`) and `${{ runner.home }}/.local/opt/doxygen-1.18.0` in
+   `.github/workflows/ci.yml` resolve to the same directory, checked locally. What is unknown is whether a
+   save has happened yet, and two facts make an early miss expected rather than alarming: the cache step and
+   the pin arrived in the *same* commit (`f7ff94e`), so no run predating it could have saved; and GitHub
+   never serves a cache to the run that wrote it, so the first successful Linux job with the step must miss
+   and only a later one can hit.
+
+   **How to read this without hunting for wording:** `install_pinned_doxygen()` prints
+   `installing doxygen 1.18.0 from the upstream release` *only when* `$DOXYGEN_PREFIX/bin/doxygen` is
+   missing, so in any Linux job's "Install and verify dependencies" step that line absent means the cache
+   restored it (a hit), while its presence on every run means saves are not happening and 115 MB is paid
+   per run. If it turns out to be the latter, the fix belongs in the workflow rather than in prose: check
+   whether `actions/cache` reports a save at job end, and only then consider `restore-keys` or a different
+   path — do not add build logic to `setup-dev.sh` to work around a caching problem.
 
 Reading CI results: an agent cannot open Actions itself (constraint 3), so ask the owner for the outcome —
 and check **which commit a run tested** before believing it. `workflow_dispatch` runs the default branch as
@@ -360,3 +374,4 @@ Closed: finding F3 (measured CI evidence, 2026-12-06; verbatim reports kept in `
 and F7 — on **2026-12-07 CI went fully green** on both matrix jobs after the language-gate fix and the
 Doxygen pin; runs #1–#21 were red for those two reasons, never because of a defect in the code. Tagged as
 `v0.1.1` on 2026-12-07 (see *Releases* above); `v0.1.0` predates the gate fix and is not a clean release.
+Also closed 2026-12-07 by the owner: whether D8 still stands — exceptions stay.
