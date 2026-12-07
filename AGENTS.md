@@ -329,7 +329,10 @@ annotated (`git tag -a`) and push them with the branch; if the branch has not mo
 own (`git push origin <tag>`), since `--follow-tags` carries nothing then. Do not re-tag: moving a
 published tag rewrites history for anyone who has already cloned it.
 
-History of the tags, as past-tense fact (this part does not rot):
+History of the tags, as past-tense fact (this part does not rot). Only the two instructive ones are
+listed; **every tag carries a full annotation, and that is where release history lives** — read it with
+`git tag -n99` or `git show <tag>`. Do not extend the list below per release: a second copy of what git
+already stores is exactly the duplication this section was rewritten to remove.
 
 - **`v0.1.0`** — cut 2026-12-06, and **not a clean release**: its commit's Linux job could not compile at
   all (finding F6), while "green" meant green *locally*. Kept as evidence of how that happened; it is not
