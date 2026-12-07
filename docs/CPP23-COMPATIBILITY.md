@@ -61,6 +61,28 @@ entries are tracked so adoption decisions are evidence-based.
 Entries are never rewritten. When a later measurement contradicts one, the older entry gets a superseded
 marker pointing forward and keeps its original wording, so it stays clear what was believed when.
 
+### F7 — 2026-12-06 — Doxygen's Markdown parser differs sharply between 1.9.8 and 1.18
+
+`make docs` gates on `WARN_AS_ERROR`, so the doc build is only as strict as whichever Doxygen runs it.
+Local Homebrew has **1.18.0**; apt on ubuntu-24.04 provides **1.9.8**. The same files, same `Doxyfile`:
+macOS green, Linux red — three separate failures before parity was understood:
+
+| Construct | 1.18.0 (local) | 1.9.8 (CI) | Resolution |
+|---|---|---|---|
+| An angle-bracket placeholder such as \<path\> inside an inline code span | literal text | "Unsupported xml/html tag" | placeholders rewritten (`PATH`, `std::x`) or escaped as \<name\> |
+| Relative link to a `.md` outside `INPUT` | resolves | unresolvable `\ref` | transcript linked by absolute GitHub URL |
+| Code span wrapping across a newline | renders | unclosed tt element, error reported far away | spans kept on one line |
+
+The transcript in `docs/HISTORY.md` is now excluded from the doc set rather than edited: its C++
+fragments (an empty template argument list on std::array, two dollar-sign math spans reading \>0\>) are
+quoted history and must stay byte-verbatim. Still
+unmeasured: whether 1.9.8 also rejects angle brackets inside **fenced** blocks — README's usage text has to
+match what the tool prints, so those cannot be rewritten without lying. If that fails next, pin Doxygen in
+CI instead of touching prose.
+
+**Re-check:** whenever the ubuntu-24.04 image or Homebrew's doxygen moves a version; and before trusting
+`make docs` locally as proof that CI will pass — it is not proof while the two versions differ.
+
 ### F6 — 2026-12-06 — the language gate excluded our own stated minimum compiler (GCC 13)
 
 The first CI probe measured `__cplusplus == 202100` for `g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0` in
@@ -88,7 +110,9 @@ include/fingerprint/errors.hpp:27:2: error: #error "fingerprint requires C++23: 
 Line 27 is where that `#error` sat **before** this fix; in the fixed file it is a comment. So every one of
 those runs failed exactly as predicted, and none of them exercised the fix.
 
-**Still to confirm:** a green ubuntu-24.04 job on code containing this fix.
+**Confirmed (2026-12-06):** with the floor lowered, the ubuntu-24.04 job compiles every target under
+`-Werror` and passes the unit tests — later runs reach `make docs`, the final step, which is a separate
+matter (see F7). GCC 13.3.0 builds this project.
 
 ### F5 — 2026-12-06 — first CI probe: `std::expected` works on libstdc++ 13; `std::print`, `flat_map` and deducing `this` do not
 
