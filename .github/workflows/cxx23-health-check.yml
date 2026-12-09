@@ -41,6 +41,24 @@ jobs:
           path: ${{ runner.home }}/.local/opt/doxygen-1.18.0
           key: doxygen-1.18.0-linux-${{ runner.arch }}
 
+      # Reports what the image itself ships, deliberately BEFORE any install step could add a tool and
+      # mask that. This is the evidence for keeping `make format-check` local-only until both images offer
+      # the pinned clang-format 23.x used locally — see AGENTS.md, *Code style and formatting*, open task 4.
+      # It observes and never enforces, so it cannot fail a run.
+      - name: Report formatter availability
+        continue-on-error: true
+        run: |
+          {
+            echo "### Formatter availability on this image (pre-install)"
+            for t in clang-format clang-format-18 clang-format-17 clang-format-16 astyle; do
+              if command -v "$t" >/dev/null 2>&1; then
+                printf -- '- `%s` — %s\n' "$t" "$("$t" --version 2>&1 | head -n 1)"
+              else
+                printf -- '- `%s` — not installed\n' "$t"
+              fi
+            done
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
       # The -y consent flag is valid here only because this runner is ephemeral.
       - name: Install and verify dependencies
         run: ./scripts/setup-dev.sh install -y

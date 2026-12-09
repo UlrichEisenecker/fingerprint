@@ -61,6 +61,12 @@ breaking one, stop and ask — never proceed on an assumption.**
    allows no `// clang-format off` regions (§8.1 of the guidelines). Do not reformat files as a drive-by
    while changing unrelated code: formatting is its own commit, and §15 of the guidelines keeps renaming
    and documentation passes separate for exactly that reason.
+7. **Public API names are frozen; new type names use CamelCase.** Never rename an existing public
+   identifier — there is no snake_case migration pass, ever (owner decision 2026-12-09, D9). This
+   overrides the formatting profile's `naming_style = snake_case` default wherever they touch: public
+   types stay CamelCase and **new** ones MUST be CamelCase as well, so the public surface never mixes
+   conventions. Changing a released name is a breaking change that only the owner can initiate, in its
+   own release — never as cleanup while doing something else.
 
 ## Repository description (GitHub "About")
 
@@ -187,16 +193,24 @@ Verified per §14: config proven live on a mangled snippet (step 1), no tabs or 
 `ReflowComments` re-wrapped long `///` lines, which is layout, not content; build clean under `-Werror`,
 173 assertions pass, docs gate empty.
 
-**Passes 2 and 3 are deliberately not done.** §15 forbids combining passes ("a diff that renames,
-documents *and* reformats cannot be reviewed"), and each is a larger decision than layout:
+**Passes 2 and 3 are cancelled by the owner (2026-12-09, D9)** — they will not happen at all, quite
+apart from §15 forbidding the combination:
 
-- **Pass 2 — rename to snake_case (§3):** would rename public API (`FingerprintError`, `ErrorStage`,
-  `ExitCode` gain `_t` spellings), a breaking change for a released tool → v0.2.0 material, and §3.4
-  forbids touching Catch2 or standard-library names at all.
-- **Pass 3 — comments to `/*! … */` blocks (§9.1):** rewrites every one of the current 65 Qt-style `///`
-  lines and adds per-entity blocks. Nothing in `blueprint/BLUEPRINT.md` mandates the current style (the
-  "Qt-style" wording appears only in the published transcript, not in tracked requirements), so this is
-  free to do — but it must be its own commit, directory by directory.
+- **No rename pass (§3).** Public API names are frozen (constraint 7). The profile's `snake_case` default
+  does not apply to them; new public type names use CamelCase so the surface stays internally consistent,
+  and mixing CamelCase with snake_case *type* names in the public API is not allowed.
+- **No comment-style pass (§9.1).** Qt-style `///` comments stay where they already are — "Qt-style is
+  ok, if it is already applied, no need to change it." Nothing in `blueprint/BLUEPRINT.md` mandates
+  either style (the phrase appears only in the published transcript), so this settles preference rather
+  than overriding a requirement.
+
+What the profile still governs here: layout (§6, §7, §10), the 80-column limit, and comment *content*
+custom for new code — document a new entity's `///` block in the existing house voice.
+
+**The guidelines file is not vendored.** `FORMATTING_GUIDELINES.md` lives outside this repository, so its
+§-references cannot be resolved from a fresh clone; `.clang-format` carries the complete effective
+configuration and is what actually enforces layout. Vendoring the document would make the citations
+resolvable but also publish a text describing a different project's corpus — owner's call.
 
 **Why `make format-check` is not in CI yet.** Measured: local clang-format is **23.1.5**, while the
 ubuntu-24.04 runner image ships only **16.0.6 / 17.0.6 / 18.1.3** and macos-15 ships **neither**
@@ -306,6 +320,13 @@ least quarterly.
     `std::expected` being usable is not a request to use it, and such a change would be owner-initiated
     work worthy of its own release, not a drive-by modernisation. "Currently" is the owner's qualifier —
     reopen only if they raise it again.
+- **D9 — Public API names frozen; CamelCase types and Qt-style comments stay** (owner decision,
+  2026-12-09). Adopting `FORMATTING_GUIDELINES.md` §11.3 for *layout* did not import its naming or
+  comment defaults: existing public identifiers are never renamed, new type names use CamelCase, and the
+  public API must not mix CamelCase with snake_case type names; Qt-style `///` comments remain where
+  applied. Rationale — the public interface is expected to grow (the planned duplicate-file tools), so
+  stability and internal consistency outrank conformance to a profile written for another code base.
+  Enforced by constraint 7; see also *Code style and formatting*.
 
 ## Environment gotchas (macOS especially)
 
@@ -417,6 +438,12 @@ already stores is exactly the duplication this section was rewritten to remove.
    per run. If it turns out to be the latter, the fix belongs in the workflow rather than in prose: check
    whether `actions/cache` reports a save at job end, and only then consider `restore-keys` or a different
    path — do not add build logic to `setup-dev.sh` to work around a caching problem.
+4. **Watch whether the runner images catch up with the local formatter.** `make format-check` is
+   deliberately local-only for now (see *Code style and formatting*). The weekly C++23 health check reports
+   what each image offers into its job summary, so read that instead of guessing: when ubuntu-24.04 offers
+   clang-format 23.x **and** macos-15 has a pinned one available, add `make format-check` to
+   `.github/workflows/ci.yml`. Until then an unpinned check would let CI and local disagree about what
+   "formatted" means — finding F7 with a different instrument.
 
 Reading CI results: an agent cannot open Actions itself (constraint 3), so ask the owner for the outcome —
 and check **which commit a run tested** before believing it. `workflow_dispatch` runs the default branch as
