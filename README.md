@@ -49,8 +49,13 @@ the owner before adding it (see [AGENTS.md](AGENTS.md), *Hard constraints*).
 make            # -> build/fingerprint
 make test       # builds and runs the Catch2 unit suite
 make docs       # Doxygen HTML in doc/html (warnings are errors)
+make format     # reformat sources with clang-format
+make format-check  # fail if they are not formatted
 make clean
 ```
+
+Source layout follows `.clang-format` — 80 columns, 3-space indent, Allman braces. Formatting is a
+deliberately separate kind of change from editing code, so `make format` should be committed on its own.
 
 Useful knobs:
 

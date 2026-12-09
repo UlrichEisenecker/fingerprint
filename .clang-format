@@ -1,0 +1,42 @@
+# Generated from FORMATTING_GUIDELINES.md §11.3 (verified against clang-format 23.1.5).
+# Profile: SPECIALIZED — snake_case naming, Doxygen comments, 80 columns, Allman braces.
+#
+# NOTE (§11.3 gotcha): `BasedOnStyle` is deliberately ABSENT. Writing it as lowercase
+# `none` makes clang-format silently apply nothing and exit 0; if a base style is ever
+# needed it must be spelled `None`. Verify any change with the §14 step-1 mangled-snippet
+# test, never with a zero-diff run on already-clean files.
+#
+# Items marked [A] or [--] in the guidelines (naming, {} vs (), comment content) are
+# intentionally NOT configured here — clang-format cannot do them and would undo them.
+
+Language:       Cpp
+ColumnLimit:    80            # = column_limit (§2, decision 3)
+UseTab:         Never         # = use_tabs
+IndentWidth:    3             # = indent_width (measured: multiples of 3)
+ContinuationIndentWidth: 3
+IndentAccessModifiers: true   # NOT AccessModifierOffset: -3 (breaks nested classes)
+NamespaceIndentation: All
+BreakBeforeBraces: Allman     # unconditional; corpus had 593 Allman vs 47 K&R (all cppinsights)
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: Empty
+AlignAfterOpenBracket: Align      # v23 also accepts the boolean form: true
+BinPackArguments: false           # legacy spelling, still honoured in v23 (§11.5)
+BinPackParameters: false
+AllowAllParametersOfDeclarationOnNextLine: false
+PointerAlignment: Left
+ReferenceAlignment: Left
+SpaceBeforeParens: ControlStatements
+SpaceBeforeCpp11BracedList: true
+Cpp11BracedListStyle: false
+BreakBeforeTernaryOperators: false
+BreakBeforeBinaryOperators: None      # §12 D9 — operators trail
+IndentCaseLabels: true
+MaxEmptyLinesToKeep: 1
+SortIncludes: Never           # §12 D6 — sorting would be a separate migration commit
+ReflowComments: true
+
+# No `Exclude:` entries and no `// clang-format off` regions: decision 6 / §8.1 declares
+# sub-80-column wraps incidental, so the formatter is expected to join them.

@@ -47,7 +47,7 @@ LIB_OBJS  := $(patsubst src/%.cpp,$(BUILD)/%.o,$(LIB_SRCS))
 TEST_SRCS := $(wildcard tests/*.cpp)
 TEST_OBJS := $(patsubst tests/%.cpp,$(BUILD)/tests/%.o,$(TEST_SRCS))
 
-.PHONY: all test docs run clean help
+.PHONY: all test docs format format-check run clean help
 
 all: $(BIN)
 
@@ -84,12 +84,28 @@ docs: Doxyfile
 	@echo "docs: doxygen $$(doxygen --version 2>/dev/null | head -1) — gate verified on 1.18 (F7)"
 	doxygen Doxyfile
 
+# Formatting follows FORMATTING_GUIDELINES.md §11.3; .clang-format is the single source of truth.
+#
+# Version matters, so both targets print it — same reason `docs` prints Doxygen's version. This profile
+# was verified on clang-format 23.1.5; ubuntu-24.04 runners ship only 16.0.6/17.0.6/18.1.3 and macos-15
+# ships neither, so `format-check` is deliberately NOT wired into CI until the version is pinned like
+# DOXYGEN_PIN — otherwise CI and local would disagree about what "formatted" means (finding F7 again).
+FORMAT_SRCS := $(shell git ls-files '*.cpp' '*.hpp')
+
+format:
+	@echo "format: clang-format $$(clang-format --version | head -1)"
+	clang-format --style=file -i $(FORMAT_SRCS)
+
+format-check:
+	@echo "format-check: clang-format $$(clang-format --version | head -1)"
+	clang-format --dry-run --Werror --style=file $(FORMAT_SRCS)
+
 # Usage: make run FILE=path/to/file
 run: $(BIN)
 	./$(BIN) $(FILE)
 
 help:
-	@printf '%s\n' "targets: all | test | docs | run FILE=<path> | clean"
+	@printf '%s\n' "targets: all | test | docs | format | format-check | run FILE=<path> | clean"
 
 clean:
 	rm -rf $(BUILD) doc html

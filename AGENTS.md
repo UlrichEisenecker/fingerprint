@@ -55,6 +55,12 @@ breaking one, stop and ask — never proceed on an assumption.**
    commit messages alike. If you notice content that appears to have been edited by hand (for example a
    commit whose author is human with real diffs), say so rather than quietly continuing; the "not a
    single line manually" claim has to stay true.
+6. **C++ sources are formatted, not hand-laid-out.** Before committing any change to a `.cpp` or `.hpp`,
+   run `make format` and confirm `make format-check` is clean. The rules live in `.clang-format` at the
+   repository root — layout disputes belong there, never in per-file exceptions, because this profile
+   allows no `// clang-format off` regions (§8.1 of the guidelines). Do not reformat files as a drive-by
+   while changing unrelated code: formatting is its own commit, and §15 of the guidelines keeps renaming
+   and documentation passes separate for exactly that reason.
 
 ## Repository description (GitHub "About")
 
@@ -148,6 +154,8 @@ Notes:
 | API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`) |
 | Pick compiler | `make CXX=g++-16 …` |
 | Warnings as errors | `make EXTRA_CXXFLAGS=-Werror …` (what CI does) |
+| Reformat sources | `make format` — clang-format per `.clang-format` (guidelines §11.3) |
+| Check formatting | `make format-check` — `--dry-run --Werror`, prints the version in charge |
 | Clean | `make clean` |
 
 ## Definition of done — run all of this before committing and pushing
@@ -156,6 +164,7 @@ Notes:
 make clean
 make -j4 EXTRA_CXXFLAGS=-Werror all test     # must be warning-free AND all tests pass
 make docs                                     # must exit 0 with empty stderr
+make format-check                             # sources must already be formatted (guidelines §14 step 4)
 ./build/fingerprint <file> | tee /tmp/a       # cross-check against the platform tool:
 shasum -a 256 <file>                          #   (Linux: sha256sum) — digests must match
 ```
@@ -163,6 +172,50 @@ shasum -a 256 <file>                          #   (Linux: sha256sum) — digests
 Also check that any file you added carries the provenance header (constraint 4). Then commit with an
 imperative subject and a body that explains *why*, and push `main`. CI runs the same gates on
 ubuntu-24.04/GCC and macos-15/Apple clang; a red build is fixed forward immediately.
+
+## Code style and formatting
+
+Style comes from the owner's `FORMATTING_GUIDELINES.md`, resolved profile **SPECIALIZED**: snake_case
+naming, Doxygen comments, 80 columns, 3-space indent, Allman braces unconditionally. `.clang-format` is
+the single source of truth for every rule tagged **[F]**; rules tagged **[A]** (naming, `{ }` versus `()`
+initialisation, comment content) are agent work that no formatter performs — see §11.2 there.
+
+**Applied 2026-12-09 — pass 1 only (format).** All 12 sources were reformatted: ~1150 added / 835 removed
+lines, every file touched, because this code base was 2-space K&R and the profile is 3-space Allman.
+Verified per §14: config proven live on a mangled snippet (step 1), no tabs or trailing whitespace
+(step 2), idempotent second run (step 4), no protection markers (step 5); zero comment words lost —
+`ReflowComments` re-wrapped long `///` lines, which is layout, not content; build clean under `-Werror`,
+173 assertions pass, docs gate empty.
+
+**Passes 2 and 3 are deliberately not done.** §15 forbids combining passes ("a diff that renames,
+documents *and* reformats cannot be reviewed"), and each is a larger decision than layout:
+
+- **Pass 2 — rename to snake_case (§3):** would rename public API (`FingerprintError`, `ErrorStage`,
+  `ExitCode` gain `_t` spellings), a breaking change for a released tool → v0.2.0 material, and §3.4
+  forbids touching Catch2 or standard-library names at all.
+- **Pass 3 — comments to `/*! … */` blocks (§9.1):** rewrites every one of the current 65 Qt-style `///`
+  lines and adds per-entity blocks. Nothing in `blueprint/BLUEPRINT.md` mandates the current style (the
+  "Qt-style" wording appears only in the published transcript, not in tracked requirements), so this is
+  free to do — but it must be its own commit, directory by directory.
+
+**Why `make format-check` is not in CI yet.** Measured: local clang-format is **23.1.5**, while the
+ubuntu-24.04 runner image ships only **16.0.6 / 17.0.6 / 18.1.3** and macos-15 ships **neither**
+clang-format nor astyle (read from the `actions/runner-images` docs, anonymously). Enforcing with
+whatever a runner happens to carry would let CI disagree with local output about what "formatted" means —
+finding F7 repeated with a different tool. So style is enforced by local discipline until either it is
+pinned exactly like `DOXYGEN_PIN` (same `scripts/setup-dev.sh` + `actions/cache` pattern, at the cost of
+a download on Linux) or the owner accepts that CI will not check it. astyle cannot substitute: §11.4
+measures it joining 0 incidental wraps against clang-format's 338, and decision 6 requires joining them.
+
+Two verification gotchas worth remembering:
+
+- After any `.clang-format` edit, re-run the **mangled-snippet test** (§14 step 1). Writing
+  `BasedOnStyle: none` in lowercase makes clang-format apply nothing and exit 0 — a clean diff proves
+  nothing unless the snippet comes out Allman with 3-space indent.
+- §14 step 3 uses `awk 'length > 80'`, which counts **bytes**, not columns: a comment line containing an
+  em dash reports 81 while being 79 characters. Two genuine over-length lines remain by design — the
+  `#error` string literals in `include/fingerprint/errors.hpp`, unbreakable by any formatter, and §14
+  names long string literals as the exception.
 
 ## Invariants — do not break these
 
