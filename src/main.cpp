@@ -68,26 +68,35 @@ namespace
       {
          // Get the executable's absolute path.
          const std::filesystem::path exe_path(argv[0]);
-         const std::filesystem::path exe_abs = std::filesystem::absolute(exe_path);
+         const std::filesystem::path exe_abs =
+            std::filesystem::absolute(exe_path);
 
          // Resolve input and output paths to absolute paths for comparison.
-         const std::filesystem::path input_abs = std::filesystem::absolute(context.input_path);
-         const std::filesystem::path output_abs = std::filesystem::absolute(context.output_path.value());
+         const std::filesystem::path input_abs =
+            std::filesystem::absolute(context.input_path);
+         const std::filesystem::path output_abs =
+            std::filesystem::absolute(context.output_path.value());
 
          // Check 1: Input and output paths must be different.
          if (input_abs == output_abs)
          {
             throw FingerprintError(
-               ErrorStage::ArgumentParsing, ExitCode::UsageError,
-               "input and output paths must be different: '" + context.input_path + "' and '" + context.output_path.value() + "'");
+               ErrorStage::ArgumentParsing,
+               ExitCode::UsageError,
+               "input and output paths must be different: '" +
+                  context.input_path + "' and '" + context.output_path.value() +
+                  "'");
          }
 
          // Check 2: Output path must not be the executable itself.
          if (output_abs == exe_abs)
          {
-            throw FingerprintError(
-               ErrorStage::ArgumentParsing, ExitCode::UsageError,
-               "output path '" + context.output_path.value() + "' is the executable itself; this would destroy the program.");
+            throw FingerprintError(ErrorStage::ArgumentParsing,
+                                   ExitCode::UsageError,
+                                   "output path '" +
+                                      context.output_path.value() +
+                                      "' is the executable itself; this would "
+                                      "destroy the program.");
          }
       }
 
