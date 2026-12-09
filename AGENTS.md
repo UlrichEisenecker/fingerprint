@@ -67,6 +67,15 @@ breaking one, stop and ask — never proceed on an assumption.**
    types stay CamelCase and **new** ones MUST be CamelCase as well, so the public surface never mixes
    conventions. Changing a released name is a breaking change that only the owner can initiate, in its
    own release — never as cleanup while doing something else.
+   - **Constants may be PascalCase** (upper CamelCase; owner, 2026-12-09), especially public ones. So
+     `kDigestSize` and `kHexDigestSize` are not to be "fixed" toward the profile's UPPER_SNAKE or
+     lower-snake forms (§12 D3); a new constant should follow the existing `k` spelling or PascalCase.
+     The two existing ones stay exactly as they are regardless — constraint 7 outranks consistency.
+   - **"No mixing" is read per category.** Types PascalCase, constants their `k` form, functions
+     snake_case, each group internally consistent. D9 scoped that rule to *type* names; the refinement of
+     2026-12-09 drops the qualifier, which would make it cross-category — and a cross-category reading is
+     unsatisfiable without renaming released snake_case functions, which constraint 7 forbids. Open task 5
+     puts the question to the owner; until answered, do not rename anything.
 
 ## Repository description (GitHub "About")
 
@@ -327,6 +336,10 @@ least quarterly.
   applied. Rationale — the public interface is expected to grow (the planned duplicate-file tools), so
   stability and internal consistency outrank conformance to a profile written for another code base.
   Enforced by constraint 7; see also *Code style and formatting*.
+  - **Refined later the same day:** PascalCase is acceptable for constants, particularly public ones. It
+    authorises no renaming of `kDigestSize` / `kHexDigestSize`; it removes pressure to "correct" them
+    toward UPPER_SNAKE or lower_snake, and sets expectations for new constants. Note that D9 as written
+    forbids mixing only among *type* names, while this refinement is worded more broadly — see open task 5.
 
 ## Environment gotchas (macOS especially)
 
@@ -444,6 +457,15 @@ already stores is exactly the duplication this section was rewritten to remove.
    clang-format 23.x **and** macos-15 has a pinned one available, add `make format-check` to
    `.github/workflows/ci.yml`. Until then an unpinned check would let CI and local disagree about what
    "formatted" means — finding F7 with a different instrument.
+5. **Owner question from D9's wording.** Two instructions cannot both hold literally: "public API names
+   are frozen" and "no mixing of different case forms in the public API", because today's public surface
+   uses three forms — PascalCase types (`ExitCode`, `OutputMode`, `FingerprintError`), `k`-prefixed
+   camelCase constants (`kDigestSize`, `kHexDigestSize`) and snake_case free functions
+   (`calculate_fingerprint`, `parse_arguments`, `usage_string`). D9 as recorded forbids mixing among
+   *type* names only; the 2026-12-09 refinement is worded without that qualifier. **Working interpretation
+   until answered:** consistency applies within each category, every existing name is grandfathered, and
+   new code follows its category's established form. Renaming to achieve cross-category uniformity is not
+   authorised — constraint 7 still wins.
 
 Reading CI results: an agent cannot open Actions itself (constraint 3), so ask the owner for the outcome —
 and check **which commit a run tested** before believing it. `workflow_dispatch` runs the default branch as
