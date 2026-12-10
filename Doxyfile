@@ -9,14 +9,20 @@ OUTPUT_DIRECTORY       = doc
 INPUT                  = include src README.md AGENTS.md docs
 FILE_PATTERNS          = *.hpp *.cpp *.md
 RECURSIVE              = YES
-# Two kinds of file stay out of the generated doc set, and both are still published on GitHub:
-#   docs/probes/     verbatim CI probe artifacts — evidence for the compatibility record, not prose.
-#   docs/HISTORY.md  the design transcript. It is quoted history and must stay byte-verbatim, but its
-#                    C++ fragments (std::array<>, $>0$) are misparsed as link requests by Doxygen older
-#                    than about 1.18 — apt on ubuntu-24.04 ships 1.9.8 — which WARN_AS_ERROR turns into a
-#                    build abort. README and AGENTS therefore link to it by GitHub URL: a relative .md
-#                    link resolves against INPUT, so an excluded target would break the docs build too.
-EXCLUDE_PATTERNS       = */docs/probes/* */docs/HISTORY.md
+# Three kinds of file stay out of the generated doc set, and all three are still published on GitHub:
+#   docs/probes/                  verbatim CI probe artifacts — evidence for the compatibility record,
+#                                 not prose.
+#   docs/HISTORY.md               the design transcript. It is quoted history and must stay
+#                                 byte-verbatim, but its C++ fragments (std::array<>, $>0$) are misparsed
+#                                 as link requests by Doxygen older than about 1.18 — apt on ubuntu-24.04
+#                                 ships 1.9.8 — which WARN_AS_ERROR turns into a build abort.
+#   docs/FORMATTING_GUIDELINES.md the owner's formatting profile, vendored verbatim. Its Markdown links
+#                                 to sibling documents that are deliberately NOT part of this repository
+#                                 (FORMATTING_GUIDELINES_BPP-APP.md) become Doxygen link requests it
+#                                 cannot resolve; the text is quoted and must not be edited here.
+# README and AGENTS therefore link to excluded files by GitHub URL: a relative .md link resolves against
+# INPUT, so an excluded target would break the docs build too.
+EXCLUDE_PATTERNS       = */docs/probes/* */docs/HISTORY.md */docs/FORMATTING_GUIDELINES.md
 USE_MDFILE_AS_MAINPAGE = README.md
 
 GENERATE_HTML          = YES
