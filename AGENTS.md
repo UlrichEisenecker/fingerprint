@@ -216,10 +216,17 @@ apart from §15 forbidding the combination:
 What the profile still governs here: layout (§6, §7, §10), the 80-column limit, and comment *content*
 custom for new code — document a new entity's `///` block in the existing house voice.
 
-**The guidelines file is not vendored.** `FORMATTING_GUIDELINES.md` lives outside this repository, so its
-§-references cannot be resolved from a fresh clone; `.clang-format` carries the complete effective
-configuration and is what actually enforces layout. Vendoring the document would make the citations
-resolvable but also publish a text describing a different project's corpus — owner's call.
+**The guidelines file is vendored** (owner instruction, 2026-12-10) as
+[`docs/FORMATTING_GUIDELINES.md`](https://github.com/UlrichEisenecker/fingerprint/blob/main/docs/FORMATTING_GUIDELINES.md),
+so the §-references used throughout this file and in `.clang-format` resolve from a fresh clone. It is a
+verbatim copy of the owner's document with four provenance lines added above it: **do not edit its wording,
+spacing or examples here** — corrections belong upstream in the owner's copy, otherwise the two diverge and
+the profile stops being reproducible. Two consequences to remember:
+
+- It is excluded from the generated doc set (`Doxyfile` → `EXCLUDE_PATTERNS`) because it Markdown-links to
+  sibling profiles that are deliberately not part of this repository; link it by absolute URL, as above.
+- It is **not** clang-format input (only `*.cpp`/`*.hpp` from `git ls-files` are), so its code examples keep
+  the layout they were written with. Do not "fix" them to match `.clang-format`.
 
 **Why `make format-check` is not in CI yet.** Measured: local clang-format is **23.1.5**, while the
 ubuntu-24.04 runner image ships only **16.0.6 / 17.0.6 / 18.1.3** and macos-15 ships **neither**
@@ -340,6 +347,31 @@ least quarterly.
     authorises no renaming of `kDigestSize` / `kHexDigestSize`; it removes pressure to "correct" them
     toward UPPER_SNAKE or lower_snake, and sets expectations for new constants. Note that D9 as written
     forbids mixing only among *type* names, while this refinement is worded more broadly — see open task 5.
+- **D10 — Braced initialisation applies to copy-initialisation too** (owner ruling, 2026-12-10). Asked
+  whether `const bool want_hex = (context.format == OutputFormat::Hex);` should have been written with
+  braces, the owner answered yes: "there are many more initializations of variables without initializer list
+  syntax". §4.1 of the guidelines words the rule as `{}` versus `()`, which on its letter does not mention
+  `= expr`; the owner's reading is authoritative and now governs — a declaration that initialises with `=`
+  is a violation, not merely a different spelling.
+  - **Excluded from the rule**, because braced form would be wrong or impossible: type aliases (`using
+    Digest = std::array<...>`), functions deleted or defaulted with `= delete` / `= default` (§4.3 prefers
+    those spellings), and default arguments in declarations.
+  - **This is a fourth pass**, beyond the three §15 separates (format → rename → document). The first three
+    never included initialisation style, which is why the gap survived adoption of the profile; it was not
+    surfaced when measured either — recorded as a process failure, so the next agent checks declaration style
+    explicitly instead of assuming pass 1 covered it.
+  - Braces reject narrowing and prefer `initializer_list` constructors, so this conversion can change which
+    overload is chosen. The `-Werror` build plus the full suite is the safety net; if a braced form ever
+    fails to compile, that is information about an ambiguous overload rather than a reason to revert.
+- **D11 — `main` was red in CI for two commits because of one missing include** (found 2026-12-10).
+  b2a4362 introduced the destination guards and used `std::filesystem` without including `<filesystem>`;
+  Apple clang accepted it on transitive visibility, GCC/libstdc++ did not, so runs #37 and #38 failed while
+  every local build was green. Fixed by adding the include — proven causally, not inferred: extracting
+  `5b7f505` with `git archive` and adding only that line made `g++-16 -Werror` compile cleanly.
+  Two lessons generalise beyond this file. First, a local green build on libc++ is **not** evidence that the
+  code compiles; CI's Linux job is the portability check (as *CI* says) and it had been right for two runs.
+  Second, nobody noticed because reading CI results was assumed impossible — see *Reading CI results*, which
+  is now a supported action. Had anyone looked, "red since b2a4362" would have been visible immediately.
 
 ## Environment gotchas (macOS especially)
 
@@ -380,6 +412,33 @@ least quarterly.
   unresolvable `\ref`: "unable to resolve reference to … for \ref command". Link excluded documents by
   absolute URL, and remember that Doxygen's line numbers can point at prose far from the fragment that
   actually triggered it — grep for the token named in the message rather than trusting the line.
+- **A rebuilt binary is not necessarily a rebuilt program.** macOS `make` compares timestamps coarsely, so
+  editing a source file and restoring it within the same second leaves its object file considered up to date:
+  `make all` relinks stale objects and still reports success. This produced a convincing false result twice —
+  correct code tested as broken. After swapping a source back (mutation testing, `git stash`, an editor
+  revert), use `make clean`, or `touch` the file with a pause, and confirm by seeing that translation unit's
+  compile line in the build log.
+- `make format` / `format-check` take their file list from `git ls-files '*.cpp' '*.hpp'`, so **untracked new
+  sources are silently skipped**. `git add` them first or they reach CI unformatted while the local gate is
+  green.
+- Capture `$?` on the line immediately after the command whose exit code matters. After a pipeline it reports
+  the *pipeline's* status, not the tool's — one of several ways (with BSD grep's missing `-P` and zsh's
+  refusal to word-split unquoted variables) a session reported a passing gate that had not passed.
+- `std::filesystem::copy_file` has **no** `copy_permissions` option (that enumerator is Boost's, not the
+  standard's). Copy mode bits explicitly with `status()` + `permissions()` when a copy must stay executable.
+- **Include what you use — a local build proves nothing about that.** `src/main.cpp` used
+  `std::filesystem` in six places and never included `<filesystem>`; on this machine libc++ leaks enough of
+  it in transitively to compile, while GCC/libstdc++ reports `'filesystem' in namespace 'std' does not name a
+  type` and every later use cascades into "not declared in this scope". That single missing line was the
+  whole CI failure for two commits (see D11). The first error in the log is the only one worth reading.
+- **`make` does not know about `$(CXX)`.** Switching compilers with `make CXX=g++-16 ...` right after a clang
+  build finds every target up to date and does nothing — a green result that measured the previous compiler.
+  Run `make clean` between compiler passes, or give each pass its own `BUILD=` directory, and confirm the
+  expected compile lines appear in the log.
+- Before pushing, build with **both** standard libraries: `make clean && make CXX=clang++ ...` then
+  `make clean && make CXX=g++-16 EXTRA_CXXFLAGS=-Werror all`. GCC here is a stand-in for CI's Linux job; if
+  Homebrew's libc++-built Catch2 blocks *linking* the test binary with libstdc++, compile every TU at least
+  (`build/fingerprint build/tests/*.o`) — that is what catches header-visibility defects.
 
 ## Test-suite conventions (Catch2 v3.16)
 
@@ -387,7 +446,21 @@ least quarterly.
   `Catch::Matchers::ContainsSubstring(...)` — plain `Catch::Contains` no longer exists in v3.
 - Avoid the most-vexing-parse in helpers: write `std::istringstream stream{std::string(text)};`.
 - Filesystem tests use a self-cleaning `TempDir` under `temp_directory_path()/fingerprint-tests/`;
-  never write into the repository.
+  never write into the repository. That fixture and the whole-file read/write helpers now live in
+  `tests/test_support.hpp` (`namespace fingerprint::testing`) — **the single definition**; add new fixtures
+  there rather than copying them into a second test file.
+- Integration tests that drive the real executable (`tests/test_main_guards.cpp`) locate it via
+  `$FINGERPRINT_BIN`, falling back to `build/fingerprint`; `make test` builds the product under test as well,
+  so they work on a clean tree. They run it through `/bin/sh` with an explicit `cd` inside the shell, never by
+  changing the test process's own working directory.
+- Such tests assert **zero versus non-zero only**. `std::system()` returns an implementation-defined status;
+  decoding an exit code would need `<sys/wait.h>` and `WEXITSTATUS`, which is not portable here. Check the
+  captured stderr for the message instead, to prove *which* guard fired.
+- A test that a bug would not fail is worse than no test. Verify new regression tests by mutation: revert the
+  fix, confirm the suite goes red, restore it and confirm green (the guard tests were rewritten once because
+  their first version passed against the broken code).
+- Keep commas out of `TEST_CASE` names: Catch2 v3 splits a filter on `,`, so filtering such a test from the
+  command line silently runs nothing (`No test cases matched`).
 - Digest expectations are canonical NIST vectors (empty input, `"abc"`, one million `'a'`s) — keep
   them byte-exact rather than copying whatever OpenSSL prints.
 
@@ -467,13 +540,25 @@ already stores is exactly the duplication this section was rewritten to remove.
    new code follows its category's established form. Renaming to achieve cross-category uniformity is not
    authorised — constraint 7 still wins.
 
-Reading CI results: an agent cannot open Actions itself (constraint 3), so ask the owner for the outcome —
-and check **which commit a run tested** before believing it. `workflow_dispatch` runs the default branch as
-it stood when the button was pressed, so a red run can predate the fix; match the commit subject in the run
-list, or compare a reported source line against that commit's copy of the file. There is no workaround
-worth trying: the repository is private, so an unauthenticated `GET` on its Actions endpoints answers
-`Not Found`, and hunting for a token that would change that breaks constraint 3. The owner's report *is*
-the evidence.
+**Reading CI results.** The repository has been **public since 2026-12-10**, which changes what an agent can
+verify alone: unauthenticated `GET`s against the REST API answer `200` (measured, not assumed).
+
+| Endpoint | Unauthenticated? | Gives you |
+|---|---|---|
+| `/repos/…/actions/runs` | yes | run number, status, conclusion, `head_sha`, commit subject |
+| `/repos/…/commits/<sha>/check-runs` | yes | per matrix job conclusion + annotation count |
+| `/repos/…/check-runs/<id>/annotations` | yes | the failure text, e.g. "Process completed with exit code 2." |
+| `/repos/…/actions/runs/<id>/jobs` | **no — 404** | step-by-step results |
+| `/repos/…/actions/runs/<id>/logs` | **no — 403** | the actual build log |
+
+So an agent can answer "is `main` red, and on which commit?" without troubling the owner, and should check
+after pushing rather than assuming. Step-level detail still needs the owner (or a token, which constraint 3
+does not authorise fetching for this). Two cautions that survive the change: check **which commit a run
+tested** before believing it — `workflow_dispatch` runs the default branch as it stood when the button was
+pressed, so a red run can predate the fix; and an annotation's message is often just "Process completed with
+exit code 2.", which names neither file nor cause. Reproduce locally instead of guessing from that: extract
+the tested commit with `git archive <sha> | tar -x -C <scratch>` and build it there, which keeps the working
+tree untouched and answers the question in about a second — that is how D11's root cause was found.
 
 Closed: finding F3 (measured CI evidence, 2026-12-06; verbatim reports kept in `docs/probes/`). Findings F6
 and F7 — on **2026-12-07 CI went fully green** on both matrix jobs after the language-gate fix and the
