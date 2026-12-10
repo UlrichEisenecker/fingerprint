@@ -107,14 +107,35 @@ binary output requires '-o <path>': console output is always hexadecimal
 
 ### Exit codes
 
-| Code | Meaning                                     |
-|------|---------------------------------------------|
-| 0    | Success                                      |
-| 1    | Usage error (bad flag, missing operand)      |
-| 2    | Input file cannot be opened or read          |
-| 3    | Output file cannot be created or written     |
-| 4    | Hashing failed (OpenSSL problem)             |
-| 5    | Unexpected failure                           |
+| Code | Meaning                                                            |
+|------|--------------------------------------------------------------------|
+| 0    | Success                                                             |
+| 1    | Usage error (bad flag, missing operand, refused destination)        |
+| 2    | Input file cannot be opened or read                                 |
+| 3    | Output file cannot be created or written                            |
+| 4    | Hashing failed (OpenSSL problem)                                    |
+| 5    | Unexpected failure                                                  |
+
+### Destination guards
+
+When a destination file is requested with `-o`, `main()` refuses two cases before reading anything. Both are
+usage errors and report exit code **1**:
+
+| Refused case                                     | Message fragment                             |
+|--------------------------------------------------|----------------------------------------------|
+| Destination resolves to the input file itself      | `input and output paths must be different`   |
+| Destination resolves to this executable            | `is the executable itself`                   |
+
+Comparison is by **resolved identity**, not by spelling: both paths are normalised with
+`std::filesystem::weakly_canonical()` first. That matters, because `in.txt`, `./in.txt` and
+`nest/../in.txt` all name one file while a purely textual or prefix-with-cwd comparison calls them three.
+An earlier version of this guard compared `absolute()` results and therefore never fired — the digest
+replaced its own input, or the program replaced itself.
+
+One limitation is stated rather than hidden: the executable check uses `argv[0]`, so an invocation found
+through `$PATH` (a bare name containing no slash) resolves against the working directory and can name some
+other file. Locating one's own image portably would need a platform-specific call; until that exists, treat
+that case as best effort.
 
 ## Architecture (blueprint §2)
 
@@ -186,6 +207,11 @@ deliberately deviate from the blueprint), and platform gotchas that cost time to
 It opens with **Hard constraints** set by the owner — write access limited to this repository root,
 package-manager changes only after asking, credentials usable for exactly this repository, and keeping
 the provenance notices intact. Those rules bind any agent working here.
+
+Code layout follows [`docs/FORMATTING_GUIDELINES.md`](https://github.com/UlrichEisenecker/fingerprint/blob/main/docs/FORMATTING_GUIDELINES.md),
+the owner's formatting profile, vendored verbatim so its §-references resolve from a fresh clone.
+`.clang-format` is the machine-readable expression of everything in it that a formatter can enforce; run
+`make format` after editing sources and `make format-check` to verify.
 
 ## Authorship, provenance and license
 
