@@ -10,6 +10,7 @@
  * (docs/CPP23-COMPATIBILITY.md).
  */
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
