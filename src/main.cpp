@@ -62,23 +62,24 @@ namespace
          return std::to_underlying(ExitCode::Success);
       }
 
-      // CRITICAL FIX: Validate paths to prevent self-destructive operations.
-      // Only check if output path is specified (i.e., not console output).
+      // Refuse to write the digest over a file that matters: the input itself,
+      // or this executable. Comparison is by resolved identity, not text —
+      // absolute() keeps "." segments and never follows symlinks, so
+      // "./fingerprint" and "fingerprint" name one file yet compare unequal, as
+      // do /var and /private/var on macOS. weakly_canonical() normalises the
+      // path and resolves its existing prefix, which is what makes both checks
+      // fire in practice. Only relevant when a destination file was requested.
       if (context.output_path.has_value())
       {
-         // Get the executable's absolute path.
-         const std::filesystem::path exe_path(argv[0]);
-         const std::filesystem::path exe_abs =
-            std::filesystem::absolute(exe_path);
+         const std::filesystem::path exe_resolved =
+            std::filesystem::weakly_canonical(argv[0]);
+         const std::filesystem::path input_resolved =
+            std::filesystem::weakly_canonical(context.input_path);
+         const std::filesystem::path output_resolved =
+            std::filesystem::weakly_canonical(context.output_path.value());
 
-         // Resolve input and output paths to absolute paths for comparison.
-         const std::filesystem::path input_abs =
-            std::filesystem::absolute(context.input_path);
-         const std::filesystem::path output_abs =
-            std::filesystem::absolute(context.output_path.value());
-
-         // Check 1: Input and output paths must be different.
-         if (input_abs == output_abs)
+         // Check 1: the digest must not replace the file it was computed from.
+         if (input_resolved == output_resolved)
          {
             throw FingerprintError(
                ErrorStage::ArgumentParsing,
@@ -88,8 +89,13 @@ namespace
                   "'");
          }
 
-         // Check 2: Output path must not be the executable itself.
-         if (output_abs == exe_abs)
+         // Check 2: the digest must not replace this program. Known limit,
+         // stated rather than hidden: argv[0] is whatever the caller typed, so
+         // a bare PATH lookup ("fingerprint", no slash) resolves against the
+         // working directory and can name some other file. Locating our own
+         // image portably would need a platform call; until that exists this
+         // check is best effort for relative and absolute invocations.
+         if (output_resolved == exe_resolved)
          {
             throw FingerprintError(ErrorStage::ArgumentParsing,
                                    ExitCode::UsageError,

@@ -69,7 +69,10 @@ $(BUILD)/tests/%.o: tests/%.cpp | $(BUILD)/tests
 $(TEST_BIN): $(TEST_OBJS) $(LIB_OBJS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(OPENSSL_LIBS) $(CATCH_LIBS)
 
-test: $(TEST_BIN)
+# `test` builds the product under test as well: tests/test_main_guards.cpp drives
+# ./build/fingerprint as a subprocess, so on a clean tree `make test` alone must not
+# fail merely because the executable was never linked.
+test: $(TEST_BIN) $(BIN)
 	$(TEST_BIN)
 
 # docs/HISTORY.md is excluded from the doc set in Doxyfile: it is a verbatim transcript whose
