@@ -22,7 +22,7 @@ namespace fingerprint
    inline constexpr std::size_t kDigestSize = 32;
 
    /// Length of the printable hexadecimal rendering of a digest.
-   inline constexpr std::size_t kHexDigestSize = 2 * kDigestSize;
+   inline constexpr std::size_t kHexDigestSize { 2 * kDigestSize };
 
    /// Canonical 32-byte SHA-256 digest.
    using Digest = std::array<std::byte, kDigestSize>;

@@ -38,8 +38,8 @@ namespace
    {
          bool threw = false;
          CommandContext context;
-         ErrorStage stage = ErrorStage::Unknown;
-         ExitCode code = ExitCode::UnexpectedError;
+         ErrorStage stage { ErrorStage::Unknown };
+         ExitCode code { ExitCode::UnexpectedError };
          std::string message;
    };
 
@@ -245,7 +245,7 @@ TEST_CASE("to_error_context preserves stage, code and message")
 {
    const FingerprintError error(
       ErrorStage::Hashing, ExitCode::CryptoError, "could not hash the input");
-   const ErrorContext context = to_error_context(error);
+   const ErrorContext context { to_error_context(error) };
    CHECK(context.stage == ErrorStage::Hashing);
    CHECK(context.code == ExitCode::CryptoError);
    CHECK(context.message == "could not hash the input");

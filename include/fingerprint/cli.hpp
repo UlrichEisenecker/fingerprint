@@ -47,22 +47,26 @@ namespace fingerprint
    struct CommandContext
    {
          Action action = Action::Compute; ///< Requested top-level action.
-         std::string program_name =
-            "fingerprint";       ///< `argv[0]` basename, for help text.
+         std::string program_name {
+            "fingerprint"
+         }; ///< `argv[0]` basename, for help text.
          std::string input_path; ///< Operand: file to fingerprint.
          std::optional<std::string> output_path; ///< `-o <path>`, if supplied.
-         OutputFormat format =
-            OutputFormat::Hex; ///< Effective byte layout (hex if console).
-         OutputDestination destination =
-            OutputDestination::Console; ///< Effective sink.
+         OutputFormat format {
+            OutputFormat::Hex
+         }; ///< Effective byte layout (hex if console).
+         OutputDestination destination {
+            OutputDestination::Console
+         }; ///< Effective sink.
    };
 
    /// Everything @ref shutdown_and_report needs to report one failure.
    struct ErrorContext
    {
          ErrorStage stage = ErrorStage::Unknown; ///< Layer that failed.
-         ExitCode code =
-            ExitCode::UnexpectedError; ///< Exit code to return from `main()`.
+         ExitCode code {
+            ExitCode::UnexpectedError
+         }; ///< Exit code to return from `main()`.
          std::string message; ///< User-facing description of the failure.
    };
 

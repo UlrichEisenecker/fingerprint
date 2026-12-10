@@ -213,6 +213,30 @@ apart from §15 forbidding the combination:
   either style (the phrase appears only in the published transcript), so this settles preference rather
   than overriding a requirement.
 
+**Applied 2026-12-10 — pass 4 (braced initialisation, D10).** 46 declaration sites in 10 files converted
+from `= expr` to `{ expr }`; the owner's metrics for this run were START 08:37 CET, FILES 10, STOP 09:22 CET.
+Most of that half hour was spent proving the inventory rather than editing it, which is the right trade: a
+first scanner pass silently matched nothing (it required brace-depth zero and so skipped everything inside a
+namespace), and a second mis-skipped `constexpr char kHexDigits[]` by treating any bracket as a structured
+binding. Every one of the 20 skipped sites was then classified and justified — two type aliases, sixteen
+assignments to existing members (`context.format = ...`, `hex[2 * index] = ...`), one `operator=`, one
+`= delete` — so "nothing else matched" is a checked result rather than an assumption.
+
+Three things this pass taught that are worth keeping:
+
+- **Run the formatter twice after any structural edit.** One `make format` pass left two sites in `cli.hpp`
+  that its own `format-check` then rejected: with braced initialisers plus trailing `///<` comments it needs a
+  second pass to converge. §14 step 4 exists for exactly this and skipping it is how a green-looking local run
+  would have shipped an unformatted tree.
+- **Some expansions are not incidental.** Eight converted sites stay multi-line because joining them would
+  exceed the 80-column limit *once the trailing comment is counted* (93–111 columns; `cli.cpp:41` is 88 with
+  its indentation). Verified by measuring, after an earlier measurement that wrongly called one of them
+  joinable because it stripped the indent before counting. §8.1 asks for incidental wraps to be joined — these
+  are not incidental, and clang-format agrees: `format-check` accepts them.
+- Braces were safe here but are not free: they reject narrowing and prefer `initializer_list`, so the pass was
+  gated on a clean `-Werror` build with **both** standard libraries plus all 234 assertions, and comment text
+  was diffed before/after (1983 words, zero drift) because §4.1 is a code change that must not touch Doxygen.
+
 What the profile still governs here: layout (§6, §7, §10), the 80-column limit, and comment *content*
 custom for new code — document a new entity's `///` block in the existing house voice.
 

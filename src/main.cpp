@@ -42,9 +42,9 @@ namespace
          return;
       }
 
-      const bool want_hex = (context.format == OutputFormat::Hex);
-      const std::string payload = want_hex ? digest_to_hex_string(digest) :
-                                             digest_to_binary_string(digest);
+      const bool want_hex { (context.format == OutputFormat::Hex) };
+      const std::string payload { want_hex ? digest_to_hex_string(digest) :
+                                             digest_to_binary_string(digest) };
       write_output_file(*context.output_path,
                         payload,
                         want_hex ? OutputMode::Hex : OutputMode::Binary);
@@ -74,10 +74,12 @@ namespace
       {
          const std::filesystem::path exe_resolved =
             std::filesystem::weakly_canonical(argv[0]);
-         const std::filesystem::path input_resolved =
-            std::filesystem::weakly_canonical(context.input_path);
-         const std::filesystem::path output_resolved =
-            std::filesystem::weakly_canonical(context.output_path.value());
+         const std::filesystem::path input_resolved {
+            std::filesystem::weakly_canonical(context.input_path)
+         };
+         const std::filesystem::path output_resolved {
+            std::filesystem::weakly_canonical(context.output_path.value())
+         };
 
          // Check 1: the digest must not replace the file it was computed from.
          if (input_resolved == output_resolved)
@@ -107,8 +109,8 @@ namespace
          }
       }
 
-      std::ifstream input = read_input_file(context.input_path);
-      const Digest digest = calculate_fingerprint(input);
+      std::ifstream input { read_input_file(context.input_path) };
+      const Digest digest { calculate_fingerprint(input) };
 
       deliver(context, digest);
       return std::to_underlying(ExitCode::Success);

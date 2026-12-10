@@ -39,7 +39,7 @@ namespace fingerprint
             ErrorStage::Hashing, ExitCode::CryptoError, message);
       }
 
-      constexpr char kHexDigits[] = "0123456789abcdef";
+      constexpr char kHexDigits[] { "0123456789abcdef" };
 
    } // namespace
 
@@ -67,7 +67,7 @@ namespace fingerprint
       for (;;)
       {
          input.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
-         const std::streamsize read_bytes = input.gcount();
+         const std::streamsize read_bytes { input.gcount() };
          if (read_bytes > 0 &&
              EVP_DigestUpdate(context.get(),
                               chunk.data(),
@@ -89,7 +89,7 @@ namespace fingerprint
       }
 
       Digest digest {};
-      unsigned int digest_length = 0;
+      unsigned int digest_length { 0 };
       if (EVP_DigestFinal_ex(context.get(),
                              reinterpret_cast<unsigned char*>(digest.data()),
                              &digest_length) != 1)

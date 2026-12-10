@@ -41,8 +41,8 @@ namespace fingerprint
       constexpr bool is_hex_character(char character) noexcept
       {
          const bool digit = (character >= '0' && character <= '9');
-         const bool lower_hex_letter = (character >= 'a' && character <= 'f');
-         const bool upper_hex_letter = (character >= 'A' && character <= 'F');
+         const bool lower_hex_letter { (character >= 'a' && character <= 'f') };
+         const bool upper_hex_letter { (character >= 'A' && character <= 'F') };
          return digit || lower_hex_letter || upper_hex_letter;
       }
 

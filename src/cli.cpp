@@ -38,8 +38,9 @@ namespace fingerprint
          {
             return "fingerprint";
          }
-         const std::string base =
-            std::filesystem::path(argv_zero).filename().string();
+         const std::string base {
+            std::filesystem::path(argv_zero).filename().string()
+         };
          return base.empty() ? std::string(argv_zero) : base;
       }
 
@@ -54,8 +55,8 @@ namespace fingerprint
    {
       CommandContext context;
       context.program_name = program_name((argc > 0) ? argv[0] : nullptr);
-      bool format_requested = false;
-      bool binary_requested = false;
+      bool format_requested { false };
+      bool binary_requested { false };
 
       for (int index = 1; index < argc; ++index)
       {
@@ -74,9 +75,9 @@ namespace fingerprint
             {
                throw_usage("option '" + argument + "' requires a file path");
             }
-            const std::string path = (argv[index + 1] == nullptr) ?
+            const std::string path { (argv[index + 1] == nullptr) ?
                                         std::string() :
-                                        std::string(argv[index + 1]);
+                                        std::string(argv[index + 1]) };
             if (path.empty())
             {
                throw_usage("option '" + argument +
@@ -213,7 +214,7 @@ namespace fingerprint
       // C++23 dependency: std::to_underlying maps a scoped enum to its
       // underlying integer for the process exit status. Support is recorded in
       // docs/CPP23-COMPATIBILITY.md.
-      const int code = std::to_underlying(context.code);
+      const int code { std::to_underlying(context.code) };
       return (code == std::to_underlying(ExitCode::Success)) ?
                 std::to_underlying(ExitCode::UnexpectedError) :
                 code;

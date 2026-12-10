@@ -92,7 +92,7 @@ namespace
          shell_quote((dir / "stdout.log").string()) + " 2> " +
          shell_quote((dir / "stderr.log").string());
 
-      const int status = std::system(line.c_str());
+      const int status { std::system(line.c_str()) };
       return RunResult { status,
                          read_whole_file(dir / "stdout.log"),
                          read_whole_file(dir / "stderr.log") };
@@ -115,11 +115,12 @@ namespace
       REQUIRE(std::filesystem::is_regular_file(source));
 
       std::error_code ignored;
-      const std::filesystem::perms mode =
-         std::filesystem::status(source, ignored).permissions();
+      const std::filesystem::perms mode {
+         std::filesystem::status(source, ignored).permissions()
+      };
       REQUIRE_FALSE(ignored);
 
-      const std::filesystem::path target = scratch.file(name);
+      const std::filesystem::path target { scratch.file(name) };
       std::filesystem::copy_file(
          source,
          target,
@@ -157,17 +158,17 @@ void require_self_overwrite_refused(std::string_view name,
                                     ProgramSpelling spelling)
 {
    const TempDir scratch(name);
-   const std::filesystem::path copy = copy_program(scratch, "fpSelf");
+   const std::filesystem::path copy { copy_program(scratch, "fpSelf") };
    write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
 
-   const std::string before = read_whole_file(copy);
+   const std::string before { read_whole_file(copy) };
    REQUIRE(before.size() > 1024U); // a real image, not an empty stub
 
-   const std::string program = spelling == ProgramSpelling::Relative ?
+   const std::string program { spelling == ProgramSpelling::Relative ?
                                   "./fpSelf" :
-                                  shell_quote(copy.string());
-   const RunResult result =
-      run_in(scratch.path(), program + " -o fpSelf in.txt");
+                                  shell_quote(copy.string()) };
+   const RunResult result { run_in(scratch.path(),
+                                   program + " -o fpSelf in.txt") };
 
    CHECK(result.status != 0);
    CHECK_THAT(result.error,
@@ -201,8 +202,8 @@ TEST_CASE("the program refuses to overwrite its input however it is spelled")
    // directory without normalising leaves "<dir>/nest/../in.txt" unequal to
    // "<dir>/in.txt", so an absolute-only comparison lets the digest replace its
    // own input.
-   const RunResult result =
-      run_in(scratch.path(), "./fpIn -o nest/../in.txt in.txt");
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpIn -o nest/../in.txt in.txt") };
 
    CHECK(result.status != 0);
    CHECK_THAT(result.error,
@@ -218,7 +219,7 @@ TEST_CASE("legitimate console and file output are not blocked by the guards")
 
    // Guards must not become a reason to refuse ordinary work: console output
    // still succeeds ...
-   const RunResult console = run_in(scratch.path(), "./fpOk in.txt");
+   const RunResult console { run_in(scratch.path(), "./fpOk in.txt") };
    CHECK(console.status == 0);
    CHECK_FALSE(console.output.empty());
    INFO("console stderr: " << console.error);
@@ -226,15 +227,15 @@ TEST_CASE("legitimate console and file output are not blocked by the guards")
 
    // ... and so does a destination file that is neither the input nor the
    // program. `-hex` makes the payload comparable with the console form.
-   const RunResult hex =
-      run_in(scratch.path(), "./fpOk -hex -o digest.txt in.txt");
+   const RunResult hex { run_in(scratch.path(),
+                                "./fpOk -hex -o digest.txt in.txt") };
    CHECK(hex.status == 0);
    CHECK(read_whole_file(scratch.file("digest.txt")) == console.output);
 
    // The default file form stays the raw 32 bytes, so the guards have not
    // quietly altered output routing either.
-   const RunResult binary =
-      run_in(scratch.path(), "./fpOk -o digest.bin in.txt");
+   const RunResult binary { run_in(scratch.path(),
+                                   "./fpOk -o digest.bin in.txt") };
    CHECK(binary.status == 0);
    CHECK(read_whole_file(scratch.file("digest.bin")).size() == 32U);
 }

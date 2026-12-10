@@ -54,10 +54,10 @@ namespace
 TEST_CASE("read_input_file returns a stream over the file contents")
 {
    const TempDir scratch("read");
-   const auto path = scratch.file("payload.bin");
+   const auto path { scratch.file("payload.bin") };
    write_text_file(path, "hello fingerprint");
 
-   std::ifstream stream = read_input_file(path.string());
+   std::ifstream stream { read_input_file(path.string()) };
    REQUIRE(stream.is_open());
 
    std::ostringstream buffer;
@@ -68,7 +68,7 @@ TEST_CASE("read_input_file returns a stream over the file contents")
 TEST_CASE("read_input_file throws a typed Input error for a missing file")
 {
    const TempDir scratch("missing");
-   const auto path = scratch.file("does-not-exist.bin");
+   const auto path { scratch.file("does-not-exist.bin") };
 
    REQUIRE_THROWS_AS(read_input_file(path.string()), FingerprintError);
    try
@@ -88,7 +88,7 @@ TEST_CASE("read_input_file throws a typed Input error for a missing file")
 TEST_CASE("an empty file is a valid input")
 {
    const TempDir scratch("empty");
-   const auto path = scratch.file("empty.bin");
+   const auto path { scratch.file("empty.bin") };
    write_text_file(path, "");
 
    std::ifstream probe;
@@ -100,12 +100,12 @@ TEST_CASE("an empty file is a valid input")
 TEST_CASE("write_output_file writes exactly the 32 binary bytes")
 {
    const TempDir scratch("binary-out");
-   const auto path = scratch.file("digest.bin");
+   const auto path { scratch.file("digest.bin") };
 
-   const std::string payload = digest_to_binary_string(digest_of("abc"));
+   const std::string payload { digest_to_binary_string(digest_of("abc")) };
    write_output_file(path.string(), payload, OutputMode::Binary);
 
-   const std::string written = read_whole_file(path);
+   const std::string written { read_whole_file(path) };
    REQUIRE(written.size() == fingerprint::kDigestSize);
    REQUIRE(written == payload);
 }
@@ -113,8 +113,8 @@ TEST_CASE("write_output_file writes exactly the 32 binary bytes")
 TEST_CASE("write_output_file writes hex plus one trailing newline")
 {
    const TempDir scratch("hex-out");
-   const auto path = scratch.file("digest.txt");
-   const std::string hex = digest_to_hex_string(digest_of("abc"));
+   const auto path { scratch.file("digest.txt") };
+   const std::string hex { digest_to_hex_string(digest_of("abc")) };
 
    write_output_file(path.string(), hex, OutputMode::Hex);
 
@@ -125,7 +125,7 @@ TEST_CASE(
    "write_output_file rejects payloads that do not match the declared mode")
 {
    const TempDir scratch("bad-payload");
-   const auto path = scratch.file("digest.bin");
+   const auto path { scratch.file("digest.bin") };
 
    REQUIRE_THROWS_AS(
       write_output_file(path.string(), "too-short", OutputMode::Binary),
