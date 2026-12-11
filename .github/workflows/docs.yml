@@ -1,0 +1,71 @@
+name: Docs
+
+# Publishes the Doxygen API documentation to GitHub Pages so students can read it without
+# running `make docs`. Deliberately separate from CI: CI verifies two platforms and must stay
+# fast, while publishing is one Linux build using the *same* pinned Doxygen 1.18.0 that
+# scripts/setup-dev.sh installs locally — so what students read comes off the very parser the
+# `make docs` gate checks against (see docs/CPP23-COMPATIBILITY.md finding F7: apt's 1.9.8 and
+# Homebrew's 1.18.0 parse Markdown differently enough that identical files disagreed).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read # checkout only
+  pages: write # required to publish a Pages site
+  id-token: write # required for the Pages deployment token
+
+concurrency:
+  # Serialised rather than cancelled-in-progress: each deploy replaces the whole artifact, so a
+  # queued run costs nothing, while cancelling mid-publish risks leaving a half-written site.
+  group: pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish API docs
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+
+      # Same pin and same cache key as CI, so both workflows share one cached ~115 MB archive
+      # rather than each paying for its own download.
+      - name: Cache pinned Doxygen
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.home }}/.local/opt/doxygen-1.18.0
+          key: doxygen-1.18.0-linux-${{ runner.arch }}
+
+      # One dependency list for local machines and CI; the -y consent flag is valid only because
+      # this runner is ephemeral — on a real machine an agent must ask before installing.
+      - name: Install and verify dependencies
+        run: ./scripts/setup-dev.sh install -y
+
+      # No relaxation of WARN_AS_ERROR here: a comment or Markdown defect stops the publish
+      # instead of quietly shipping a page with broken markup to students.
+      - name: Build API documentation
+        run: make docs
+
+      # upload-pages-artifact fails obscurely on an empty or partial tree, so say what is wrong
+      # rather than letting the deploy job guess.
+      - name: Verify the site has an entry point
+        run: |
+          set -euo pipefail
+          test -f doc/html/index.html || { echo "::error::doc/html/index.html missing"; exit 1; }
+          printf 'publishing %s files from doc/html\n' \
+            "$(find doc/html -type f | wc -l | tr -d ' ')"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: doc/html
+
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
