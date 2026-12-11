@@ -463,6 +463,29 @@ least quarterly.
   - With the suffix rule in place, an arbitrary existing file is nearly unreachable from a bare `-o name`
     (only names already ending in `.sha256` are), so the guard covers a residual case. Defense in depth —
     keep both.
+- **D15 — One commit's identity metadata names an internal host; history will NOT be rewritten**
+  (owner decision, 2026-12-11). Commit `b2a4362` was created on another machine whose git identity was set to
+  a university-internal address rather than the GitHub noreply address used by every other commit. The owner
+  chose to ask GitHub to purge cached views and explicitly declined rewriting history.
+  - **Do not "fix" this.** No force-push of `main`, no moving or re-cutting any tag, no `filter-branch` /
+    `filter-repo` run, and no amending of that commit — not in passing, not as cleanup. Rewriting published
+    history would break every existing clone (the repository is public and used for teaching) and the owner
+    has already weighed and rejected that cost. Raise it again only if they reopen it.
+  - **Scope of the leak, measured rather than assumed:** the address appears in commit metadata only — both
+    author and committer fields of that one commit. It is absent from every blob in history (`git cat-file`
+    over all objects: zero hits) and from every commit message, so no file content or prose carries it. It
+    reaches readers through the commit view, the `.patch` / `.diff` endpoints and the commits API; it maps to
+    no GitHub account object, so it links to no other identity.
+  - **What was asked for, and its limit:** a support request to purge cached views (rendered diffs, search
+    indexing). That addresses caches only — the git object stays reachable from `main` and from tags
+    `v0.1.5` / `v0.2.0`, which contain that commit. If complete removal is ever wanted it requires rewriting
+    history plus the cache purge together; that pairing is why this entry exists, so the two are not confused.
+  - **Deliberately not spelled out here.** This file is published and in Doxygen's `INPUT`, so writing the
+    literal address would republish exactly what the request asks GitHub to de-emphasise. Identify it by SHA.
+    Same rule applies to README, comments and commit messages: reference `b2a4362`, never quote the string.
+  - **Prevention:** set a noreply identity per machine before committing anything — `git config user.email`
+    in the clone, not globally. This happened once because a second machine was configured with its login
+    default; verify it on any new machine before the first commit lands there.
 
 ## Environment gotchas (macOS especially)
 
@@ -655,6 +678,9 @@ already stores is exactly the duplication this section was rewritten to remove.
    until answered:** consistency applies within each category, every existing name is grandfathered, and
    new code follows its category's established form. Renaming to achieve cross-category uniformity is not
    authorised — constraint 7 still wins.
+6. **Follow up the GitHub cache-purge request for `b2a4362`** (opened 2026-12-11; the owner chose this route
+   over rewriting, see D15). Record any reply and its outcome under D15 — and only there. A non-reply or a
+   partial purge is **not** licence to rewrite history: that remains owner-initiated work.
 
 **Reading CI results.** The repository has been **public since 2026-12-10**, which changes what an agent can
 verify alone: unauthenticated `GET`s against the REST API answer `200` (measured, not assumed).
