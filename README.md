@@ -133,11 +133,15 @@ binary output requires '-o <path>': console output is always hexadecimal
 | Code | Meaning                                                            |
 |------|--------------------------------------------------------------------|
 | 0    | Success                                                             |
-| 1    | Usage error — the command line itself is wrong (bad flag, missing operand, contradictory destination) |
+| 1    | Usage error — the command line itself is wrong: unknown option; an option given no path or an empty one; no input file; an extra or empty operand; `-b` together with `-hex`; `-b` without `-o`; `-` (stdin) refused; destination equal to the input; destination equal to this program |
 | 2    | Input file cannot be opened or read                                 |
 | 3    | Output file cannot be created or written — including a destination that already exists and was not cleared with `-f` |
 | 4    | Hashing failed (OpenSSL problem)                                    |
 | 5    | Unexpected failure                                                  |
+
+Those are the categories, deliberately not a catalogue of message text: `fp -help` shows the flags, and the
+parser owns the wording. Branch on the code — see *Destination guards* for why exit 1 and exit 3 are kept
+apart.
 
 ### Destination guards
 
