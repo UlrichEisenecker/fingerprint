@@ -646,6 +646,33 @@ exactly that case: all `required` features probed fine on GCC 13 while no transl
 differently — finding F7) and cached under `doxygen-1.18.0-linux-<arch>`, so the ~115 MB archive is fetched
 once per key rather than per run. When bumping it, keep `DOXYGEN_PIN`, the note in `Makefile` and F7 aligned.
 
+**`.github/workflows/docs.yml` publishes `doc/html` to GitHub Pages** on pushes to `main` (plus manual
+dispatch), via `actions/upload-pages-artifact` + `actions/deploy-pages`. One Linux job, not the CI matrix:
+publishing produces one site, and building it with the same pinned Doxygen as the gate means students read
+output from a parser the repository has actually verified.
+
+**A green Pages deploy does not mean your content is what is served.** Measured on 2026-12-11: `docs.yml`
+ran green, `deploy-pages` reported success, GitHub's own "pages build and deployment" run was green — and the
+URL still served a **Jekyll-rendered README** instead of the Doxygen site. Evidence that settles it in ten
+seconds, neither of which is the deploy status:
+
+```console
+$ curl -s https://<user>.github.io/fingerprint/ | grep -o '<meta name="generator"[^>]*>'
+  <meta name="generator" content="Jekyll v3.10.0" />   # not Doxygen → wrong pipeline is serving
+$ curl -s -o /dev/null -w '%{http_code}\n' https://<user>.github.io/fingerprint/annotated.html
+  404                                                  # a real page in doc/html, absent from the site
+```
+
+The root URL returning **200 with correct-looking content is not evidence** — GitHub's branch-based build
+renders `README.md` into an `index.html` that looks plausible. Probe a *sub-page* and read the generator tag.
+Two related traps found while diagnosing it: GitHub Pages **ignores query strings in cache keys**, so
+`?cb=12345` does not bypass anything, and negative lookups are cached — an `age:` header near 1300 on a 404
+means you are being served a stale miss recorded before the deploy, which is why probing files that were never
+requested before is the honest test. The fix for this state is repository configuration (Pages source set to
+*GitHub Actions* rather than *deploy from a branch*), which no agent can reach: it needs the owner in the web
+UI. Until then `docs.yml` stays green and publishes nothing students can read — do not conclude from its
+colour that documentation is available, and do not delete the workflow on the strength of the 404s.
+
 **Releases** are annotated tags, and **the newest tag is the current release**. Ask git rather than this
 file: `git describe --tags --abbrev=0` for the local answer, `git ls-remote --tags origin` for what is
 actually published. Deliberately no "current version" sentence lives here — any such claim goes stale the
@@ -707,6 +734,12 @@ already stores is exactly the duplication this section was rewritten to remove.
 6. **Follow up the GitHub cache-purge request for `b2a4362`** (opened 2026-12-11; the owner chose this route
    over rewriting, see D15). Record any reply and its outcome under D15 — and only there. A non-reply or a
    partial purge is **not** licence to rewrite history: that remains owner-initiated work.
+7. **Pages source must be switched to *GitHub Actions* by the owner** (web UI; no agent can do it). As of
+   2026-12-11 `docs.yml` deploys green while a branch-based Jekyll build serves the URL instead — see the
+   Pages note under *CI* for how to confirm that in ten seconds. Once switched, re-run `Docs`
+   (`workflow_dispatch`) and verify two things before telling anyone the docs are published: the generator tag
+   is Doxygen's, and a sub-page such as `/fingerprint/annotated.html` returns 200. Only then add the URL to
+   README — until it is verified, no file may claim the documentation is available there.
 
 **Reading CI results.** The repository has been **public since 2026-12-10**, which changes what an agent can
 verify alone: unauthenticated `GET`s against the REST API answer `200` (measured, not assumed).
