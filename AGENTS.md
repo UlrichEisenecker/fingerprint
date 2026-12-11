@@ -166,7 +166,7 @@ Notes:
 |---|---|
 | Build binary | `make` → `build/fp` (the executable is `fp`; the project stays `fingerprint`) |
 | Unit tests | `make test` (Catch2 v3, currently 41 cases / 447 assertions; also builds `build/fp`, which the integration cases drive) |
-| API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`) |
+| API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`). Published at <https://ulricheisenecker.github.io/fingerprint/> by `docs.yml` |
 | Pick compiler | `make CXX=g++-16 …` |
 | Warnings as errors | `make EXTRA_CXXFLAGS=-Werror …` (what CI does) |
 | Reformat sources | `make format` — clang-format per `.clang-format` (guidelines §11.3) |
@@ -668,10 +668,22 @@ renders `README.md` into an `index.html` that looks plausible. Probe a *sub-page
 Two related traps found while diagnosing it: GitHub Pages **ignores query strings in cache keys**, so
 `?cb=12345` does not bypass anything, and negative lookups are cached — an `age:` header near 1300 on a 404
 means you are being served a stale miss recorded before the deploy, which is why probing files that were never
-requested before is the honest test. The fix for this state is repository configuration (Pages source set to
-*GitHub Actions* rather than *deploy from a branch*), which no agent can reach: it needs the owner in the web
-UI. Until then `docs.yml` stays green and publishes nothing students can read — do not conclude from its
-colour that documentation is available, and do not delete the workflow on the strength of the 404s.
+requested before is the honest test. The cause was Pages building from a branch rather than from Actions,
+which only the owner can change; once that was switched, the same green run served real content. Note the
+second failure mode seen while diagnosing it: `docs.yml` also failed **once** (run #2) and succeeded either
+side, because the branch pipeline and `deploy-pages` were racing — so a single red Docs run is worth a re-run
+before it is treated as a defect.
+
+Two consequences for anyone verifying the published site:
+
+- **Generated filenames differ between Doxygen builds of the same version.** Homebrew's 1.18.0 here emits
+  `md__a_g_e_n_t_s.html`; CI's pinned 1.18.0 archive emits `md_AGENTS.html`. Same reported version, different
+  markdown page names — so never conclude from a local build that a live URL is broken (or vice versa), and
+  prefer linking stable pages (`index.html`, `annotated.html`, `classes.html`) over generated ones.
+- **`make docs` does not clean `doc/html`.** Stale pages survive Doxygen upgrades, so the local tree can hold
+  pages the current version would not generate — including pages built from files that exist only locally,
+  since Doxygen reads `docs/` without consulting `.gitignore`. The published site is built from a git
+  checkout, so it cannot contain them; verify against the live URL rather than assuming either way.
 
 **Releases** are annotated tags, and **the newest tag is the current release**. Ask git rather than this
 file: `git describe --tags --abbrev=0` for the local answer, `git ls-remote --tags origin` for what is
@@ -734,12 +746,13 @@ already stores is exactly the duplication this section was rewritten to remove.
 6. **Follow up the GitHub cache-purge request for `b2a4362`** (opened 2026-12-11; the owner chose this route
    over rewriting, see D15). Record any reply and its outcome under D15 — and only there. A non-reply or a
    partial purge is **not** licence to rewrite history: that remains owner-initiated work.
-7. **Pages source must be switched to *GitHub Actions* by the owner** (web UI; no agent can do it). As of
-   2026-12-11 `docs.yml` deploys green while a branch-based Jekyll build serves the URL instead — see the
-   Pages note under *CI* for how to confirm that in ten seconds. Once switched, re-run `Docs`
-   (`workflow_dispatch`) and verify two things before telling anyone the docs are published: the generator tag
-   is Doxygen's, and a sub-page such as `/fingerprint/annotated.html` returns 200. Only then add the URL to
-   README — until it is verified, no file may claim the documentation is available there.
+7. **Closed 2026-12-11: Pages now serves the Doxygen site** at
+   <https://ulricheisenecker.github.io/fingerprint/>. Verified as required — generator tag reads
+   `Doxygen 1.18.0`, and previously-404 sub-pages plus never-requested ones return 200 (`annotated.html`,
+   `cli_8hpp.html`, `search/search.js`, `globals_func.html`). README gained the URL only after that check.
+   What is *not* known is which change fixed it — an owner setting or the branch pipeline simply losing the
+   race to `deploy-pages` — so if the site ever reverts to a Jekyll-rendered README, use the ten-second probe
+   in the Pages note under *CI* before touching the workflow.
 
 **Reading CI results.** The repository has been **public since 2026-12-10**, which changes what an agent can
 verify alone: unauthenticated `GET`s against the REST API answer `200` (measured, not assumed).

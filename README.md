@@ -54,6 +54,10 @@ make format-check  # fail if they are not formatted
 make clean
 ```
 
+The same HTML is published for reading without a toolchain at
+<https://ulricheisenecker.github.io/fingerprint/> — built by the `Docs` workflow from `main` with the pinned
+Doxygen 1.18.0, so it matches what `make docs` verifies.
+
 Source layout follows `.clang-format` — 80 columns, 3-space indent, Allman braces. Formatting is a
 deliberately separate kind of change from editing code, so `make format` should be committed on its own.
 
