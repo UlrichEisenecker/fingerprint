@@ -20,9 +20,9 @@ namespace
    using fingerprint::calculate_fingerprint;
    using fingerprint::Digest;
    using fingerprint::digest_to_binary_string;
-   using fingerprint::digest_to_hex_string;
    using fingerprint::kDigestSize;
    using fingerprint::kHexDigestSize;
+   using fingerprint::to_string;
 
    Digest digest_of(std::string_view text)
    {
@@ -34,13 +34,13 @@ namespace
 
 TEST_CASE("empty input matches the canonical SHA-256 vector")
 {
-   REQUIRE(digest_to_hex_string(digest_of("")) ==
+   REQUIRE(to_string(digest_of("")) ==
            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
 }
 
 TEST_CASE("\"abc\" matches the canonical SHA-256 vector")
 {
-   REQUIRE(digest_to_hex_string(digest_of("abc")) ==
+   REQUIRE(to_string(digest_of("abc")) ==
            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 }
 
@@ -48,13 +48,13 @@ TEST_CASE("input larger than the streaming chunk is hashed in full")
 {
    // NIST-style long vector: one million repetitions of 'a'.
    const std::string input(1000000U, 'a');
-   REQUIRE(digest_to_hex_string(digest_of(input)) ==
+   REQUIRE(to_string(digest_of(input)) ==
            "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
 }
 
-TEST_CASE("digest_to_hex_string yields 64 lowercase hexadecimal characters")
+TEST_CASE("to_string yields 64 lowercase hexadecimal characters")
 {
-   const std::string hex = digest_to_hex_string(digest_of("fingerprint"));
+   const std::string hex = to_string(digest_of("fingerprint"));
    REQUIRE(hex.size() == kHexDigestSize);
    for (const char character : hex)
    {
@@ -77,8 +77,6 @@ TEST_CASE("digest_to_binary_string yields the raw digest bytes")
 TEST_CASE(
    "identical content produces identical digests, different content does not")
 {
-   REQUIRE(digest_to_hex_string(digest_of("same")) ==
-           digest_to_hex_string(digest_of("same")));
-   REQUIRE(digest_to_hex_string(digest_of("same")) !=
-           digest_to_hex_string(digest_of("other")));
+   REQUIRE(to_string(digest_of("same")) == to_string(digest_of("same")));
+   REQUIRE(to_string(digest_of("same")) != to_string(digest_of("other")));
 }

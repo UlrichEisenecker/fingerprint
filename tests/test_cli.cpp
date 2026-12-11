@@ -92,7 +92,7 @@ namespace
 
 TEST_CASE("no flags means the hex digest goes to the console")
 {
-   const ParseResult result = attempt({ "fingerprint", "input.txt" });
+   const ParseResult result = attempt({ "fp", "input.txt" });
    REQUIRE_FALSE(result.threw);
    CHECK(result.context.action == Action::Compute);
    CHECK(result.context.input_path == "input.txt");
@@ -104,18 +104,64 @@ TEST_CASE("no flags means the hex digest goes to the console")
 TEST_CASE("-o alone stores the canonical binary digest in the file")
 {
    const ParseResult result =
-      attempt({ "fingerprint", "-o", "digest.bin", "input.txt" });
+      attempt({ "fp", "-o", "digest.bin", "input.txt" });
    REQUIRE_FALSE(result.threw);
    REQUIRE(result.context.output_path.has_value());
-   CHECK(*result.context.output_path == "digest.bin");
+   // The destination name is resolved during parsing, so every later check —
+   // including main()'s "would this clobber something?" — sees the file that
+   // will really be written.
+   CHECK(*result.context.output_path == "digest.bin.sha256");
    CHECK(result.context.format == OutputFormat::Binary);
    CHECK(result.context.destination == OutputDestination::File);
+}
+
+TEST_CASE("the .sha256 suffix is added once and never doubled")
+{
+   struct Item
+   {
+         const char* given;
+         const char* expected;
+   };
+
+   const std::vector<Item> items {
+      { "digest", "digest.sha256" },
+      { "digest.sha256", "digest.sha256" }, // spelled in full: must not double
+      { "xyz", "xyz.sha256" },              // `-o xyz xyz.txt` → xyz.sha256
+      { "sub/dir/out", "sub/dir/out.sha256" },
+   };
+
+   for (const Item& item : items)
+   {
+      INFO("-o " << item.given);
+      const ParseResult result { attempt(
+         { "fp", "-o", item.given, "input.txt" }) };
+      REQUIRE_FALSE(result.threw);
+      REQUIRE(result.context.output_path.has_value());
+      CHECK(*result.context.output_path == item.expected);
+   }
+}
+
+TEST_CASE("console output gets no suffix and overwriting is off unless asked")
+{
+   const ParseResult plain { attempt({ "fp", "input.txt" }) };
+   REQUIRE_FALSE(plain.threw);
+   CHECK_FALSE(plain.context.output_path.has_value());
+   CHECK_FALSE(plain.context.allow_overwrite);
+
+   const ParseResult forced { attempt({ "fp", "-f", "-o", "d", "input.txt" }) };
+   REQUIRE_FALSE(forced.threw);
+   CHECK(forced.context.allow_overwrite);
+
+   const ParseResult long_form { attempt(
+      { "fp", "--force", "-o", "d", "input.txt" }) };
+   REQUIRE_FALSE(long_form.threw);
+   CHECK(long_form.context.allow_overwrite);
 }
 
 TEST_CASE("-hex with -o forces the hexadecimal form into the file")
 {
    const ParseResult result =
-      attempt({ "fingerprint", "-hex", "-o", "digest.txt", "input.txt" });
+      attempt({ "fp", "-hex", "-o", "digest.txt", "input.txt" });
    REQUIRE_FALSE(result.threw);
    CHECK(result.context.format == OutputFormat::Hex);
    CHECK(result.context.destination == OutputDestination::File);
@@ -124,7 +170,7 @@ TEST_CASE("-hex with -o forces the hexadecimal form into the file")
 TEST_CASE("-b with -o writes the binary digest to the file")
 {
    const ParseResult result =
-      attempt({ "fingerprint", "-b", "-o", "digest.bin", "input.txt" });
+      attempt({ "fp", "-b", "-o", "digest.bin", "input.txt" });
    REQUIRE_FALSE(result.threw);
    CHECK(result.context.format == OutputFormat::Binary);
    CHECK(result.context.destination == OutputDestination::File);
@@ -134,9 +180,9 @@ TEST_CASE(
    "binary output to the console is rejected in every spelling and order")
 {
    const std::initializer_list<const char*> requests[] = {
-      { "fingerprint", "-b", "input.txt" },
-      { "fingerprint", "--binary", "input.txt" },
-      { "fingerprint", "input.txt", "-b" },
+      { "fp", "-b", "input.txt" },
+      { "fp", "--binary", "input.txt" },
+      { "fp", "input.txt", "-b" },
    };
 
    for (const auto& request : requests)
@@ -153,18 +199,18 @@ TEST_CASE(
 
 TEST_CASE("long-form options behave like their short counterparts")
 {
-   const ParseResult result = attempt(
-      { "fingerprint", "--binary", "--output", "digest.bin", "input.txt" });
+   const ParseResult result =
+      attempt({ "fp", "--binary", "--output", "digest.bin", "input.txt" });
    REQUIRE_FALSE(result.threw);
    CHECK(result.context.format == OutputFormat::Binary);
-   CHECK(*result.context.output_path == "digest.bin");
+   CHECK(*result.context.output_path == "digest.bin.sha256");
 }
 
 TEST_CASE("help flags are honoured immediately and successfully")
 {
    for (const char* flag : { "-?", "-h", "-help", "--help" })
    {
-      const ParseResult result = attempt({ "fingerprint", flag });
+      const ParseResult result = attempt({ "fp", flag });
       REQUIRE_FALSE(result.threw);
       CHECK(result.context.action == Action::ShowHelp);
    }
@@ -178,13 +224,12 @@ TEST_CASE("usage errors are typed, and each names the offending input")
          std::string expected_fragment;
    };
    const Case cases[] = {
-      { { "fingerprint" }, "no input file given" },
-      { { "fingerprint", "--bogus", "input.txt" }, "unknown option '--bogus'" },
-      { { "fingerprint", "-o" }, "requires a file path" },
-      { { "fingerprint", "one.txt", "two.txt" },
-        "unexpected extra operand 'two.txt'" },
-      { { "fingerprint", "-b", "-hex", "input.txt" }, "mutually exclusive" },
-      { { "fingerprint", "-" }, "standard input is not supported" },
+      { { "fp" }, "no input file given" },
+      { { "fp", "--bogus", "input.txt" }, "unknown option '--bogus'" },
+      { { "fp", "-o" }, "requires a file path" },
+      { { "fp", "one.txt", "two.txt" }, "unexpected extra operand 'two.txt'" },
+      { { "fp", "-b", "-hex", "input.txt" }, "mutually exclusive" },
+      { { "fp", "-" }, "standard input is not supported" },
    };
 
    for (const Case& item : cases)
@@ -203,15 +248,17 @@ TEST_CASE("usage errors are typed, and each names the offending input")
 
 TEST_CASE("usage_string documents the flags and the routing matrix")
 {
-   const std::string usage = usage_string("fingerprint");
-   CHECK_THAT(usage,
-              Catch::Matchers::ContainsSubstring(
-                 "Usage: fingerprint [options] <input-file>"));
+   const std::string usage = usage_string("fp");
+   CHECK_THAT(
+      usage,
+      Catch::Matchers::ContainsSubstring("Usage: fp [options] <input-file>"));
    for (const char* fragment : { "-o, --output",
                                  "-hex, --hex",
                                  "-b, --binary",
+                                 "-f, --force",
                                  "-?, -h, -help",
                                  "rejected: binary output needs a file",
+                                 ".sha256",
                                  "Exit codes" })
    {
       CHECK_THAT(usage, Catch::Matchers::ContainsSubstring(fragment));
@@ -228,17 +275,37 @@ TEST_CASE(
                                     "no input file given" };
    CHECK(shutdown_and_report(usage_error) ==
          std::to_underlying(ExitCode::UsageError));
+   // The default names the installed binary, so someone who typed `fp` is told
+   // to try `fp -help`, not a command they may not have.
+   CHECK_THAT(
+      captured.text(),
+      Catch::Matchers::ContainsSubstring("fp: usage: no input file given"));
    CHECK_THAT(captured.text(),
-              Catch::Matchers::ContainsSubstring(
-                 "fingerprint: usage: no input file given"));
-   CHECK_THAT(captured.text(),
-              Catch::Matchers::ContainsSubstring("Try 'fingerprint -help'"));
+              Catch::Matchers::ContainsSubstring("Try 'fp -help'"));
 
    const ErrorContext input_error { ErrorStage::Input,
                                     ExitCode::InputError,
                                     "cannot open 'x'" };
    CHECK(shutdown_and_report(input_error) ==
          std::to_underlying(ExitCode::InputError));
+}
+
+TEST_CASE("a caller-supplied program name is what the hint repeats")
+{
+   CaptureCerr captured;
+
+   // A copy of the binary under another name must not send the user off to run
+   // a command they never typed.
+   const ErrorContext context { ErrorStage::ArgumentParsing,
+                                ExitCode::UsageError,
+                                "no input file given",
+                                "fp-copy" };
+   CHECK(shutdown_and_report(context) ==
+         std::to_underlying(ExitCode::UsageError));
+   CHECK_THAT(captured.text(),
+              Catch::Matchers::ContainsSubstring("fp-copy: usage:"));
+   CHECK_THAT(captured.text(),
+              Catch::Matchers::ContainsSubstring("Try 'fp-copy -help'"));
 }
 
 TEST_CASE("to_error_context preserves stage, code and message")

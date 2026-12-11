@@ -30,21 +30,41 @@ namespace fingerprint
                 argument == "--help";
       }
 
-      /// Strips any directory component so diagnostics echo what the user
-      /// typed.
-      std::string program_name(char* argv_zero)
+      /**
+       * @brief Appends @ref kDigestFileSuffix unless the name already ends with
+       * it.
+       *
+       * So `-o digest` and `-o digest.sha256` both mean `digest.sha256`, which
+       * is what makes `-o xyz xyz.txt` land on `xyz.sha256` without the user
+       * having to remember whether they already typed the suffix.
+       *
+       * Two edges worth knowing: a name whose final component starts with a dot
+       * has no extension in `std::filesystem`, so `-o .sha256` becomes
+       * `.sha256.sha256`; and `-o` takes a file name, not a directory — `-o
+       * somedir/` yields the hidden file `somedir/.sha256`.
+       */
+      std::string with_digest_suffix(const std::string& path)
       {
-         if (argv_zero == nullptr || std::string_view(argv_zero).empty())
+         if (std::filesystem::path(path).extension() == kDigestFileSuffix)
          {
-            return "fingerprint";
+            return path; // Spelled in full already — do not double it.
          }
-         const std::string base {
-            std::filesystem::path(argv_zero).filename().string()
-         };
-         return base.empty() ? std::string(argv_zero) : base;
+         return path + std::string(kDigestFileSuffix);
       }
 
    } // namespace
+
+   std::string program_name(char* argv_zero)
+   {
+      if (argv_zero == nullptr || std::string_view(argv_zero).empty())
+      {
+         return "fp"; // No usable argv[0]; fall back to the installed name.
+      }
+      const std::string base {
+         std::filesystem::path(argv_zero).filename().string()
+      };
+      return base.empty() ? std::string(argv_zero) : base;
+   }
 
    ErrorContext to_error_context(const FingerprintError& error)
    {
@@ -85,6 +105,12 @@ namespace fingerprint
             }
             context.output_path = path;
             ++index;
+            continue;
+         }
+
+         if (argument == "-f" || argument == "--force")
+         {
+            context.allow_overwrite = true;
             continue;
          }
 
@@ -159,6 +185,11 @@ namespace fingerprint
          context.format =
             format_requested ? context.format : OutputFormat::Binary;
          context.destination = OutputDestination::File;
+
+         // Resolve the name that will actually be written, so every later check
+         // — including main()'s "is this an existing file?" — sees the same
+         // path the user will end up with.
+         context.output_path = with_digest_suffix(context.output_path.value());
       }
 
       return context;
@@ -166,29 +197,41 @@ namespace fingerprint
 
    std::string usage_string(const std::string& program_name_value)
    {
-      const std::string name = program_name_value.empty() ?
-                                  std::string("fingerprint") :
-                                  program_name_value;
+      const std::string name =
+         program_name_value.empty() ? std::string("fp") : program_name_value;
       std::string usage;
       usage += "Usage: " + name + " [options] <input-file>\n\n";
       usage += "Computes a SHA-256 fingerprint of <input-file>.\n\n";
       usage += "Options:\n";
-      usage += "  -o, --output <path>   Write the digest to <path> instead of "
-               "the console.\n";
+      usage +=
+         "  -o, --output <path>   Write the digest to <path>.sha256 instead\n";
+      usage +=
+         "                        of the console (a trailing .sha256 in\n";
+      usage +=
+         "                        <path> is used as given, not doubled).\n";
       usage +=
          "  -hex, --hex           Force the 64-character hexadecimal form.\n";
       usage += "  -b, --binary          Force the raw 32-byte binary form "
                "(requires -o).\n";
       usage +=
+         "  -f, --force           Replace an existing destination file;\n";
+      usage +=
+         "                        without it an existing file is refused.\n";
+      usage +=
          "  -?, -h, -help         Show this help and exit successfully.\n\n";
       usage += "Output routing (default: hex digest on stdout):\n";
       usage += "  <no flags>            hex   -> console\n";
       usage += "  -hex                  hex   -> console\n";
-      usage += "  -o <path>             binary-> file\n";
-      usage += "  -b -o <path>          binary-> file\n";
-      usage += "  -hex -o <path>        hex   -> file\n";
+      usage += "  -o <path>             binary-> <path>.sha256\n";
+      usage += "  -b -o <path>          binary-> <path>.sha256\n";
+      usage += "  -hex -o <path>        hex   -> <path>.sha256\n";
       usage +=
          "  -b (without -o)       rejected: binary output needs a file\n\n";
+      usage +=
+         "Refused destinations (exit 1): the same file as the input, or this\n";
+      usage += "program itself. An existing destination file is refused with "
+               "exit 3\n";
+      usage += "unless -f/--force is given.\n\n";
       usage += "Exit codes: 0 success, 1 usage, 2 input, 3 output, 4 hashing, "
                "5 unexpected.\n";
       return usage;
@@ -198,11 +241,18 @@ namespace fingerprint
    {
       try
       {
-         std::cerr << "fingerprint: " << to_string(context.stage) << ": "
+         // The name comes from the caller, so a user who typed `fp` is told to
+         // try `fp -help`; hardcoding the project name here would suggest a
+         // command they may not have installed.
+         const std::string program { context.program_name.empty() ?
+                                        std::string("fp") :
+                                        context.program_name };
+         std::cerr << program << ": " << to_string(context.stage) << ": "
                    << context.message << '\n';
          if (context.code == ExitCode::UsageError)
          {
-            std::cerr << "Try 'fingerprint -help' for more information.\n";
+            std::cerr << "Try '" << program
+                      << " -help' for more information.\n";
          }
          std::cerr.flush();
       }

@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: Apache-2.0
+// Provenance: created by locally executed LLMs, instructed and orchestrated by
+// Ulrich Eisenecker.
+/**
+ * @file test_output_destination.cpp
+ * @brief Integration tests for destination naming: the `.sha256` suffix rule
+ * and the refusal to replace an existing file without `-f`.
+ *
+ * Before this behaviour existed, `fp -o some_existing_file input.txt` exited 0
+ * and left 32 raw bytes where a user's file had been — measured, not
+ * hypothetical. These cases pin the opposite contract: nothing that already
+ * exists is replaced unless asked for twice (once by name, once by flag).
+ */
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <filesystem>
+#include <string>
+
+#include "test_support.hpp"
+
+namespace
+{
+
+   using fingerprint::testing::copy_program;
+   using fingerprint::testing::read_whole_file;
+   using fingerprint::testing::run_in;
+   using fingerprint::testing::RunResult;
+   using fingerprint::testing::TempDir;
+   using fingerprint::testing::write_text_file;
+
+} // namespace
+
+TEST_CASE("a bare -o name gains the .sha256 suffix")
+{
+   const TempDir scratch("suffix-appended");
+   copy_program(scratch, "fpSuffix");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpSuffix -hex -o digest in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status == 0);
+   CHECK(std::filesystem::exists(scratch.file("digest.sha256")));
+   CHECK_FALSE(std::filesystem::exists(scratch.file("digest")));
+}
+
+TEST_CASE("an -o name that already ends in .sha256 is not doubled")
+{
+   const TempDir scratch("suffix-idempotent");
+   copy_program(scratch, "fpFull");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   // Both spellings must land on the same destination — that is what lets `-o
+   // xyz` and `-o xyz.sha256` be interchangeable.
+   const RunResult first { run_in(scratch.path(),
+                                  "./fpFull -hex -o digest in.txt") };
+   CHECK(first.status == 0);
+
+   const RunResult second { run_in(
+      scratch.path(), "./fpFull -hex -f -o digest.sha256 in.txt") };
+   INFO("stderr: " << second.error);
+   CHECK(second.status == 0);
+   CHECK(std::filesystem::exists(scratch.file("digest.sha256")));
+   CHECK_FALSE(std::filesystem::exists(scratch.file("digest.sha256.sha256")));
+}
+
+TEST_CASE("an existing destination file is refused and left untouched")
+{
+   const TempDir scratch("clobber-refused");
+   copy_program(scratch, "fpClobber");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+   // The name the resolved destination will actually have.
+   write_text_file(scratch.file("notes.sha256"), "a file worth keeping\n");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpClobber -hex -o notes in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("refusing to overwrite"));
+   CHECK(read_whole_file(scratch.file("notes.sha256")) ==
+         "a file worth keeping\n");
+}
+
+TEST_CASE("-f replaces an existing destination file")
+{
+   const TempDir scratch("clobber-forced");
+   copy_program(scratch, "fpForce");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+   write_text_file(scratch.file("notes.sha256"), "stale content\n");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpForce -hex -f -o notes in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status == 0);
+   // 64 hex characters plus the trailing newline, not the old content.
+   CHECK(read_whole_file(scratch.file("notes.sha256")).size() == 65U);
+}
+
+TEST_CASE(
+   "a dangling symlink at the destination is treated as an existing file")
+{
+   const TempDir scratch("clobber-dangling-symlink");
+   copy_program(scratch, "fpLink");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   std::error_code ignored;
+   std::filesystem::create_symlink(
+      "nowhere", scratch.file("ghost.sha256"), ignored);
+   REQUIRE_FALSE(ignored);
+
+   // Writing through it would create a file the user never named, so "nothing
+   // here" must not be decided by following the link.
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpLink -hex -o ghost in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("refusing to overwrite"));
+}
+
+TEST_CASE("console output is unaffected by the suffix and overwrite rules")
+{
+   const TempDir scratch("suffix-console-untouched");
+   copy_program(scratch, "fpConsole");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   // No destination flag means no file is created, so neither the suffix rule
+   // nor the overwrite guard can come into play — and the input must survive
+   // untouched.
+   const RunResult result { run_in(scratch.path(), "./fpConsole in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status == 0);
+   CHECK_FALSE(result.output.empty());
+   CHECK(read_whole_file(scratch.file("in.txt")) == "hello fingerprint\n");
+   CHECK_FALSE(std::filesystem::exists(scratch.file("in.txt.sha256")));
+}

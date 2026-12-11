@@ -1,6 +1,6 @@
 # Build system for `fingerprint` — blueprint §1 mandates Make.
 #
-#   make            build ./build/fingerprint
+#   make            build ./build/fp
 #   make test       build and run the Catch2 unit tests
 #   make docs       generate Doxygen HTML into doc/html
 #   make clean      remove all generated artefacts
@@ -39,8 +39,10 @@ CPPFLAGS += -Iinclude $(OPENSSL_CFLAGS)
 CXXFLAGS += $(CXXSTD) $(WARNINGS) -O2 -g $(EXTRA_CXXFLAGS)
 
 BUILD    := build
-BIN      := $(BUILD)/fingerprint
-TEST_BIN := $(BUILD)/fingerprint_tests
+# The executable is `fp` — short enough to type all day (owner decision D13, 2026-12-10). The project,
+# the namespace and the include directory stay `fingerprint`; only the binary name changed.
+BIN      := $(BUILD)/fp
+TEST_BIN := $(BUILD)/fp_tests
 
 LIB_SRCS  := src/errors.cpp src/crypto.cpp src/io.cpp src/cli.cpp
 LIB_OBJS  := $(patsubst src/%.cpp,$(BUILD)/%.o,$(LIB_SRCS))
@@ -69,9 +71,9 @@ $(BUILD)/tests/%.o: tests/%.cpp | $(BUILD)/tests
 $(TEST_BIN): $(TEST_OBJS) $(LIB_OBJS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(OPENSSL_LIBS) $(CATCH_LIBS)
 
-# `test` builds the product under test as well: tests/test_main_guards.cpp drives
-# ./build/fingerprint as a subprocess, so on a clean tree `make test` alone must not
-# fail merely because the executable was never linked.
+# `test` builds the product under test as well: the integration tests drive
+# ./build/fp as a subprocess, so on a clean tree `make test` alone must not fail
+# merely because the executable was never linked.
 test: $(TEST_BIN) $(BIN)
 	$(TEST_BIN)
 

@@ -103,7 +103,7 @@ namespace fingerprint
       return digest;
    }
 
-   std::string digest_to_hex_string(const Digest& digest)
+   std::string to_string(const Digest& digest)
    {
       std::string hex(kHexDigestSize, '\0');
       for (std::size_t index = 0; index < digest.size(); ++index)

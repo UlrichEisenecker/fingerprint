@@ -65,18 +65,34 @@ jobs:
           ./scripts/probe-cxx23.sh --markdown >probe.md
           cat probe.md >>"$GITHUB_STEP_SUMMARY"
 
-      - name: End-to-end digest must match the system SHA-256 tool
+      # The binary is `fp`; the project stays `fingerprint`. Report whether that name is
+      # already taken on this image — it was chosen after checking a local macOS install,
+      # and this is the evidence for the two CI images, gathered every run rather than
+      # assumed. Informational: a collision here is a warning to weigh, not a build error.
+      - name: Report whether 'fp' already exists on this image
+        run: |
+          if found=$(command -v fp 2>/dev/null) && [ -n "$found" ]; then
+            echo "::notice::'$found' already exists on this image; our build product is ./build/fp"
+          else
+            echo "no pre-existing 'fp' on this image — the name is free"
+          fi
+
+      # Breadth lives in the test suite (tests/test_digest_vs_reference.cpp compares several
+      # files against sha256sum/shasum on both images). This step deliberately does not
+      # repeat that matrix; it smoke-tests the built binary the way a user invokes it —
+      # absolute path, from another directory — which the suite's scratch-dir `cd` does not.
+      - name: Built binary agrees with the system SHA-256 tool when invoked absolutely
         run: |
           set -euo pipefail
-          printf 'hello fingerprint\n' > sample.txt
-          mine=$(./build/fingerprint sample.txt)
+          printf 'hello fingerprint\n' > /tmp/sample.txt
+          mine=$("$GITHUB_WORKSPACE/build/fp" /tmp/sample.txt)
           if [ "$RUNNER_OS" = "Linux" ]; then
-            ref=$(sha256sum sample.txt | cut -d' ' -f1)
+            ref=$(sha256sum /tmp/sample.txt | cut -d' ' -f1)
           else
-            ref=$(shasum -a 256 sample.txt | cut -d' ' -f1)
+            ref=$(shasum -a 256 /tmp/sample.txt | cut -d' ' -f1)
           fi
-          echo "fingerprint: $mine"
-          echo "reference:   $ref"
+          echo "fp:        $mine"
+          echo "reference: $ref"
           test "$mine" = "$ref" || { echo "::error::digest mismatch"; exit 1; }
 
       - name: API documentation (Doxyfile sets WARN_AS_ERROR=YES)

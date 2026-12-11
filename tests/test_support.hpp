@@ -3,18 +3,20 @@
 // Ulrich Eisenecker.
 /**
  * @file test_support.hpp
- * @brief Fixtures shared by the tests: a self-cleaning scratch directory plus
- *        whole-file read and write helpers.
+ * @brief Fixtures shared by the tests: a self-cleaning scratch directory,
+ * whole-file read/write helpers, and the plumbing for driving `build/fp` as a
+ * subprocess.
  *
- * Extracted verbatim from `tests/test_io.cpp` when `tests/test_main_guards.cpp`
- * needed the same scratch directory. One definition, so the two test binaries
- * cannot drift apart; everything is `inline` because this header has more than
- * one translation unit.
+ * One definition of each — these were duplicated the moment a second test file
+ * needed them. Everything is `inline`, because this header has more than one
+ * translation unit. Anything here must stay portable: CI runs it on libc++ and
+ * libstdc++.
  */
 #pragma once
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -85,6 +87,178 @@ namespace fingerprint::testing
       std::ostringstream buffer;
       buffer << stream.rdbuf();
       return buffer.str();
+   }
+
+   /**
+    * @brief The executable under test: `$FINGERPRINT_BIN` if set, else the
+    * build product.
+    *
+    * `make test` runs from the repository root, so the relative default
+    * resolves there. The variable is named after the project rather than the
+    * binary because it points at whichever build of this program a run should
+    * exercise.
+    */
+   inline std::filesystem::path program_path()
+   {
+      const char* override = std::getenv("FINGERPRINT_BIN");
+      if (override != nullptr && *override != '\0')
+      {
+         return std::filesystem::weakly_canonical(override);
+      }
+      return std::filesystem::weakly_canonical("build/fp");
+   }
+
+   /// Quote one word for `/bin/sh`: single quotes need no escaping inside them,
+   /// so an embedded quote closes the string and reopens as `'\''`.
+   inline std::string shell_quote(std::string_view text)
+   {
+      std::string quoted = "'";
+      for (const char character : text)
+      {
+         if (character == '\'')
+         {
+            quoted += R"(''')";
+         }
+         else
+         {
+            quoted += character;
+         }
+      }
+      return quoted + "'";
+   }
+
+   /// Outcome of one subprocess run. `status` is the raw `std::system()` value,
+   /// which is implementation-defined — tests therefore assert only zero versus
+   /// non-zero instead of decoding an exit code (that would need
+   /// `<sys/wait.h>`). To learn *which* refusal fired, match @c error against
+   /// the message text.
+   struct RunResult
+   {
+         int status;
+         std::string output;
+         std::string error;
+   };
+
+   /**
+    * @brief Runs @p command with @p dir as its working directory.
+    *
+    * The `cd` happens inside the shell, so the test process keeps its own
+    * working directory — several cases depend on relative paths resolving
+    * against the scratch directory without disturbing other tests. stdout and
+    * stderr go to files in @p dir: letting them reach the terminal would
+    * interleave with Catch2's report.
+    */
+   inline RunResult run_in(const std::filesystem::path& dir,
+                           const std::string& command)
+   {
+      const std::string line =
+         "cd " + shell_quote(dir.string()) + " && ( " + command + " ) > " +
+         shell_quote((dir / "stdout.log").string()) + " 2> " +
+         shell_quote((dir / "stderr.log").string());
+
+      const int status { std::system(line.c_str()) };
+      return RunResult { status,
+                         read_whole_file(dir / "stdout.log"),
+                         read_whole_file(dir / "stderr.log") };
+   }
+
+   /**
+    * @brief Copies the executable into @p scratch under a new name.
+    *
+    * Mode bits are transferred explicitly. `std::filesystem::copy_file` has no
+    * "preserve permissions" option — that enumerator belongs to Boost, not to
+    * the standard — and whether an implementation carries the mode over anyway
+    * is not something a test should lean on: a non-runnable copy would let
+    * every guard case pass for entirely the wrong reason.
+    */
+   inline std::filesystem::path copy_program(const TempDir& scratch,
+                                             std::string_view name)
+   {
+      const std::filesystem::path source = program_path();
+      INFO("executable under test: " << source.string());
+      REQUIRE(std::filesystem::is_regular_file(source));
+
+      std::error_code ignored;
+      const std::filesystem::perms mode {
+         std::filesystem::status(source, ignored).permissions()
+      };
+      REQUIRE_FALSE(ignored);
+
+      const std::filesystem::path target { scratch.file(name) };
+      std::filesystem::copy_file(
+         source,
+         target,
+         std::filesystem::copy_options::overwrite_existing,
+         ignored);
+      REQUIRE_FALSE(ignored);
+
+      std::filesystem::permissions(
+         target, mode, std::filesystem::perm_options::replace, ignored);
+      REQUIRE_FALSE(ignored);
+      return target;
+   }
+
+   /**
+    * @brief The platform's reference SHA-256 tool, or an empty string if there
+    * is none.
+    *
+    * Linux runners provide `sha256sum`; base macOS has `/sbin/sha256sum` and
+    * `/usr/bin/shasum`. Probing at run time rather than assuming by platform
+    * keeps the comparison tests meaningful on both CI images and honest on a
+    * machine with neither.
+    *
+    * Two details are load-bearing. Probe **only the program word**, never the
+    * whole command line: `command -v 'shasum -a 256'` searches for a file
+    * literally named "shasum -a 256" and always fails, which would make the
+    * documented fallback unreachable and turn a real comparison into a silent
+    * skip. And redirect the probe's output: `command -v` prints the path it
+    * found on success, so an unredirected probe leaks one line per call onto
+    * the terminal in the middle of Catch2's report.
+    */
+   inline std::string reference_sha256_command()
+   {
+      // Program to look up, and the arguments that select SHA-256 for it.
+      struct Candidate
+      {
+            const char* program;
+            const char* arguments;
+      };
+
+      for (const Candidate candidate : { Candidate { "sha256sum", "" },
+                                         Candidate { "/sbin/sha256sum", "" },
+                                         Candidate { "shasum", " -a 256" } })
+      {
+         const std::string probe {
+            "command -v " + shell_quote(candidate.program) + " > /dev/null 2>&1"
+         };
+         if (std::system(probe.c_str()) == 0)
+         {
+            return std::string { candidate.program } + candidate.arguments;
+         }
+      }
+      return {};
+   }
+
+   /// Prints the reference tool's 64 hex characters for @p file, or an empty
+   /// string when no reference tool exists. Both tools print `<digest> <path>`,
+   /// so only the first field is kept; running in @p scratch keeps the path
+   /// argument short and the same on every platform.
+   inline std::string reference_sha256_of(const TempDir& scratch,
+                                          const std::filesystem::path& file)
+   {
+      const std::string tool = reference_sha256_command();
+      if (tool.empty())
+      {
+         return {};
+      }
+
+      const RunResult result { run_in(
+         scratch.path(), tool + " " + shell_quote(file.filename().string())) };
+      if (result.status != 0)
+      {
+         return {};
+      }
+      return result.output.substr(0, result.output.find_first_of(" \t\n"));
    }
 
 } // namespace fingerprint::testing

@@ -11,6 +11,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "fingerprint/errors.hpp"
 
@@ -43,14 +44,24 @@ namespace fingerprint
                 ///< successfully.
    };
 
+   /**
+    * @brief Suffix every digest file gets, unless the name already ends with
+    * it.
+    *
+    * `.sha256` names the algorithm rather than the tool, which is the
+    * convention sidecar checksum files follow and what `shasum -a 256 -c` style
+    * tooling expects to find next to a file.
+    */
+   inline constexpr std::string_view kDigestFileSuffix { ".sha256" };
+
    /// Structured result of interpreting the command line (blueprint §3B).
    struct CommandContext
    {
-         Action action = Action::Compute; ///< Requested top-level action.
-         std::string program_name {
-            "fingerprint"
-         }; ///< `argv[0]` basename, for help text.
-         std::string input_path; ///< Operand: file to fingerprint.
+         Action action = Action::Compute;   ///< Requested top-level action.
+         std::string program_name { "fp" }; ///< Name used in help text;
+                                            ///< `parse_arguments()` replaces it
+                                            ///< with the `argv[0]` basename.
+         std::string input_path;            ///< Operand: file to fingerprint.
          std::optional<std::string> output_path; ///< `-o <path>`, if supplied.
          OutputFormat format {
             OutputFormat::Hex
@@ -58,6 +69,10 @@ namespace fingerprint
          OutputDestination destination {
             OutputDestination::Console
          }; ///< Effective sink.
+         bool allow_overwrite {
+            false
+         }; ///< `-f`/`--force`: replace an existing
+            ///< destination file instead of refusing.
    };
 
    /// Everything @ref shutdown_and_report needs to report one failure.
@@ -68,7 +83,27 @@ namespace fingerprint
             ExitCode::UnexpectedError
          }; ///< Exit code to return from `main()`.
          std::string message; ///< User-facing description of the failure.
+         /// Name to quote in the "Try ..." hint, so it matches what the user
+         /// typed rather than a name they may not have installed. Declared last
+         /// on purpose: existing callers initialise this struct positionally
+         /// (`{ stage, code, message }`), and a member inserted before
+         /// `message` would silently soak up the diagnostic text.
+         std::string program_name { "fp" };
    };
+
+   /**
+    * @brief The name diagnostics should use: @p argv_zero without its
+    * directory.
+    *
+    * Exposed because `main()` needs it for failures raised before or during
+    * parsing, when no `CommandContext` exists yet — one definition rather than
+    * a second "basename of argv[0]" that could drift.
+    *
+    * @param argv_zero The raw `argv[0]`, which may be null or empty.
+    * @return The final path component of @p argv_zero, or the installed name
+    * `fp` when it carries nothing usable.
+    */
+   [[nodiscard]] std::string program_name(char* argv_zero);
 
    /**
     * @brief Adapts a thrown `FingerprintError` into the shape
@@ -84,8 +119,8 @@ namespace fingerprint
     * routing.
     *
     * Recognised options: `-?` / `-h` / `-help` / `--help`, `-o <path>` /
-    * `--output <path>`, `-hex` / `--hex`, `-b` / `--binary`. Exactly one
-    * operand (the input file) is required. Routing:
+    * `--output <path>`, `-hex` / `--hex`, `-b` / `--binary`, `-f` / `--force`.
+    * Exactly one operand (the input file) is required. Routing:
     *
     * | Flags         | Format | Destination |
     * |---------------|--------|-------------|
@@ -98,6 +133,16 @@ namespace fingerprint
     * Console output is hexadecimal by construction: raw bytes on a terminal are
     * unreadable, so `-b` selects the binary format only for file destinations
     * and is rejected as a usage error without `-o`.
+    *
+    * The destination name is resolved here, not in `main()`: unless the final
+    * path component already ends with `kDigestFileSuffix`, that suffix is
+    * appended — `-o digest` writes `digest.sha256`, and `-o digest.sha256` is
+    * accepted as the same destination rather than doubled. Whatever this
+    * returns in `output_path` is exactly the name that will be written.
+    *
+    * @note This function only interprets flags; it does not touch the
+    * filesystem. Refusals about existing files belong to `main()`'s destination
+    * validation, so parsing stays testable without side effects.
     *
     * @param argc Argument count from `main()`.
     * @param argv Argument vector from `main()`; `argv[0]` is used in messages.

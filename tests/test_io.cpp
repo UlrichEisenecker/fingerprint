@@ -29,12 +29,12 @@ namespace
 
    using fingerprint::calculate_fingerprint;
    using fingerprint::digest_to_binary_string;
-   using fingerprint::digest_to_hex_string;
    using fingerprint::ErrorStage;
    using fingerprint::ExitCode;
    using fingerprint::FingerprintError;
    using fingerprint::OutputMode;
    using fingerprint::read_input_file;
+   using fingerprint::to_string;
    using fingerprint::write_output_file;
 
    fingerprint::Digest digest_of(std::string_view text)
@@ -46,7 +46,7 @@ namespace
    std::string hex_of_file(const std::filesystem::path& path)
    {
       std::ifstream stream = read_input_file(path.string());
-      return digest_to_hex_string(calculate_fingerprint(stream));
+      return to_string(calculate_fingerprint(stream));
    }
 
 } // namespace
@@ -114,7 +114,7 @@ TEST_CASE("write_output_file writes hex plus one trailing newline")
 {
    const TempDir scratch("hex-out");
    const auto path { scratch.file("digest.txt") };
-   const std::string hex { digest_to_hex_string(digest_of("abc")) };
+   const std::string hex { to_string(digest_of("abc")) };
 
    write_output_file(path.string(), hex, OutputMode::Hex);
 
