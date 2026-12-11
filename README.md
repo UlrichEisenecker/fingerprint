@@ -46,8 +46,8 @@ The `-y` is required because installing packages changes machine state; an autom
 the owner before adding it (see [AGENTS.md](AGENTS.md), *Hard constraints*).
 
 ```console
-make            # -> build/fingerprint
-make test       # builds and runs the Catch2 unit suite
+make            # -> build/fp
+make test       # builds and runs the Catch2 suite (and ./build/fp, which it drives)
 make docs       # Doxygen HTML in doc/html (warnings are errors)
 make format     # reformat sources with clang-format
 make format-check  # fail if they are not formatted
@@ -65,6 +65,11 @@ make EXTRA_CXXFLAGS=-Werror           # treat warnings as errors (what CI does)
 make BREW_PREFIX=/usr/local           # override the Homebrew prefix used for Catch2
 ```
 
+The executable is **`fp`** — short enough to type all day. The repository, the namespace and the include
+directory stay `fingerprint`, so building against the library looks unchanged; only the command name moved
+(owner decision D13). Nothing else on a normal system answers to `fp` here or on either CI image, which CI
+now reports every run rather than leaving anyone to assume it.
+
 Dependency discovery: OpenSSL flags come from `pkg-config openssl`; Catch2 is looked up via
 `pkg-config catch2-with-main` first (Linux distro packages and current Homebrew bottles) and
 falls back to `-isystem $(BREW_PREFIX)/include` / `-L$(BREW_PREFIX)/lib`. Third-party include
@@ -74,25 +79,43 @@ build. On Apple Silicon the keg-only prefix is resolved through `brew --prefix`.
 ## Usage contract (blueprint §4)
 
 ```
-Usage: fingerprint [options] <input-file>
+Usage: fp [options] <input-file>
 
-  -o, --output <path>   Write the digest to <path> instead of the console.
+  -o, --output <path>   Write the digest to <path>.sha256 instead of the console.
   -hex, --hex           Force the 64-character hexadecimal form.
   -b, --binary          Force the raw 32-byte binary form (requires -o).
+  -f, --force           Replace an existing destination file; without it an
+                        existing file is refused.
   -?, -h, -help         Show help and exit successfully.
 ```
 
-| Flags            | Format | Destination      | Exit code on success |
-|------------------|--------|------------------|----------------------|
-| *(none)*         | hex    | console (stdout) | 0                    |
-| `-hex`           | hex    | console (stdout) | 0                    |
-| `-o PATH`        | binary | file `PATH`      | 0                    |
-| `-b -o PATH`     | binary | file `PATH`      | 0                    |
-| `-hex -o PATH`   | hex    | file `PATH`      | 0                    |
-| `-b` (no `-o`)   | —      | **rejected**     | 1 (usage)            |
+| Flags            | Format | Destination             | Exit code on success |
+|------------------|--------|-------------------------|----------------------|
+| *(none)*         | hex    | console (stdout)        | 0                    |
+| `-hex`           | hex    | console (stdout)        | 0                    |
+| `-o PATH`        | binary | `PATH.sha256`           | 0                    |
+| `-b -o PATH`     | binary | `PATH.sha256`           | 0                    |
+| `-hex -o PATH`   | hex    | `PATH.sha256`           | 0                    |
+| `-b` (no `-o`)   | —      | **rejected**            | 1 (usage)            |
 
 In this table `PATH` means a file name you supply; the usage text above spells the same thing as an
 angle-bracket placeholder.
+
+### Destination naming: the `.sha256` suffix
+
+Unless the last component of `PATH` already ends in `.sha256`, that suffix is appended. So all three of
+these land on the same file, `xyz.sha256`:
+
+```console
+$ fp -o xyz  xyz.txt        # suffix added
+$ fp -o xyz.sha256 xyz.txt  # already spelled in full — not doubled
+```
+
+`.sha256` names the algorithm rather than this tool, which is what sidecar checksum files are called
+everywhere else and what `shasum -a 256 -c` style tooling expects. Two edges worth knowing: a final
+component starting with a dot has no extension in `std::filesystem`, so `-o .sha256` yields
+`.sha256.sha256`; and `-o` takes a file name, not a directory — `-o somedir/` produces the hidden file
+`somedir/.sha256`.
 
 File output details: the hex form is written with a trailing newline so it can be consumed by
 tools such as `shasum -c`; the binary form is exactly 32 bytes with no padding.
@@ -110,32 +133,43 @@ binary output requires '-o <path>': console output is always hexadecimal
 | Code | Meaning                                                            |
 |------|--------------------------------------------------------------------|
 | 0    | Success                                                             |
-| 1    | Usage error (bad flag, missing operand, refused destination)        |
+| 1    | Usage error — the command line itself is wrong (bad flag, missing operand, contradictory destination) |
 | 2    | Input file cannot be opened or read                                 |
-| 3    | Output file cannot be created or written                            |
+| 3    | Output file cannot be created or written — including a destination that already exists and was not cleared with `-f` |
 | 4    | Hashing failed (OpenSSL problem)                                    |
 | 5    | Unexpected failure                                                  |
 
 ### Destination guards
 
-When a destination file is requested with `-o`, `main()` refuses two cases before reading anything. Both are
-usage errors and report exit code **1**:
+When a destination is requested with `-o`, `main()` refuses three cases **before reading the input** — so a
+refusal costs nothing and cannot leave a half-written file behind:
 
-| Refused case                                     | Message fragment                             |
-|--------------------------------------------------|----------------------------------------------|
-| Destination resolves to the input file itself      | `input and output paths must be different`   |
-| Destination resolves to this executable            | `is the executable itself`                   |
+| Refused case                                       | Message fragment                             | Exit |
+|----------------------------------------------------|----------------------------------------------|------|
+| Destination resolves to the input file itself        | `input and output paths must be different`   | 1    |
+| Destination resolves to this executable              | `is the executable itself`                   | 1    |
+| Destination already exists and `-f` was not given     | `refusing to overwrite the existing file`    | 3    |
 
-Comparison is by **resolved identity**, not by spelling: both paths are normalised with
+The first two compare by **resolved identity**, not spelling: both paths are normalised with
 `std::filesystem::weakly_canonical()` first. That matters, because `in.txt`, `./in.txt` and
 `nest/../in.txt` all name one file while a purely textual or prefix-with-cwd comparison calls them three.
-An earlier version of this guard compared `absolute()` results and therefore never fired — the digest
-replaced its own input, or the program replaced itself.
+An earlier version compared `absolute()` results and so never fired at all — the digest replaced its own
+input, or the program replaced itself. Both checks see the **final** name, after the suffix rule.
 
-One limitation is stated rather than hidden: the executable check uses `argv[0]`, so an invocation found
-through `$PATH` (a bare name containing no slash) resolves against the working directory and can name some
-other file. Locating one's own image portably would need a platform-specific call; until that exists, treat
-that case as best effort.
+The third case exists because writing a sidecar next to data you care about should not be able to destroy
+that data by a typo in `-o`. Before it, `fp -o notes.sha256 input.txt` on an existing file exited 0 and left
+32 raw bytes where the file had been. Now nothing that exists is replaced unless asked twice — once by name,
+once with `-f`. A dangling symlink counts as "something is there", because writing through it would create a
+file you never named.
+
+Exit code **1** versus **3** is deliberate: 1 means *your command line is wrong*, 3 means *the filesystem
+said no and the remedy is a flag*. Scripts can branch on that without parsing text.
+
+Two limitations are stated rather than hidden. The executable check uses `argv[0]`, so an invocation found
+through `$PATH` (a bare name with no slash) resolves against the working directory and could name some other
+file; locating one's own image portably would need a platform call. And between the existence check and the
+write there is a window in which another process could create that name — closing it needs `O_EXCL` at open
+time, a platform-specific call deliberately not taken on for a single-user tool.
 
 ## Architecture (blueprint §2)
 
@@ -143,7 +177,7 @@ that case as best effort.
 |--------------------|------------------------------------|-----------------------------------------------------------|
 | Presentation       | `include/fingerprint/cli.hpp`, `src/cli.cpp` | Flag parsing, usage text, `shutdown_and_report()` diagnostics. |
 | Orchestration      | `src/main.cpp`                     | `main()` transaction boundary: parse → read → hash → deliver, all inside `try`/`catch`. |
-| Service (pure)     | `include/fingerprint/crypto.hpp`, `src/crypto.cpp` | `calculate_fingerprint()`, `digest_to_hex_string()`, `digest_to_binary_string()`. |
+| Service (pure)     | `include/fingerprint/crypto.hpp`, `src/crypto.cpp` | `calculate_fingerprint()`, `to_string()` (hex), `digest_to_binary_string()`. |
 | Service (OS I/O)   | `include/fingerprint/io.hpp`, `src/io.cpp` | `read_input_file()`, `write_output_file()`.                |
 | Shared diagnostics | `include/fingerprint/errors.hpp`, `src/errors.cpp` | `FingerprintError`, `ErrorStage`, `ExitCode`.              |
 
@@ -157,14 +191,28 @@ the blueprint's `std::istream&`, because a reference to a callee-owned stream wo
 ```console
 $ make test
 ...
-All tests passed (164 assertions in 24 test cases)
+All tests passed (420 assertions in 39 test cases)
 ```
 
 - `tests/test_crypto.cpp` — canonical SHA-256 vectors (empty input, `"abc"`, one million `'a'`s),
   hex/binary serialisation shapes.
 - `tests/test_io.cpp` — opening files, typed errors for missing/uncreatable paths, empty-file
   handling, exact byte counts written per mode.
-- `tests/test_cli.cpp` — every routing row above, help flags, usage-error taxonomy, report text.
+- `tests/test_cli.cpp` — every routing row above, the suffix rule, `-f`, help flags, usage-error taxonomy,
+  report text.
+- `tests/test_main_guards.cpp` and `tests/test_output_destination.cpp` — drive the real binary as a
+  subprocess in a scratch directory: the three destination refusals (each asserting that the file it protects
+  is byte-for-byte unchanged afterwards), suffix behaviour, `-f`, console output being unaffected.
+- `tests/test_digest_vs_reference.cpp` — compares our digest against the platform's own tool over real files:
+  empty input, a MiB (past the read chunk), non-text bytes, and names with spaces and non-ASCII characters.
+  The reference is probed at run time (`sha256sum`, `/sbin/sha256sum`, `shasum -a 256`); if a machine has
+  none the case skips rather than fails.
+
+The unit tests pin our output to NIST vectors, which proves we match the standard; the reference comparison
+proves something different and complementary — that we agree with what a user will check us against. Both are
+worth having. Integration cases assert only zero versus non-zero exit status: `std::system()` returns an
+implementation-defined value, so decoding a specific code there would not be portable — which is why they also
+match the stderr text to know *which* refusal fired.
 
 ## C++23 status
 

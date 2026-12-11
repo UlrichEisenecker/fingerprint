@@ -164,8 +164,8 @@ Notes:
 
 | Task | Command |
 |---|---|
-| Build binary | `make` → `build/fingerprint` |
-| Unit tests | `make test` (Catch2 v3, currently 24 cases / 173 assertions) |
+| Build binary | `make` → `build/fp` (the executable is `fp`; the project stays `fingerprint`) |
+| Unit tests | `make test` (Catch2 v3, currently 39 cases / 420 assertions; also builds `build/fp`, which the integration cases drive) |
 | API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`) |
 | Pick compiler | `make CXX=g++-16 …` |
 | Warnings as errors | `make EXTRA_CXXFLAGS=-Werror …` (what CI does) |
@@ -178,11 +178,17 @@ Notes:
 ```console
 make clean
 make -j4 EXTRA_CXXFLAGS=-Werror all test     # must be warning-free AND all tests pass
+make clean                                     # make does not track $(CXX): clean between compilers
+make -j4 CXX=g++-16 EXTRA_CXXFLAGS=-Werror all build/tests/*.o   # libstdc++ must agree (CI's Linux job)
 make docs                                     # must exit 0 with empty stderr
 make format-check                             # sources must already be formatted (guidelines §14 step 4)
-./build/fingerprint <file> | tee /tmp/a       # cross-check against the platform tool:
+./build/fp <file> | tee /tmp/a                # cross-check against the platform tool:
 shasum -a 256 <file>                          #   (Linux: sha256sum) — digests must match
 ```
+
+The second build is not optional ceremony: a libc++-only green build hid a missing `<filesystem>` for two
+commits while CI was red (D11). Homebrew's Catch2 libs are libc++-built, so linking the test binary with
+libstdc++ can fail for ABI reasons — compiling every TU is what catches header-visibility defects.
 
 Also check that any file you added carries the provenance header (constraint 4). Then commit with an
 imperative subject and a body that explains *why*, and push `main`. CI runs the same gates on
@@ -280,15 +286,27 @@ Two verification gotchas worth remembering:
    binary output = exactly 32 bytes, no padding. `write_output_file()` validates payload size/form
    *before* creating the file.
 3. **Exit-code taxonomy** (`fingerprint::ExitCode`): 0 success, 1 usage, 2 input, 3 output,
-   4 hashing, 5 unexpected. Keep them stable — scripts and CI depend on them.
-4. **Blueprint §3 function names stay:** `calculate_fingerprint`, `digest_to_hex_string`,
-   `read_input_file`, `write_output_file`, `parse_arguments`, `shutdown_and_report`.
+   4 hashing, 5 unexpected. Keep them stable — scripts and CI depend on them. The line between 1
+   and 3 is part of the contract: **1 means the command line itself is wrong**, **3 means the
+   filesystem refused** (including an existing destination that `-f` did not clear). Do not move a
+   refusal from one to the other because it looks more convenient — scripts branch on it.
+4. **Blueprint §3 function names stay:** `calculate_fingerprint`, `read_input_file`,
+   `write_output_file`, `parse_arguments`, `shutdown_and_report`. One exception, made by the owner:
+   `digest_to_hex_string` became `to_string(const Digest&)` on 2026-12-10 (D12). Do not "restore" the
+   old name on the strength of this invariant or of blueprint §3 — that is exactly what a future agent
+   would be tempted to do, and it has already been decided once.
 5. **Layering (blueprint §2):** presentation (`cli`) → orchestration (`main`) → service
    (`crypto`, `io`). Service code must not print; only `cli.cpp`/`main.cpp` touch the console.
 6. **Every public declaration needs Doxygen `@brief`/`@param`/`@return`** — warnings are errors.
 7. **The project is C++23-based.** `-std=c++23` plus the language gate in
    `include/fingerprint/errors.hpp`. Do not add pre-C++23 workarounds, and do not adopt a newer
    standard without an explicit decision from the owner.
+8. **Never replace an existing file silently.** A requested destination that already exists — including
+   a dangling symlink — is refused unless `-f`/`--force` is given, and every refusal happens before the
+   input is read so nothing can be half-written. The identity guards (input, own executable) must keep
+   comparing **resolved** paths (`weakly_canonical`) and must see the post-suffix name; a version that
+   compared `absolute()` results looked correct and never fired (D11). Tests assert the protected file is
+   byte-identical afterwards, not merely that the exit status was non-zero.
 
 ## C++23 feature policy
 
@@ -396,6 +414,55 @@ least quarterly.
   code compiles; CI's Linux job is the portability check (as *CI* says) and it had been right for two runs.
   Second, nobody noticed because reading CI results was assumed impossible — see *Reading CI results*, which
   is now a supported action. Had anyone looked, "red since b2a4362" would have been visible immediately.
+- **D12 — `to_string(const Digest&)` replaced `digest_to_hex_string`, and it cannot live in `std`**
+  (owner proposal, 2026-12-10). The owner asked for `std::to_string(digest)` on the reasoning that the
+  `to_string` family is a widely recognised convention and that a hex string is the only sensible
+  rendering of a digest, so naming the encoding in the function name adds nothing. Both premises hold;
+  the spelling does not.
+  - **Adding it to `std` is ill-formed.** A program may not declare names in namespace `std` beyond the
+    narrow exemptions in [namespace.std], and a user-defined overload for a user-defined type is not one of
+    them. It would also be unreachable by the argument-dependent lookup that makes unqualified `to_string(x)`
+    work: `Digest` is an alias for `std::array` of `std::byte`, so its associated namespace is only `std`.
+  - **The legal equivalent delivers the ergonomics the owner wanted.** `fingerprint::to_string(const Digest&)`
+    in `crypto.hpp` is found unqualified from inside the namespace and by ADL at any call site that has the
+    header visible, so code reads exactly as intended. Supporting evidence already in the tree:
+    `errors.hpp` had long carried `to_string(ErrorStage)` under the same convention.
+  - **No compatibility alias.** The owner said "changing it to", and this is pre-1.0 with no external users,
+    so `digest_to_hex_string` was removed outright rather than deprecated in place — see constraint 7 for what
+    that exception covers, and the historical note in `crypto.hpp` which must not be swept by a rename.
+- **D13 — The executable is named `fp`, not `fingerprint`** (owner request, 2026-12-10). The project,
+  namespace, include directory and repository keep the long name; only the binary was shortened. Collision
+  check: `/usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin command -v fp`
+  finds nothing on macOS, so `fp` is not shadowed by a system utility here. That evidence is per-image and
+  ages, which is why CI now reports whether `fp` pre-exists on each runner image rather than this file being
+  trusted as a permanent answer.
+  - **Diagnostics name the program the user actually typed.** Because of the rename, hardcoded `"fingerprint:"`
+    prefixes would tell someone who ran `fp` to run `fingerprint -help`. So the invoked basename is resolved
+    once in `main()` and threaded through: new public `fingerprint::program_name(char* argv_zero)` plus
+    `ErrorContext::program_name`, defaulting to `"fp"`. One definition of the basename logic, not a copy per
+    call site.
+  - The self-overwrite guard follows the name, since it compares against `argv[0]` rather than a literal —
+    renaming cannot silently disable it (see D14 and `tests/test_main_guards.cpp`).
+- **D14 — `-o` never replaces an existing file without `-f`, and gains `.sha256` automatically**
+  (owner request, 2026-12-10). Previously `-o existing.txt input.txt` silently overwrote `existing.txt`
+  with 32 raw bytes and exited 0. Two rules now apply:
+  - **Suffix rule:** `-o digest` writes `digest.sha256`; a name already ending in `.sha256` is left alone
+    (no doubling), so `-o xyz xyz.txt` yields `xyz.sha256`. The suffix names the algorithm, matching sidecar
+    conventions and what `shasum -c` expects. Applied inside `parse_arguments()` so every later check —
+    including the identity guards — sees the final path rather than a pre-suffix approximation.
+  - **No-clobber:** an existing destination is refused unless `-f` / `--force` is given. The owner's
+    placeholder name was `--silent-overwrite`; `-f/--force` won because it matches `rm`, `cp` and `mv`,
+    whereas "silent overwrite" describes a behaviour no user reaches for by that name.
+  - **Exit code 3 (`OutputError`), not 1.** Deliberate: 1 means the command line was wrong, but here the
+    command line was fine and the filesystem refused — the remedy is a flag about intent, not a syntax fix.
+    This extends the exit-code contract in README; keep the two in step. Note that the *suite* asserts this as
+    non-zero plus message text (see *Test-suite conventions*), because `std::system()` status is not portable;
+    the numeric value was confirmed by direct invocation, so do not read the tests as pinning `3`.
+  - **Stated limitation:** this is a pre-flight check plus write, so there is a TOCTOU window. `O_EXCL` would
+    close it but needs platform-specific open flags, which costs more portability than the race is worth here.
+  - With the suffix rule in place, an arbitrary existing file is nearly unreachable from a bare `-o name`
+    (only names already ending in `.sha256` are), so the guard covers a residual case. Defense in depth —
+    keep both.
 
 ## Environment gotchas (macOS especially)
 
@@ -410,7 +477,7 @@ least quarterly.
   after `brew install gcc`; note that Homebrew's Catch2 static libs were built against libc++, so
   link tests with libstdc++ may fail for ABI reasons — use `g++-16 -fsyntax-only` for portability
   checks.
-- Compare digests as **strings**, not by piping: `a=$(./build/fingerprint f)` and
+- Compare digests as **strings**, not by piping: `a=$(./build/fp f)` and
   `b=$(shasum -a 256 f | cut -d' ' -f1)`. Piping the tool's output into `shasum` hashes the 64 hex
   *characters* and reports a mismatch that does not exist. To inspect the exact console bytes use
   `cat -ve` — BSD `cat` has no `-A`.
@@ -423,6 +490,17 @@ least quarterly.
   files, multi-line spans, Doxygen commands quoted inside code spans). `scripts/setup-dev.sh` therefore pins
   **1.18.0** on Linux via `DOXYGEN_PIN`, and `make docs` prints the version it is using — so if a docs
   failure ever appears locally but not in CI, or vice versa, compare those two lines first.
+- **`\ref` cannot target a namespace-scope variable or a type alias — use Markdown backticks.**
+  Measured on Doxygen 1.18.0 with a minimal probe: for `inline constexpr std::string_view kA {...}` and
+  `using Digest = ...`, both `\ref kA` and `\ref ns::kA` abort with "unable to resolve reference", while
+  `` `kA` `` is clean. So document constants and aliases the way the rest of the headers already do —
+  backticks, no cross-reference. `@c name` also passes but expects its word on the same line, which comment
+  reflow can break; backticks are both correct and what this code base uses.
+- **Enumerate every Doxygen warning in one run instead of one per build.** Under `WARN_AS_ERROR = YES` the
+  first warning aborts, so fixing a batch costs one full run each. Override it from stdin without touching
+  `Doxyfile` (later assignments win) and write output outside the repo:
+  `(cat Doxyfile; echo "WARN_AS_ERROR = NO"; echo "OUTPUT_DIRECTORY = /tmp/docsenumerate") | doxygen -`.
+  Then run the real `make docs` to confirm the gate itself still passes.
 - Under `WARN_AS_ERROR`, Doxygen stops at the **first** warning and its reported line can sit far from the
   construct that caused it (one run blamed a line with no markup at all). Grep for the token named in the
   message rather than trusting the number, and sweep every parsed Markdown file — `AGENTS.md` is read before
@@ -462,7 +540,7 @@ least quarterly.
 - Before pushing, build with **both** standard libraries: `make clean && make CXX=clang++ ...` then
   `make clean && make CXX=g++-16 EXTRA_CXXFLAGS=-Werror all`. GCC here is a stand-in for CI's Linux job; if
   Homebrew's libc++-built Catch2 blocks *linking* the test binary with libstdc++, compile every TU at least
-  (`build/fingerprint build/tests/*.o`) — that is what catches header-visibility defects.
+  (`build/fp build/tests/*.o`) — that is what catches header-visibility defects.
 
 ## Test-suite conventions (Catch2 v3.16)
 
@@ -473,13 +551,27 @@ least quarterly.
   never write into the repository. That fixture and the whole-file read/write helpers now live in
   `tests/test_support.hpp` (`namespace fingerprint::testing`) — **the single definition**; add new fixtures
   there rather than copying them into a second test file.
-- Integration tests that drive the real executable (`tests/test_main_guards.cpp`) locate it via
-  `$FINGERPRINT_BIN`, falling back to `build/fingerprint`; `make test` builds the product under test as well,
-  so they work on a clean tree. They run it through `/bin/sh` with an explicit `cd` inside the shell, never by
-  changing the test process's own working directory.
-- Such tests assert **zero versus non-zero only**. `std::system()` returns an implementation-defined status;
-  decoding an exit code would need `<sys/wait.h>` and `WEXITSTATUS`, which is not portable here. Check the
-  captured stderr for the message instead, to prove *which* guard fired.
+- Integration tests that drive the real executable locate it via `$FINGERPRINT_BIN`, falling back to
+  `build/fp`; `make test` builds the product under test as well, so they work on a clean tree. They run it
+  through `/bin/sh` with an explicit `cd` inside the shell, never by changing the test process's own working
+  directory.
+- **All shared subprocess plumbing lives in `tests/test_support.hpp`** (`namespace fingerprint::testing`) —
+  `program_path`, `shell_quote`, `RunResult`, `run_in`, and `copy_program`. Do not reimplement a runner or a
+  quoting helper in a test file: the quoting and the executable lookup are the parts that silently mis-test
+  when duplicated.
+- **Comparisons against an external reference tool skip, never fail** (added 2026-12-10). SHA-256 results are
+  compared byte for byte against whatever the platform actually provides — `sha256sum`, else `shasum -a 256`
+  — probed at run time by `reference_sha256_command()`. If neither exists, `test_digest_vs_reference.cpp`
+  reports SKIP. A missing system utility is an environment fact, not a regression in this code; failing on it
+  would make CI red for reasons nobody can fix from the diff. Note that macOS ships `sha256sum` in `/sbin`,
+  not `/usr/bin`, so probe rather than assume a path.
+- **Two runs into one scratch directory need distinct output names.** Since `-o` now refuses an existing
+  destination (D14), a second invocation reusing the name fails for the wrong reason and looks like a guard
+  bug. Likewise, to exercise the identity guards, name files so that the *resolved* destination is the target
+  (`-o fpSelf` writes `fpSelf.sha256`, so copy the binary as `fpSelf.sha256`).
+- Subprocess cases assert **zero versus non-zero only**. `std::system()` returns an
+  implementation-defined status; decoding an exit code would need `<sys/wait.h>` and `WEXITSTATUS`, which is
+  not portable here. Check the captured stderr for the message instead, to prove *which* guard fired.
 - A test that a bug would not fail is worse than no test. Verify new regression tests by mutation: revert the
   fix, confirm the suite goes red, restore it and confirm green (the guard tests were rewritten once because
   their first version passed against the broken code).
