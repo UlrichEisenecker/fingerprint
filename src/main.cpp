@@ -9,12 +9,15 @@
  * C++23 dependency: std::to_underlying for exit statuses
  * (docs/CPP23-COMPATIBILITY.md).
  */
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "fingerprint/cli.hpp"
 #include "fingerprint/crypto.hpp"
@@ -51,6 +54,83 @@ namespace
    }
 
    /**
+    * @brief Every path that @p argv_zero could denote as the running image.
+    *
+    * A name containing a slash denotes one specific file, so resolving it
+    * against the working directory is correct. A **bare** name did not come
+    * from the working directory at all — it came from a `PATH` search — so
+    * canonicalising it alone names some unrelated file and leaves `-o` free to
+    * point at the real image. That was measured, not theorised: with the image
+    * installed as `bin/fpY.sha256`, invoked bare from another directory,
+    * `fpY.sha256 -f -o <abs>/bin/fpY.sha256 in.txt` replaced an 84 KB
+    * executable with 32 raw digest bytes and exited 0, because check 2 compared
+    * the destination against `<cwd>/fpY.sha256` and `-f` had already silenced
+    * check 3.
+    *
+    * So each `PATH` entry contributes a candidate and matching any one of them
+    * is enough to refuse. Deliberately conservative: candidates are accepted on
+    * mere existence rather than requiring the executable bit, because
+    * over-refusing in a safety guard costs an error message while
+    * under-refusing costs the user their program. Uses only `std::filesystem`
+    * and `getenv`, so there is no platform call and both CI images behave
+    * identically.
+    */
+   std::vector<std::filesystem::path> image_candidates(const char* argv_zero)
+   {
+      if (argv_zero == nullptr || std::string_view(argv_zero).empty())
+      {
+         return {};
+      }
+
+      const std::filesystem::path invoked { argv_zero };
+      if (invoked.has_filename() && invoked != invoked.filename())
+      {
+         // Contains a directory separator: one unambiguous candidate.
+         return { std::filesystem::weakly_canonical(invoked) };
+      }
+
+      std::vector<std::filesystem::path> candidates;
+      const char* from_environment { std::getenv("PATH") };
+      if (from_environment != nullptr)
+      {
+         std::string_view remaining { from_environment };
+         while (not remaining.empty())
+         {
+            const auto separator { remaining.find(':') };
+            // POSIX: an empty entry means the current directory.
+            const std::filesystem::path directory {
+               separator == std::string_view::npos ?
+                  remaining :
+                  remaining.substr(0, separator)
+            };
+            if (directory.empty())
+            {
+               candidates.push_back(std::filesystem::weakly_canonical(invoked));
+            }
+            else if (std::filesystem::symlink_status(directory / invoked)
+                        .type() != std::filesystem::file_type::not_found)
+            {
+               candidates.push_back(
+                  std::filesystem::weakly_canonical(directory / invoked));
+            }
+            if (separator == std::string_view::npos)
+            {
+               break;
+            }
+            remaining.remove_prefix(separator + 1);
+         }
+      }
+
+      // No usable PATH: degrade to the previous best effort rather than to no
+      // check at all, so a stripped environment cannot disable the guard.
+      if (candidates.empty())
+      {
+         candidates.push_back(std::filesystem::weakly_canonical(invoked));
+      }
+      return candidates;
+   }
+
+   /**
     * @brief Refuses a destination file that must not be written without asking.
     *
     * Three refusals, in the order they are cheapest to test. The first two
@@ -61,6 +141,10 @@ namespace
     * which is what makes these checks fire in practice — an earlier version
     * that compared `absolute()` results never fired at all, and a run could
     * replace its own input or its own binary.
+    *
+    * For check 2 a bare @p argv_zero is expanded across `PATH` first, since
+    * such a name was not found in the working directory — see
+    * image_candidates().
     *
     * `context.output_path` already carries the final name: `parse_arguments()`
     * applies the `.sha256` suffix rule before we get here, so every check sees
@@ -83,19 +167,26 @@ namespace
                                    context.output_path.value() + "'");
       }
 
-      // Check 2: the digest must not replace this program. Known limit, stated
-      // rather than hidden: argv[0] is whatever the caller typed, so a bare
-      // PATH lookup ("fp", no slash) resolves against the working directory and
-      // can name some other file. Locating our own image portably would need a
-      // platform call; until that exists this check is best effort for relative
-      // and absolute invocations.
-      if (output_resolved == std::filesystem::weakly_canonical(argv_zero))
+      // Check 2: the digest must not replace this program. Bare invocations are
+      // resolved against every PATH entry (see image_candidates), so a lookup
+      // that did not go through the working directory can no longer hide the
+      // image. What remains unprovable without a platform call is an argv[0]
+      // that lies: `exec -a unrelated fp …` reports a name matching nothing,
+      // and portable C++ has no way to ask which image it is running (Linux has
+      // /proc/self/exe, macOS _NSGetExecutablePath). Such an invocation is
+      // deliberate subterfuge by the caller rather than a mistyped flag, so it
+      // is out of scope here.
+      for (const auto& candidate : image_candidates(argv_zero))
       {
-         throw FingerprintError(ErrorStage::ArgumentParsing,
-                                ExitCode::UsageError,
-                                "output path '" + context.output_path.value() +
-                                   "' is the executable itself; this would "
-                                   "destroy the program.");
+         if (candidate == output_resolved)
+         {
+            throw FingerprintError(ErrorStage::ArgumentParsing,
+                                   ExitCode::UsageError,
+                                   "output path '" +
+                                      context.output_path.value() +
+                                      "' is the executable itself; this would "
+                                      "destroy the program.");
+         }
       }
 
       // Check 3: never replace an existing file silently. A digest sidecar is

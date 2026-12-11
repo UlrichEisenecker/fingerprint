@@ -178,3 +178,81 @@ TEST_CASE("legitimate console and file output are not blocked by the guards")
    INFO("stderr: " << binary.error);
    CHECK(read_whole_file(scratch.file("raw.sha256")).size() == 32U);
 }
+
+/**
+ * @brief Regression for the hole the identity fix left open.
+ *
+ * Comparing resolved paths fixed `"./fp"` versus `"fp"`, but a **bare** argv[0]
+ * was never looked up in the working directory — it came from a `PATH` search,
+ * while check 2 canonicalised it against cwd. The two therefore denoted
+ * different files and the guard stayed silent. Reproduced before the fix: an
+ * 84 KB image replaced by 32 raw digest bytes, exit code 0, no message.
+ *
+ * `-f` is part of the repro rather than incidental: it silences check 3, which
+ * had been catching this by accident. Without it a case can pass for the wrong
+ * reason, which is precisely the failure mode this suite keeps hitting.
+ */
+TEST_CASE("the self-overwrite guard survives a bare argv[0] found through PATH")
+{
+   const TempDir scratch("guard-self-via-path");
+   const std::filesystem::path bin { scratch.file("bin") };
+   const std::filesystem::path work { scratch.file("work") };
+   std::filesystem::create_directories(bin);
+   std::filesystem::create_directories(work);
+
+   // The image must carry the suffix for `-o` to be able to resolve onto it at
+   // all — that is what the automatic `.sha256` rule means in practice.
+   const std::filesystem::path staged { copy_program(scratch,
+                                                     "fpPath.sha256") };
+   const std::filesystem::path image { bin / "fpPath.sha256" };
+   std::filesystem::rename(staged, image);
+   write_text_file(work / "in.txt", "hello fingerprint\n");
+
+   const std::string before { read_whole_file(image) };
+   REQUIRE(before.size() > 1024U); // a real image, not an empty stub
+
+   // Invoked by bare name from an unrelated directory, so the shell resolves it
+   // through PATH; the destination is that same file spelled absolutely.
+   const RunResult result { run_in(
+      work,
+      "PATH=" + shell_quote(bin.string() + ":") + "$PATH fpPath.sha256 -f -o " +
+         shell_quote(image.string()) + " in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("the executable itself"));
+   CHECK(read_whole_file(image) == before);
+}
+
+TEST_CASE(
+   "resolving argv[0] across PATH does not refuse ordinary sidecar output")
+{
+   // The counterpart to the case above: check 2 expands a bare name against
+   // every PATH entry and refuses on any match, which is deliberately
+   // conservative. It must still leave normal use alone — otherwise the fix
+   // trades a data-loss bug for a tool that cannot write a digest file.
+   const TempDir scratch("guard-path-legit");
+   const std::filesystem::path bin { scratch.file("bin") };
+   const std::filesystem::path work { scratch.file("work") };
+   std::filesystem::create_directories(bin);
+   std::filesystem::create_directories(work);
+
+   const std::filesystem::path staged { copy_program(scratch, "fpLegit") };
+   const std::filesystem::path image { bin / "fpLegit" };
+   std::filesystem::rename(staged, image);
+   // Canonical NIST input, so the expectation below is a published vector
+   // rather than whatever this machine's tool happened to print.
+   write_text_file(work / "in.txt", "abc");
+
+   const RunResult result { run_in(work,
+                                   "PATH=" + shell_quote(bin.string() + ":") +
+                                      "$PATH fpLegit -hex -o digest"
+                                      " in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status == 0);
+   CHECK(read_whole_file(work / "digest.sha256") ==
+         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n");
+   CHECK(read_whole_file(image).size() > 1024U); // image untouched
+}

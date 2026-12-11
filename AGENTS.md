@@ -165,7 +165,7 @@ Notes:
 | Task | Command |
 |---|---|
 | Build binary | `make` → `build/fp` (the executable is `fp`; the project stays `fingerprint`) |
-| Unit tests | `make test` (Catch2 v3, currently 39 cases / 420 assertions; also builds `build/fp`, which the integration cases drive) |
+| Unit tests | `make test` (Catch2 v3, currently 41 cases / 447 assertions; also builds `build/fp`, which the integration cases drive) |
 | API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`) |
 | Pick compiler | `make CXX=g++-16 …` |
 | Warnings as errors | `make EXTRA_CXXFLAGS=-Werror …` (what CI does) |
@@ -486,6 +486,32 @@ least quarterly.
   - **Prevention:** set a noreply identity per machine before committing anything — `git config user.email`
     in the clone, not globally. This happened once because a second machine was configured with its login
     default; verify it on any new machine before the first commit lands there.
+- **D16 — Normalising a path does not make it the same file: reproduce the lookup too**
+  (hole found and closed 2026-12-11, after `v0.2.0`). The guards compare
+  `std::filesystem::weakly_canonical()` results, which fixed spelling divergence (`./fp` vs `fp`,
+  `nest/../x`) — but check 2 still compared the destination against a bare `argv[0]` canonicalised **against
+  the working directory**, and a slash-less name was never looked up there: it came from a `$PATH` search.
+  Measured, not theorised: image installed as `bin/fpY.sha256`, invoked bare from another directory,
+  `fpY.sha256 -f -o <abs>/bin/fpY.sha256 in.txt` → exit 0, no message, an 84 KB executable replaced by 32 raw
+  digest bytes.
+  - **Fix:** expand a slash-less `argv[0]` across every `$PATH` entry (empty entry = cwd, per POSIX) and
+    refuse if the destination matches any candidate. Candidates count on mere existence rather than the
+    executable bit — over-refusing costs an error message, under-refusing costs the user their program.
+    Implemented with `std::filesystem` plus `getenv("PATH")` only: no platform call, so both CI images behave
+    identically and constraint 7 is untouched. A stripped `PATH` degrades to one cwd candidate rather than to
+    no check, so the environment cannot disable the guard.
+  - **The general lesson:** normalisation resolves *spelling*, not *provenance*. Any check that compares a
+    caller-supplied path against something the program obtained by searching (`argv[0]`, `$PATH`, config
+    discovery) must reproduce that search before comparing — canonicalising both sides is not enough.
+  - **Second lesson, about `-f`:** this survived because check 3 was catching it *by accident* — without
+    `-f`, the clobber guard refused and everything looked fine. Whenever an override flag is added to a set of
+    safety checks, re-verify each check with the override **active**; one guard's coverage can hide another
+    guard's hole. The regression case therefore passes `-f` deliberately.
+  - **Evidence:** disabling just the PATH expansion fails exactly 3 assertions in the new case and leaves the
+    other 40 cases green — so the test catches this specific defect and nothing else was leaning on it.
+    Remaining gap, stated rather than hidden: an `argv[0]` that lies outright (`exec -a unrelated fp …`) is
+    not caught; identifying the running image needs `/proc/self/exe` or `_NSGetExecutablePath`. That is
+    deliberate subterfuge by the caller, not a mistyped flag.
 
 ## Environment gotchas (macOS especially)
 

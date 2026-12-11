@@ -156,6 +156,13 @@ The first two compare by **resolved identity**, not spelling: both paths are nor
 An earlier version compared `absolute()` results and so never fired at all — the digest replaced its own
 input, or the program replaced itself. Both checks see the **final** name, after the suffix rule.
 
+Identity has to account for *where a name came from*, not just how it is spelled. A bare `argv[0]` such as
+`fp` was found by searching `$PATH`, so normalising it against the working directory names an unrelated file;
+the check therefore expands a slash-less name across every `$PATH` entry and refuses if the destination
+matches any of them. This closed a real hole: with the image installed under a name ending in `.sha256`,
+`fpY.sha256 -f -o /abs/bin/fpY.sha256 in.txt` invoked from another directory replaced an 84 KB executable
+with 32 raw digest bytes and exited 0, silently.
+
 The third case exists because writing a sidecar next to data you care about should not be able to destroy
 that data by a typo in `-o`. Before it, `fp -o notes.sha256 input.txt` on an existing file exited 0 and left
 32 raw bytes where the file had been. Now nothing that exists is replaced unless asked twice — once by name,
@@ -165,11 +172,13 @@ file you never named.
 Exit code **1** versus **3** is deliberate: 1 means *your command line is wrong*, 3 means *the filesystem
 said no and the remedy is a flag*. Scripts can branch on that without parsing text.
 
-Two limitations are stated rather than hidden. The executable check uses `argv[0]`, so an invocation found
-through `$PATH` (a bare name with no slash) resolves against the working directory and could name some other
-file; locating one's own image portably would need a platform call. And between the existence check and the
-write there is a window in which another process could create that name — closing it needs `O_EXCL` at open
-time, a platform-specific call deliberately not taken on for a single-user tool.
+Two limitations are stated rather than hidden. The executable check trusts `argv[0]`, so an invocation that
+lies about its own name — `exec -a unrelated fp …` — matches nothing and is not caught; identifying the
+running image portably would need a platform call (`/proc/self/exe` on Linux, `_NSGetExecutablePath` on
+macOS). That is deliberate subterfuge by whoever ran the command rather than a mistyped flag, so it is out of
+scope. And between the existence check and the write there is a window in which another process could create
+that name — closing it needs `O_EXCL` at open time, a platform-specific call deliberately not taken on for a
+single-user tool.
 
 ## Architecture (blueprint §2)
 
@@ -191,7 +200,7 @@ the blueprint's `std::istream&`, because a reference to a callee-owned stream wo
 ```console
 $ make test
 ...
-All tests passed (420 assertions in 39 test cases)
+All tests passed (447 assertions in 41 test cases)
 ```
 
 - `tests/test_crypto.cpp` — canonical SHA-256 vectors (empty input, `"abc"`, one million `'a'`s),
@@ -202,7 +211,9 @@ All tests passed (420 assertions in 39 test cases)
   report text.
 - `tests/test_main_guards.cpp` and `tests/test_output_destination.cpp` — drive the real binary as a
   subprocess in a scratch directory: the three destination refusals (each asserting that the file it protects
-  is byte-for-byte unchanged afterwards), suffix behaviour, `-f`, console output being unaffected.
+  is byte-for-byte unchanged afterwards), suffix behaviour, `-f`, console output being unaffected. The guard
+  cases vary how `argv[0]` is spelled — relative, absolute, and found through `$PATH` from an unrelated
+  directory — because identical spellings would let a broken comparison pass.
 - `tests/test_digest_vs_reference.cpp` — compares our digest against the platform's own tool over real files:
   empty input, a MiB (past the read chunk), non-text bytes, and names with spaces and non-ASCII characters.
   The reference is probed at run time (`sha256sum`, `/sbin/sha256sum`, `shasum -a 256`); if a machine has
