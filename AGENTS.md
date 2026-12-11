@@ -166,7 +166,7 @@ Notes:
 |---|---|
 | Build binary | `make` → `build/fp` (the executable is `fp`; the project stays `fingerprint`) |
 | Unit tests | `make test` (Catch2 v3, currently 41 cases / 447 assertions; also builds `build/fp`, which the integration cases drive) |
-| API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`). Published at <https://ulricheisenecker.github.io/fingerprint/> by `docs.yml` |
+| API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`). Not published yet — see *CI* for why `docs.yml` cannot win until Pages is set to build from Actions |
 | Pick compiler | `make CXX=g++-16 …` |
 | Warnings as errors | `make EXTRA_CXXFLAGS=-Werror …` (what CI does) |
 | Reformat sources | `make format` — clang-format per `.clang-format` (guidelines §11.3) |
@@ -646,10 +646,12 @@ exactly that case: all `required` features probed fine on GCC 13 while no transl
 differently — finding F7) and cached under `doxygen-1.18.0-linux-<arch>`, so the ~115 MB archive is fetched
 once per key rather than per run. When bumping it, keep `DOXYGEN_PIN`, the note in `Makefile` and F7 aligned.
 
-**`.github/workflows/docs.yml` publishes `doc/html` to GitHub Pages** on pushes to `main` (plus manual
-dispatch), via `actions/upload-pages-artifact` + `actions/deploy-pages`. One Linux job, not the CI matrix:
-publishing produces one site, and building it with the same pinned Doxygen as the gate means students read
-output from a parser the repository has actually verified.
+**`.github/workflows/docs.yml` builds and publishes `doc/html` to GitHub Pages** via
+`actions/upload-pages-artifact` + `actions/deploy-pages`. It is currently **manual-dispatch only**: while
+Pages builds from a branch, a push trigger just loses the race every other time (see below), so the trigger is
+withheld rather than leaving red on `main`. One Linux job, not the CI matrix: publishing produces one site,
+and building it with the same pinned Doxygen as the gate means students read output from a parser the
+repository has actually verified.
 
 **A green Pages deploy does not mean your content is what is served.** Measured on 2026-12-11: `docs.yml`
 ran green, `deploy-pages` reported success, GitHub's own "pages build and deployment" run was green — and the
@@ -668,11 +670,14 @@ renders `README.md` into an `index.html` that looks plausible. Probe a *sub-page
 Two related traps found while diagnosing it: GitHub Pages **ignores query strings in cache keys**, so
 `?cb=12345` does not bypass anything, and negative lookups are cached — an `age:` header near 1300 on a 404
 means you are being served a stale miss recorded before the deploy, which is why probing files that were never
-requested before is the honest test. The cause was Pages building from a branch rather than from Actions,
-which only the owner can change; once that was switched, the same green run served real content. Note the
-second failure mode seen while diagnosing it: `docs.yml` also failed **once** (run #2) and succeeded either
-side, because the branch pipeline and `deploy-pages` were racing — so a single red Docs run is worth a re-run
-before it is treated as a defect.
+requested before is the honest test. **Pages still builds from a branch rather than from Actions, and no
+agent can change that.** Do not be misled by an occasional success, which happened here: on one push
+`deploy-pages` won the race and the site genuinely served `Doxygen 1.18.0` with every sub-page returning 200;
+on the very next push it lost, run #4 failed outright, and the URL was Jekyll again minutes later. So neither
+a green `Docs` run nor a correct-looking live page is durable evidence while the branch pipeline exists — it
+rebuilds on every push to `main` and overwrites whatever Actions published. The remedy is one setting (Pages →
+Source → *GitHub Actions*), after which verify with the probe above **on two consecutive pushes**, because a
+single success is what fooled this record once already.
 
 Two consequences for anyone verifying the published site:
 
@@ -746,13 +751,19 @@ already stores is exactly the duplication this section was rewritten to remove.
 6. **Follow up the GitHub cache-purge request for `b2a4362`** (opened 2026-12-11; the owner chose this route
    over rewriting, see D15). Record any reply and its outcome under D15 — and only there. A non-reply or a
    partial purge is **not** licence to rewrite history: that remains owner-initiated work.
-7. **Closed 2026-12-11: Pages now serves the Doxygen site** at
-   <https://ulricheisenecker.github.io/fingerprint/>. Verified as required — generator tag reads
-   `Doxygen 1.18.0`, and previously-404 sub-pages plus never-requested ones return 200 (`annotated.html`,
-   `cli_8hpp.html`, `search/search.js`, `globals_func.html`). README gained the URL only after that check.
-   What is *not* known is which change fixed it — an owner setting or the branch pipeline simply losing the
-   race to `deploy-pages` — so if the site ever reverts to a Jekyll-rendered README, use the ten-second probe
-   in the Pages note under *CI* before touching the workflow.
+7. **Pages still needs one owner setting: Source → *GitHub Actions*** (web UI; no agent can reach it).
+   Re-opened on 2026-12-11 after being closed in error: a push landed where `deploy-pages` happened to win the
+   race, the probe passed (`Doxygen 1.18.0`, sub-pages 200), and README was given the URL — then the next push
+   failed (`Docs` run #4) and the site was Jekyll again within minutes. Evidence of the mechanism, not guesswork:
+   runs #2 and #4 red with #3 green in between, on comparable commits, while "pages build and deployment" went
+   5/5 green — that workflow is the branch pipeline, and it rebuilds every push.
+
+   Until then README must not advertise a documentation URL (it currently says publishing is pending), and
+   `docs.yml` should stay: it is correct, and it will work the moment the source changes. It is reduced to
+   `workflow_dispatch` in the meantime so `main` shows no red — **restoring its `push: branches: [main]`
+   trigger is part of closing this task**, not optional follow-up. After switching: dispatch once, verify with
+   the probe, restore the trigger, push, and confirm on **two consecutive pushes** before telling anyone the
+   documentation is published.
 
 **Reading CI results.** The repository has been **public since 2026-12-10**, which changes what an agent can
 verify alone: unauthenticated `GET`s against the REST API answer `200` (measured, not assumed).

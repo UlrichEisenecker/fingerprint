@@ -7,9 +7,13 @@ name: Docs
 # `make docs` gate checks against (see docs/CPP23-COMPATIBILITY.md finding F7: apt's 1.9.8 and
 # Homebrew's 1.18.0 parse Markdown differently enough that identical files disagreed).
 
+# Manual dispatch only, for now. A `push: branches: [main]` trigger belongs here once Pages is set to build
+# from GitHub Actions — until then the repository's branch-based Pages pipeline rebuilds on every push and
+# either overwrites this deployment or collides with it (measured: runs #2 and #4 red, #3 green, site flipping
+# between Doxygen and Jekyll). Leaving a permanently-red workflow on `main` would teach anyone reading this
+# repository to ignore red, so the trigger is withheld instead; restore it as part of closing open task 7 in
+# AGENTS.md.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

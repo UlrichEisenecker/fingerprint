@@ -54,9 +54,10 @@ make format-check  # fail if they are not formatted
 make clean
 ```
 
-The same HTML is published for reading without a toolchain at
-<https://ulricheisenecker.github.io/fingerprint/> — built by the `Docs` workflow from `main` with the pinned
-Doxygen 1.18.0, so it matches what `make docs` verifies.
+`make docs` is the way to read them for now: publishing that HTML to GitHub Pages is wired up
+(`.github/workflows/docs.yml`) but **not yet live** — the repository's Pages setting still builds from a
+branch, which overwrites each deployment (see AGENTS.md, *CI*). Until that one setting changes, no URL here
+would resolve to the API documentation.
 
 Source layout follows `.clang-format` — 80 columns, 3-space indent, Allman braces. Formatting is a
 deliberately separate kind of change from editing code, so `make format` should be committed on its own.
