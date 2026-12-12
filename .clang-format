@@ -16,7 +16,7 @@ IndentWidth:    3             # = indent_width (measured: multiples of 3)
 ContinuationIndentWidth: 3
 IndentAccessModifiers: true   # NOT AccessModifierOffset: -3 (breaks nested classes)
 NamespaceIndentation: All
-BreakBeforeBraces: Allman     # unconditional; corpus had 593 Allman vs 47 K&R (all cppinsights)
+BreakBeforeBraces: Allman     # unconditional; measured 593 Allman vs 47 K&R, all of the latter in machine-generated files
 AllowShortIfStatementsOnASingleLine: false
 AllowShortLoopsOnASingleLine: false
 AllowShortBlocksOnASingleLine: Never

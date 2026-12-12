@@ -512,6 +512,38 @@ least quarterly.
     Remaining gap, stated rather than hidden: an `argv[0]` that lies outright (`exec -a unrelated fp …`) is
     not caught; identifying the running image needs `/proc/self/exe` or `_NSGetExecutablePath`. That is
     deliberate subterfuge by the caller, not a mistyped flag.
+- **D17 — Anonymising a vendored document changes HEAD, not history** (2026-12-12).
+  `docs/FORMATTING_GUIDELINES.md` is the owner's own style profile, measured on a private teaching code base
+  and vendored verbatim (`0d61a33`, 2026-12-10 — the day the repository became public). Publication therefore
+  exposed identifying content of that other project: its module directory names, class and function names,
+  test file names, and one third-party toolkit. The owner asked for such content to be removed where it is
+  incidental and anonymised where a rule needs an example to stay readable, then committed and pushed.
+  - **What changed.** 61 scripted substitutions — 59 in the profile plus 2 in `Doxyfile` and `.clang-format`,
+    whose comments named the sibling profile and a third-party analysis tool. Each pattern was asserted to have
+    matched: the script reports unmatched patterns and exits non-zero rather than editing around them.
+    Four further tokens fell to a follow-up sweep, two more only to a case-insensitive one (see *Environment
+    gotchas*). Identity became role or neutral names (`fraction_t`, `combo_base`, "one algorithmic translation
+    unit"); the generic word "corpus" stayed, because it identifies nothing on its own.
+  - **What did not.** Every rule, section number, enforcement tag and measurement. Aggregate figures remain
+    (~240 files across five modules; 593 Allman vs 47 K&R braces); per-directory breakdowns were dropped,
+    since those were the identifying part. Structure was diffed against a backup — code fences 34 → 34,
+    headings 63 → 63, `§` references 139 → 140 — because one scripted replacement had silently dropped a
+    closing fence and would have corrupted the document without changing any rule text.
+  - **A stale provenance statement is a defect.** The header claimed "vendored verbatim … wording is not to be
+    edited here", which anonymisation makes false; it now records both dates and that rules and numbering are
+    unchanged. `Doxyfile` carried the same claim in its comment on this file and was updated with it, as was
+    the header's own description of the companion profile (previously named by a relative `.md` link — an F7-class
+    Doxygen hazard as well as an identifying reference).
+  - **Deliberately untouched:** `docs/HISTORY.md`. It is a published verbatim transcript and its wording is not
+    editable by any agent, so scrubbing it would contradict that rule rather than this one; open task 8 puts the
+    decision with the owner.
+  - **The exposure this does *not* close.** Anonymising HEAD leaves the original text in every earlier blob of
+    the file. Measured: all five sampled tokens are still present in 14 historical versions, and `0d61a33` is an
+    ancestor of `origin/main` and contained in tags `v0.1.5`, `v0.2.0` and `v0.2.1`. Anyone can read them from
+    GitHub's file history or a `git show` of an older commit. Closing that means rewriting published history,
+    which the owner has already weighed and declined once for this same trade-off (D15) — so it is **their call,
+    never cleanup to be performed in passing.** Same discipline as D15: refer to these names by category in
+    published files, do not quote them.
 
 ## Environment gotchas (macOS especially)
 
@@ -590,6 +622,15 @@ least quarterly.
   `make clean && make CXX=g++-16 EXTRA_CXXFLAGS=-Werror all`. GCC here is a stand-in for CI's Linux job; if
   Homebrew's libc++-built Catch2 blocks *linking* the test binary with libstdc++, compile every TU at least
   (`build/fp build/tests/*.o`) — that is what catches header-visibility defects.
+- **A sweep for forbidden strings must be case-insensitive, and `-q` cannot be used to test one.** Both errors
+  produced a confident "clean" while identifying names were still in the file (D17). A form like
+  `git grep -qiE PATTERN | head -1 | grep -q .` can never report a hit: the leading `-q` prints nothing, so the
+  pipeline looks clean whatever it found. After that was fixed, a case-sensitive sweep reported zero hits while
+  the same token sat two lines away written in lower case inside a code span. Capture the output and test it:
+  `hits=$(git grep -ilE -- "$token" -- ':!docs/HISTORY.md'); [ -n "$hits" ] && echo "HIT $token -> $hits"`.
+  Substring matching manufactures noise as well — `Urn` matches inside "return", `Rational` inside "rationale"
+  — so read every hit before "fixing" it. When the sweep guards a publication, run it over tracked files at
+  HEAD *and* against history (`git rev-list --all`) if the point is that readers must not find the string.
 
 ## Test-suite conventions (Catch2 v3.16)
 
@@ -764,6 +805,14 @@ already stores is exactly the duplication this section was rewritten to remove.
    trigger is part of closing this task**, not optional follow-up. After switching: dispatch once, verify with
    the probe, restore the trigger, push, and confirm on **two consecutive pushes** before telling anyone the
    documentation is published.
+8. **Owner decision on two publication exposures, both recorded and neither agent-actionable.**
+   - `docs/HISTORY.md` (open since 2026-12-12): the anonymisation of D17 deliberately skipped it, because its
+     wording is a verbatim transcript no agent may edit. It still names the private code base. Either the owner
+     edits it themselves, or they authorise an exception to the untouchable-wording rule for this file only —
+     and say whether such an exception would be recorded as a syntax/content fix in its own right.
+   - Pre-anonymisation blobs of `docs/FORMATTING_GUIDELINES.md` (D17): reachable from `main`, `v0.1.5`, `v0.2.0`
+     and `v0.2.1`. Options are the same two the owner already chose between for D15 — leave it, ask GitHub to
+     de-emphasise cached views, or rewrite history. Do not act on any of them unasked.
 
 **Reading CI results.** The repository has been **public since 2026-12-10**, which changes what an agent can
 verify alone: unauthenticated `GET`s against the REST API answer `200` (measured, not assumed).
