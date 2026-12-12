@@ -47,15 +47,21 @@ namespace fingerprint
     *
     * Hexadecimal is the only representation worth naming, so the function name
     * does not repeat it — this joins the `to_string` family that C++ code
-    * already expects and finds by argument-dependent lookup when called
-    * unqualified with a `Digest`.
+    * already expects by name.
     *
-    * It is deliberately **not** an overload of `std::to_string`. Adding a
+    * It is deliberately **not** an overload of `std::to_string`: adding a
     * declaration to namespace `std` is ill-formed ([namespace.std] admits only
-    * certain specialisations), and ADL could not reach one there anyway: the
-    * `Digest` alias is `std::array<std::byte, kDigestSize>`, whose only
-    * associated namespace is `std`. Declaring it here gives the same call
-    * syntax legally.
+    * certain specialisations).
+    *
+    * **Unlike `to_string(ErrorStage)`, this overload is not reachable by ADL.**
+    * Measured: an unqualified call from outside this namespace does not compile
+    * for a `Digest`, because the alias is `std::array<std::byte, kDigestSize>`
+    * and its only associated namespace is `std` — never `fingerprint`. Callers
+    * outside this namespace must qualify (`fingerprint::to_string`) or write
+    * `using fingerprint::to_string;`, as the tests do. Inside the library,
+    * ordinary unqualified lookup finds it. The enum overload needs neither: a
+    * scoped enum declared in `fingerprint` makes that an associated
+    * namespace, so ADL does reach `to_string(ErrorStage)` from anywhere.
     *
     * Renamed from `digest_to_hex_string` on 2026-12-10 by owner decision (D12);
     * a breaking change to the public interface, accepted while the surface is

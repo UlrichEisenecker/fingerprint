@@ -431,12 +431,22 @@ least quarterly.
   the spelling does not.
   - **Adding it to `std` is ill-formed.** A program may not declare names in namespace `std` beyond the
     narrow exemptions in [namespace.std], and a user-defined overload for a user-defined type is not one of
-    them. It would also be unreachable by the argument-dependent lookup that makes unqualified `to_string(x)`
-    work: `Digest` is an alias for `std::array` of `std::byte`, so its associated namespace is only `std`.
-  - **The legal equivalent delivers the ergonomics the owner wanted.** `fingerprint::to_string(const Digest&)`
-    in `crypto.hpp` is found unqualified from inside the namespace and by ADL at any call site that has the
-    header visible, so code reads exactly as intended. Supporting evidence already in the tree:
-    `errors.hpp` had long carried `to_string(ErrorStage)` under the same convention.
+    them. That alone settles it — no second argument needed, and an earlier version of this entry offered one
+    that was wrong: it claimed such a declaration would be unreachable by ADL. The opposite holds. `Digest`
+    is an alias for `std::array` of `std::byte`, so its only associated namespace **is** `std`; had the
+    declaration been legal there, ADL would have found it from anywhere.
+  - **The legal equivalent, and what it does not buy.** `fingerprint::to_string(const Digest&)` in `crypto.hpp`
+    is found unqualified *only* from inside this namespace, by ordinary lookup. It is **not** reachable by ADL:
+    measured on 2026-12-12 with a throwaway probe compiled `-fsyntax-only`, an unqualified
+    `to_string(digest)` written in the global namespace fails to compile for exactly the reason above —
+    associated namespaces of `std::array<std::byte, N>` contain `std` and never `fingerprint`. Callers outside
+    must qualify or write `using fingerprint::to_string;`, which is what the tests do. So the convention's name
+    recognition carries over, but its lookup convenience does not.
+  - **The asymmetry is worth knowing, because it is easy to assume otherwise.** The sibling
+    `to_string(ErrorStage)` in `errors.hpp` *is* ADL-findable from anywhere: a scoped enum declared in
+    `fingerprint` makes that namespace associated with the type. Same probe, same call shape — it compiles.
+    Two overloads of one name in one namespace therefore differ in discoverability purely because of what their
+    argument types are.
   - **No compatibility alias.** The owner said "changing it to", and this is pre-1.0 with no external users,
     so `digest_to_hex_string` was removed outright rather than deprecated in place — see constraint 7 for what
     that exception covers, and the historical note in `crypto.hpp` which must not be swept by a rename.
