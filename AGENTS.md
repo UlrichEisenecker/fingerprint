@@ -564,6 +564,17 @@ least quarterly.
     which the owner has already weighed and declined once for this same trade-off (D15) — so it is **their call,
     never cleanup to be performed in passing.** Same discipline as D15: refer to these names by category in
     published files, do not quote them.
+- **D18 — Contribution control is GitHub's access model, not a provenance rule** (owner clarification,
+  2026-12-12). The requirement is that nothing lands except through the registered contributor accounts. It
+  was never "only LLM-authored changes may land" — that framing was withdrawn as unenforceable and **must not
+  be re-proposed**. Direct pushes are already confined to accounts holding write access, which GitHub grants
+  per repository; a fork's pull request is the single inbound path a public repository cannot close (no such
+  toggle exists), and it changes nothing until an owner merges — so every commit on `main` is by definition
+  owner-sanctioned. Measured 2026-12-12: `/rulesets` answers `[]` anonymously, so no ruleset currently guards
+  `main`; branch protection and the collaborator list answer 401 without admin rights and remain unverified,
+  as does the count of write-granted accounts (`/contributors` shows only committers — one account today).
+  Should stricter control ever be wanted, the lever is a ruleset requiring a pull request before pushing to
+  `main` with bypass restricted to admins; that is an owner decision, never an agent default.
 
 ## Environment gotchas (macOS especially)
 
@@ -651,6 +662,12 @@ least quarterly.
   Substring matching manufactures noise as well — `Urn` matches inside "return", `Rational` inside "rationale"
   — so read every hit before "fixing" it. When the sweep guards a publication, run it over tracked files at
   HEAD *and* against history (`git rev-list --all`) if the point is that readers must not find the string.
+- **`make docs` can die with `Bus error: 10` over nothing.** Seen twice back to back on a tree whose only
+  change was AGENTS prose, then the *same* tree built clean minutes later with no edit in between — and both a
+  pristine `git archive HEAD` copy and that copy plus the edited file built fine throughout. So a crash is not
+  evidence about content: re-run first, and if it persists isolate with a scratch copy before rewriting
+  anything innocent. The Homebrew binary itself was unchanged (symlink mtime Aug 2026), so this was not a
+  mid-session upgrade.
 
 ## Test-suite conventions (Catch2 v3.16)
 
