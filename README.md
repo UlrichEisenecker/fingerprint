@@ -54,10 +54,14 @@ make format-check  # fail if they are not formatted
 make clean
 ```
 
-`make docs` is the way to read them for now: publishing that HTML to GitHub Pages is wired up
-(`.github/workflows/docs.yml`) but **not yet live** — the repository's Pages setting still builds from a
-branch, which overwrites each deployment (see AGENTS.md, *CI*). Until that one setting changes, no URL here
-would resolve to the API documentation.
+The API documentation is published at [ulricheisenecker.github.io/fingerprint](https://ulricheisenecker.github.io/fingerprint/),
+rebuilt by `.github/workflows/docs.yml` on every push to `main`. It uses the same pinned Doxygen 1.18.0 that
+`make docs` runs locally, and it does **not** relax `WARN_AS_ERROR`: a comment or Markdown defect stops the
+publish rather than shipping a page with broken markup.
+
+Prefer linking that root over deep links into the doc set. Doxygen names generated pages from the build path,
+and those names differ between platforms even at the same version — a URL copied out of a local `doc/html` can
+404 for readers (AGENTS.md, *Environment gotchas*).
 
 Source layout follows `.clang-format` — 80 columns, 3-space indent, Allman braces. Formatting is a
 deliberately separate kind of change from editing code, so `make format` should be committed on its own.

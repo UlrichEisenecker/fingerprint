@@ -725,9 +725,10 @@ differently — finding F7) and cached under `doxygen-1.18.0-linux-<arch>`, so t
 once per key rather than per run. When bumping it, keep `DOXYGEN_PIN`, the note in `Makefile` and F7 aligned.
 
 **`.github/workflows/docs.yml` builds and publishes `doc/html` to GitHub Pages** via
-`actions/upload-pages-artifact` + `actions/deploy-pages`. It is currently **manual-dispatch only**: while
-Pages builds from a branch, a push trigger just loses the race every other time (see below), so the trigger is
-withheld rather than leaving red on `main`. One Linux job, not the CI matrix: publishing produces one site,
+`actions/upload-pages-artifact` + `actions/deploy-pages`, **on every push to `main`** plus manual dispatch.
+Pages source has been **GitHub Actions** since 2026-12-12, which is what makes a push trigger safe; while the
+setting read *Deploy from a branch* the same trigger lost the race every other time and was withheld rather
+than leaving red on `main`. The history below explains why this file is emphatic about probing. One Linux job, not the CI matrix: publishing produces one site,
 and building it with the same pinned Doxygen as the gate means students read output from a parser the
 repository has actually verified.
 
@@ -748,14 +749,20 @@ renders `README.md` into an `index.html` that looks plausible. Probe a *sub-page
 Two related traps found while diagnosing it: GitHub Pages **ignores query strings in cache keys**, so
 `?cb=12345` does not bypass anything, and negative lookups are cached — an `age:` header near 1300 on a 404
 means you are being served a stale miss recorded before the deploy, which is why probing files that were never
-requested before is the honest test. **Pages still builds from a branch rather than from Actions, and no
-agent can change that.** Do not be misled by an occasional success, which happened here: on one push
+requested before is the honest test. **While Pages built from a branch rather than from Actions, closing this
+was outside every agent's reach** — and do not be misled by an occasional success, which happened here: on one push
 `deploy-pages` won the race and the site genuinely served `Doxygen 1.18.0` with every sub-page returning 200;
 on the very next push it lost, run #4 failed outright, and the URL was Jekyll again minutes later. So neither
-a green `Docs` run nor a correct-looking live page is durable evidence while the branch pipeline exists — it
-rebuilds on every push to `main` and overwrites whatever Actions published. The remedy is one setting (Pages →
-Source → *GitHub Actions*), after which verify with the probe above **on two consecutive pushes**, because a
-single success is what fooled this record once already.
+a green `Docs` run nor a correct-looking live page was durable evidence while the branch pipeline existed — it
+rebuilt on every push to `main` and overwrote whatever Actions published. The remedy was one setting (Pages →
+Source → *GitHub Actions*), applied by the owner on 2026-12-12.
+
+**Closed 2026-12-12, verified by probe rather than by deploy status.** `Docs` run #5 on `a1a07bf` published the
+doc set: the root generator reads `Doxygen 1.18.0`, and `annotated.html`, `search/search.js`, `md_AGENTS.html`
+and `md_docs_2CPP23-COMPATIBILITY.html` all answer 200 at `age: 0`. No "pages build and deployment" run
+appeared for that push, so the branch pipeline is gone and the race cannot recur while the setting stays on
+GitHub Actions. README now carries the URL. Keep probing after future deploys regardless — this record was
+fooled once by a green run plus a plausible-looking root page.
 
 Two consequences for anyone verifying the published site:
 
@@ -829,19 +836,8 @@ already stores is exactly the duplication this section was rewritten to remove.
 6. **Follow up the GitHub cache-purge request for `b2a4362`** (opened 2026-12-11; the owner chose this route
    over rewriting, see D15). Record any reply and its outcome under D15 — and only there. A non-reply or a
    partial purge is **not** licence to rewrite history: that remains owner-initiated work.
-7. **Pages still needs one owner setting: Source → *GitHub Actions*** (web UI; no agent can reach it).
-   Re-opened on 2026-12-11 after being closed in error: a push landed where `deploy-pages` happened to win the
-   race, the probe passed (`Doxygen 1.18.0`, sub-pages 200), and README was given the URL — then the next push
-   failed (`Docs` run #4) and the site was Jekyll again within minutes. Evidence of the mechanism, not guesswork:
-   runs #2 and #4 red with #3 green in between, on comparable commits, while "pages build and deployment" went
-   5/5 green — that workflow is the branch pipeline, and it rebuilds every push.
-
-   Until then README must not advertise a documentation URL (it currently says publishing is pending), and
-   `docs.yml` should stay: it is correct, and it will work the moment the source changes. It is reduced to
-   `workflow_dispatch` in the meantime so `main` shows no red — **restoring its `push: branches: [main]`
-   trigger is part of closing this task**, not optional follow-up. After switching: dispatch once, verify with
-   the probe, restore the trigger, push, and confirm on **two consecutive pushes** before telling anyone the
-   documentation is published.
+7. *(closed 2026-12-12 — Pages source switched to GitHub Actions by the owner, push trigger restored,
+   deployment verified by probe; evidence under **CI**. Number kept so older references still resolve.)*
 8. **Owner decision on two publication exposures, both recorded and neither agent-actionable.**
    - `docs/HISTORY.md` (open since 2026-12-12): the anonymisation of D17 deliberately skipped it, because its
      wording is a verbatim transcript no agent may edit. It still names the private code base. Either the owner
@@ -876,4 +872,6 @@ Closed: finding F3 (measured CI evidence, 2026-12-06; verbatim reports kept in `
 and F7 — on **2026-12-07 CI went fully green** on both matrix jobs after the language-gate fix and the
 Doxygen pin; runs #1–#21 were red for those two reasons, never because of a defect in the code. Tagged as
 `v0.1.1` on 2026-12-07 (see *Releases* above); `v0.1.0` predates the gate fix and is not a clean release.
-Also closed 2026-12-07 by the owner: whether D8 still stands — exceptions stay.
+Also closed 2026-12-07 by the owner: whether D8 still stands — exceptions stay. Closed 2026-12-12: open task 7,
+API documentation published to GitHub Pages; see **CI** for the probe evidence and why deploy status alone was
+never sufficient.
