@@ -7,13 +7,17 @@ name: Docs
 # `make docs` gate checks against (see docs/CPP23-COMPATIBILITY.md finding F7: apt's 1.9.8 and
 # Homebrew's 1.18.0 parse Markdown differently enough that identical files disagreed).
 
-# Manual dispatch only, for now. A `push: branches: [main]` trigger belongs here once Pages is set to build
-# from GitHub Actions — until then the repository's branch-based Pages pipeline rebuilds on every push and
-# either overwrites this deployment or collides with it (measured: runs #2 and #4 red, #3 green, site flipping
-# between Doxygen and Jekyll). Leaving a permanently-red workflow on `main` would teach anyone reading this
-# repository to ignore red, so the trigger is withheld instead; restore it as part of closing open task 7 in
-# AGENTS.md.
+# Deploys on every push to `main`, and by manual dispatch when a re-publish is wanted without a commit.
+#
+# This push trigger was deliberately withheld while Pages source read "Deploy from a branch": GitHub's own
+# Jekyll pipeline rebuilt on every push and either overwrote this deployment or collided with it (measured:
+# runs #2 and #4 red, #3 green, the site flipping between Doxygen and Jekyll within minutes). A permanently-red
+# workflow on `main` would teach anyone reading this repository to ignore red, so the trigger stayed off rather
+# than shipping known-failing CI. The owner switched Pages source to GitHub Actions on 2026-12-12, which ends
+# that pipeline — restoring this trigger was the agent-side half of closing open task 7 in AGENTS.md.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
