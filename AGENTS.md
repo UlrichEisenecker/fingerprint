@@ -93,11 +93,21 @@ for `git push` cannot call the REST API. Do not go looking for other credentials
 3) — ask instead.
 
 Status: **closed**. Applied by the owner through the GitHub web UI on 2026-12-06 and declared complete
-by the owner the same day. Treat this as finished — do not re-open it, offer to verify it again, or go
-looking for a token that would let an agent read it back. The SSH key has no REST access and the
-repository is private, so anonymous reads of its metadata return `Not Found`: only the owner can see the
-field, and their word is the evidence. That single manual step is not a violation of constraint 5 either,
-since that constraint concerns files inside the repository and the About field is not one.
+by the owner the same day. Treat this as finished — do not re-open it, and do not go looking for a token
+that would let an agent change it.
+
+**The original evidence rule is obsolete.** This section used to read that only the owner could see the
+field, because the repository was private and anonymous reads of its metadata returned `Not Found`. That
+stopped being true when the owner made the repository public on 2026-12-10. Measured on 2026-12-12: an
+unauthenticated request to `/repos/UlrichEisenecker/fingerprint` answers 200 with `private` false, and its
+`description` field holds the canonical text above — 272 characters, with `&#64;` rendered as `@`. Any agent
+can therefore read the field back without credentials: reading needs no token, only *writing* does, so
+constraint 3 still forbids hunting for one. Which other routes answer anonymously is recorded once, under
+*Reading CI results*, rather than repeated here.
+
+The task remains closed on its own merits — the live text matches this file — not because checking it is
+impossible. That single manual step was never a violation of constraint 5 either, since that constraint
+concerns files inside the repository and the About field is not one.
 
 When supplying text for that field, hand the owner a plain-text block: GitHub renders the description as
 plain text (no Markdown, no HTML) and caps it at 350 characters, so markup would show up literally and
@@ -819,6 +829,7 @@ verify alone: unauthenticated `GET`s against the REST API answer `200` (measured
 
 | Endpoint | Unauthenticated? | Gives you |
 |---|---|---|
+| `/repos/OWNER/REPO` | yes | repository visibility (`private`) and the live **About** text in `description` |
 | `/repos/…/actions/runs` | yes | run number, status, conclusion, `head_sha`, commit subject |
 | `/repos/…/commits/<sha>/check-runs` | yes | per matrix job conclusion + annotation count |
 | `/repos/…/check-runs/<id>/annotations` | yes | the failure text, e.g. "Process completed with exit code 2." |
