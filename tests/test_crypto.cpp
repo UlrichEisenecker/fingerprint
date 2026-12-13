@@ -54,19 +54,19 @@ TEST_CASE("input larger than the streaming chunk is hashed in full")
 
 TEST_CASE("to_string yields 64 lowercase hexadecimal characters")
 {
-   const std::string hex = to_string(digest_of("fingerprint"));
+   const std::string hex { to_string(digest_of("fingerprint")) };
    REQUIRE(hex.size() == kHexDigestSize);
    for (const char character : hex)
    {
-      const bool valid = (character >= '0' && character <= '9') ||
-                         (character >= 'a' && character <= 'f');
+      const bool valid { (character >= '0' && character <= '9') ||
+                         (character >= 'a' && character <= 'f') };
       REQUIRE(valid);
    }
 }
 
 TEST_CASE("digest_to_binary_string yields the raw digest bytes")
 {
-   const Digest digest = digest_of("abc");
+   const Digest digest { digest_of("abc") };
    const std::string raw { digest_to_binary_string(digest) };
    REQUIRE(raw.size() == kDigestSize);
    // First byte of SHA-256("abc") is 0xba.

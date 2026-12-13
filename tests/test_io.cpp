@@ -45,7 +45,7 @@ namespace
 
    std::string hex_of_file(const std::filesystem::path& path)
    {
-      std::ifstream stream = read_input_file(path.string());
+      std::ifstream stream { read_input_file(path.string()) };
       return to_string(calculate_fingerprint(stream));
    }
 
@@ -139,8 +139,8 @@ TEST_CASE(
 TEST_CASE(
    "write_output_file reports an uncreatable destination as an Output error")
 {
-   const auto path = std::filesystem::temp_directory_path() /
-                     "fingerprint-tests-definitely-missing" / "digest.bin";
+   const auto path { std::filesystem::temp_directory_path() /
+                     "fingerprint-tests-definitely-missing" / "digest.bin" };
 
    try
    {

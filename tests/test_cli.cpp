@@ -36,7 +36,7 @@ namespace
    /// Outcome of one parse attempt: either a context or the typed usage error.
    struct ParseResult
    {
-         bool threw = false;
+         bool threw { false };
          CommandContext context;
          ErrorStage stage { ErrorStage::Unknown };
          ExitCode code { ExitCode::UnexpectedError };
@@ -92,7 +92,7 @@ namespace
 
 TEST_CASE("no flags means the hex digest goes to the console")
 {
-   const ParseResult result = attempt({ "fp", "input.txt" });
+   const ParseResult result { attempt({ "fp", "input.txt" }) };
    REQUIRE_FALSE(result.threw);
    CHECK(result.context.action == Action::Compute);
    CHECK(result.context.input_path == "input.txt");
@@ -103,8 +103,8 @@ TEST_CASE("no flags means the hex digest goes to the console")
 
 TEST_CASE("-o alone stores the canonical binary digest in the file")
 {
-   const ParseResult result =
-      attempt({ "fp", "-o", "digest.bin", "input.txt" });
+   const ParseResult result { attempt(
+      { "fp", "-o", "digest.bin", "input.txt" }) };
    REQUIRE_FALSE(result.threw);
    REQUIRE(result.context.output_path.has_value());
    // The destination name is resolved during parsing, so every later check —
@@ -160,8 +160,8 @@ TEST_CASE("console output gets no suffix and overwriting is off unless asked")
 
 TEST_CASE("-hex with -o forces the hexadecimal form into the file")
 {
-   const ParseResult result =
-      attempt({ "fp", "-hex", "-o", "digest.txt", "input.txt" });
+   const ParseResult result { attempt(
+      { "fp", "-hex", "-o", "digest.txt", "input.txt" }) };
    REQUIRE_FALSE(result.threw);
    CHECK(result.context.format == OutputFormat::Hex);
    CHECK(result.context.destination == OutputDestination::File);
@@ -169,8 +169,8 @@ TEST_CASE("-hex with -o forces the hexadecimal form into the file")
 
 TEST_CASE("-b with -o writes the binary digest to the file")
 {
-   const ParseResult result =
-      attempt({ "fp", "-b", "-o", "digest.bin", "input.txt" });
+   const ParseResult result { attempt(
+      { "fp", "-b", "-o", "digest.bin", "input.txt" }) };
    REQUIRE_FALSE(result.threw);
    CHECK(result.context.format == OutputFormat::Binary);
    CHECK(result.context.destination == OutputDestination::File);
@@ -179,7 +179,7 @@ TEST_CASE("-b with -o writes the binary digest to the file")
 TEST_CASE(
    "binary output to the console is rejected in every spelling and order")
 {
-   const std::initializer_list<const char*> requests[] = {
+   const std::initializer_list<const char*> requests[] {
       { "fp", "-b", "input.txt" },
       { "fp", "--binary", "input.txt" },
       { "fp", "input.txt", "-b" },
@@ -187,7 +187,7 @@ TEST_CASE(
 
    for (const auto& request : requests)
    {
-      const ParseResult result = attempt(request);
+      const ParseResult result { attempt(request) };
       REQUIRE(result.threw);
       CHECK(result.stage == ErrorStage::ArgumentParsing);
       CHECK(result.code == ExitCode::UsageError);
@@ -199,8 +199,8 @@ TEST_CASE(
 
 TEST_CASE("long-form options behave like their short counterparts")
 {
-   const ParseResult result =
-      attempt({ "fp", "--binary", "--output", "digest.bin", "input.txt" });
+   const ParseResult result { attempt(
+      { "fp", "--binary", "--output", "digest.bin", "input.txt" }) };
    REQUIRE_FALSE(result.threw);
    CHECK(result.context.format == OutputFormat::Binary);
    CHECK(*result.context.output_path == "digest.bin.sha256");
@@ -210,7 +210,7 @@ TEST_CASE("help flags are honoured immediately and successfully")
 {
    for (const char* flag : { "-?", "-h", "-help", "--help" })
    {
-      const ParseResult result = attempt({ "fp", flag });
+      const ParseResult result { attempt({ "fp", flag }) };
       REQUIRE_FALSE(result.threw);
       CHECK(result.context.action == Action::ShowHelp);
    }
@@ -223,7 +223,7 @@ TEST_CASE("usage errors are typed, and each names the offending input")
          std::initializer_list<const char*> arguments;
          std::string expected_fragment;
    };
-   const Case cases[] = {
+   const Case cases[] {
       { { "fp" }, "no input file given" },
       { { "fp", "--bogus", "input.txt" }, "unknown option '--bogus'" },
       { { "fp", "-o" }, "requires a file path" },
@@ -234,7 +234,7 @@ TEST_CASE("usage errors are typed, and each names the offending input")
 
    for (const Case& item : cases)
    {
-      const ParseResult result = attempt(item.arguments);
+      const ParseResult result { attempt(item.arguments) };
       INFO("arguments: " << (item.arguments.size() > 1 ?
                                 *(item.arguments.end() - 1) :
                                 "?"));
@@ -248,7 +248,7 @@ TEST_CASE("usage errors are typed, and each names the offending input")
 
 TEST_CASE("usage_string documents the flags and the routing matrix")
 {
-   const std::string usage = usage_string("fp");
+   const std::string usage { usage_string("fp") };
    CHECK_THAT(
       usage,
       Catch::Matchers::ContainsSubstring("Usage: fp [options] <input-file>"));

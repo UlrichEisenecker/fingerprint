@@ -424,6 +424,14 @@ least quarterly.
   - Braces reject narrowing and prefer `initializer_list` constructors, so this conversion can change which
     overload is chosen. The `-Werror` build plus the full suite is the safety net; if a braced form ever
     fails to compile, that is information about an ambiguous overload rather than a reason to revert.
+  - **That safety net is not identical on both platforms.** Measured 2026-12-13 with minimal probes: a
+    **non-constant** `int` initialising `std::size_t` — `int i = 5; std::size_t k { i };` — is rejected by
+    Apple clang ("non-constant-expression cannot be narrowed") and **accepted by GCC 16**, which flags only
+    the case where the value provably does not fit (`std::size_t k { -1 }`). Both agree that a constant
+    expression whose value fits is fine (`std::size_t k { 32 }`, the `kDigestSize` form) and that an explicit
+    cast is fine. So write `static_cast<std::size_t>(i)` up front rather than shipping code one CI job
+    rejects; both images run on every push, which is the only reason this stayed a latent difference and not
+    a red build.
 - **D11 — `main` was red in CI for two commits because of one missing include** (found 2026-12-10).
   b2a4362 introduced the destination guards and used `std::filesystem` without including `<filesystem>`;
   Apple clang accepted it on transitive visibility, GCC/libstdc++ did not, so runs #37 and #38 failed while

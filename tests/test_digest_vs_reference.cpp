@@ -80,7 +80,7 @@ TEST_CASE("fp agrees with the platform's SHA-256 tool over real files")
    for (const Case& current : cases)
    {
       INFO(current.why);
-      const std::filesystem::path file = scratch.file(current.name);
+      const std::filesystem::path file { scratch.file(current.name) };
       fingerprint::testing::write_text_file(file, current.content);
 
       // Console form: what a user sees when they just run the tool.
@@ -91,7 +91,7 @@ TEST_CASE("fp agrees with the platform's SHA-256 tool over real files")
       REQUIRE(ours.status == 0);
       INFO("stderr: " << ours.error);
 
-      const std::string reference = reference_sha256_of(scratch, file);
+      const std::string reference { reference_sha256_of(scratch, file) };
       REQUIRE_FALSE(reference.empty());
 
       // Trim the trailing newline our console form adds before comparing.

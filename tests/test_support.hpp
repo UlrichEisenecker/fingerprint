@@ -100,7 +100,7 @@ namespace fingerprint::testing
     */
    inline std::filesystem::path program_path()
    {
-      const char* override = std::getenv("FINGERPRINT_BIN");
+      const char* override { std::getenv("FINGERPRINT_BIN") };
       if (override != nullptr && *override != '\0')
       {
          return std::filesystem::weakly_canonical(override);
@@ -112,7 +112,7 @@ namespace fingerprint::testing
    /// so an embedded quote closes the string and reopens as `'\''`.
    inline std::string shell_quote(std::string_view text)
    {
-      std::string quoted = "'";
+      std::string quoted { "'" };
       for (const char character : text)
       {
          if (character == '\'')
@@ -151,10 +151,11 @@ namespace fingerprint::testing
    inline RunResult run_in(const std::filesystem::path& dir,
                            const std::string& command)
    {
-      const std::string line =
-         "cd " + shell_quote(dir.string()) + " && ( " + command + " ) > " +
-         shell_quote((dir / "stdout.log").string()) + " 2> " +
-         shell_quote((dir / "stderr.log").string());
+      const std::string line { "cd " + shell_quote(dir.string()) + " && ( " +
+                               command + " ) > " +
+                               shell_quote((dir / "stdout.log").string()) +
+                               " 2> " +
+                               shell_quote((dir / "stderr.log").string()) };
 
       const int status { std::system(line.c_str()) };
       return RunResult { status,
@@ -174,7 +175,7 @@ namespace fingerprint::testing
    inline std::filesystem::path copy_program(const TempDir& scratch,
                                              std::string_view name)
    {
-      const std::filesystem::path source = program_path();
+      const std::filesystem::path source { program_path() };
       INFO("executable under test: " << source.string());
       REQUIRE(std::filesystem::is_regular_file(source));
 
@@ -246,7 +247,7 @@ namespace fingerprint::testing
    inline std::string reference_sha256_of(const TempDir& scratch,
                                           const std::filesystem::path& file)
    {
-      const std::string tool = reference_sha256_command();
+      const std::string tool { reference_sha256_command() };
       if (tool.empty())
       {
          return {};
