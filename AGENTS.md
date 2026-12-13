@@ -408,10 +408,19 @@ least quarterly.
   - **Excluded from the rule**, because braced form would be wrong or impossible: type aliases (`using
     Digest = std::array<...>`), functions deleted or defaulted with `= delete` / `= default` (§4.3 prefers
     those spellings), and default arguments in declarations.
+  - **Enumerator definitions are also excluded, and cannot be included.** Issue #1 (owner review, 2026-12-13)
+    asked for `Success { 0 }`; both compilers refuse it — Apple clang: "expected '= constant-expression' or
+    end of enumerator definition"; GCC 16: "expected '}' before '{' token". The grammar admits only `=` there,
+    so the six constants in `errors.hpp` keep their `=` and the request is declined on syntax, not taste.
   - **This is a fourth pass**, beyond the three §15 separates (format → rename → document). The first three
     never included initialisation style, which is why the gap survived adoption of the profile; it was not
     surfaced when measured either — recorded as a process failure, so the next agent checks declaration style
     explicitly instead of assuming pass 1 covered it.
+  - **Pass 4 was incomplete — a fifth pass on 2026-12-13 found 11 more sites** in `include/` and `src/`, so the
+    "46 declaration sites" figure above is an upper bound on what was converted, not a census. The sweep
+    method was the defect: a pattern matching `= expr` on one line misses declarations that break *before*
+    the `=` (`const std::string argument =` at end of line), which is how one survived and was caught only by
+    a second, line-final-`=` pattern. Enumerate with both patterns, or the count you report is wrong.
   - Braces reject narrowing and prefer `initializer_list` constructors, so this conversion can change which
     overload is chosen. The `-Werror` build plus the full suite is the safety net; if a braced form ever
     fails to compile, that is information about an ambiguous overload rather than a reason to revert.

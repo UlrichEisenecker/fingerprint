@@ -19,7 +19,7 @@ namespace fingerprint
 {
 
    /// Size of a SHA-256 digest in bytes (the canonical digest, blueprint §3A).
-   inline constexpr std::size_t kDigestSize = 32;
+   inline constexpr std::size_t kDigestSize { 32 };
 
    /// Length of the printable hexadecimal rendering of a digest.
    inline constexpr std::size_t kHexDigestSize { 2 * kDigestSize };

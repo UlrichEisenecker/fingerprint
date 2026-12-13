@@ -78,10 +78,11 @@ namespace fingerprint
       bool format_requested { false };
       bool binary_requested { false };
 
-      for (int index = 1; index < argc; ++index)
+      for (int index { 1 }; index < argc; ++index)
       {
-         const std::string argument =
-            (argv[index] == nullptr) ? std::string() : std::string(argv[index]);
+         const std::string argument { (argv[index] == nullptr) ?
+                                         std::string() :
+                                         std::string(argv[index]) };
 
          if (is_help_flag(argument))
          {
@@ -197,8 +198,9 @@ namespace fingerprint
 
    std::string usage_string(const std::string& program_name_value)
    {
-      const std::string name =
-         program_name_value.empty() ? std::string("fp") : program_name_value;
+      const std::string name { program_name_value.empty() ?
+                                  std::string("fp") :
+                                  program_name_value };
       std::string usage;
       usage += "Usage: " + name + " [options] <input-file>\n\n";
       usage += "Computes a SHA-256 fingerprint of <input-file>.\n\n";

@@ -57,7 +57,7 @@ namespace fingerprint
    /// Structured result of interpreting the command line (blueprint §3B).
    struct CommandContext
    {
-         Action action = Action::Compute;   ///< Requested top-level action.
+         Action action { Action::Compute }; ///< Requested top-level action.
          std::string program_name { "fp" }; ///< Name used in help text;
                                             ///< `parse_arguments()` replaces it
                                             ///< with the `argv[0]` basename.
@@ -78,7 +78,7 @@ namespace fingerprint
    /// Everything @ref shutdown_and_report needs to report one failure.
    struct ErrorContext
    {
-         ErrorStage stage = ErrorStage::Unknown; ///< Layer that failed.
+         ErrorStage stage { ErrorStage::Unknown }; ///< Layer that failed.
          ExitCode code {
             ExitCode::UnexpectedError
          }; ///< Exit code to return from `main()`.

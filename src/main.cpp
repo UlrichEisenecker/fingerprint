@@ -218,7 +218,7 @@ namespace
    /// FingerprintError.
    int run(int argc, char* argv[])
    {
-      const CommandContext context = parse_arguments(argc, argv);
+      const CommandContext context { parse_arguments(argc, argv) };
 
       if (context.action == Action::ShowHelp)
       {

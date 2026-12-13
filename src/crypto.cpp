@@ -20,7 +20,7 @@ namespace fingerprint
 
       /// Streaming chunk size: large enough to be I/O efficient, small enough
       /// to be trivial.
-      constexpr std::size_t kChunkBytes = 64u * 1024u;
+      constexpr std::size_t kChunkBytes { 64u * 1024u };
 
       /// RAII wrapper for OpenSSL's message-digest context.
       struct EvpMdCtxDeleter
@@ -106,10 +106,10 @@ namespace fingerprint
    std::string to_string(const Digest& digest)
    {
       std::string hex(kHexDigestSize, '\0');
-      for (std::size_t index = 0; index < digest.size(); ++index)
+      for (std::size_t index { 0 }; index < digest.size(); ++index)
       {
-         const unsigned int byte = static_cast<unsigned int>(
-            std::to_integer<unsigned char>(digest[index]));
+         const unsigned int byte { static_cast<unsigned int>(
+            std::to_integer<unsigned char>(digest[index])) };
          hex[2 * index] = kHexDigits[(byte >> 4U) & 0x0FU];
          hex[2 * index + 1] = kHexDigits[byte & 0x0FU];
       }
