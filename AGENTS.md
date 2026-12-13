@@ -764,6 +764,19 @@ appeared for that push, so the branch pipeline is gone and the race cannot recur
 GitHub Actions. README now carries the URL. Keep probing after future deploys regardless — this record was
 fooled once by a green run plus a plausible-looking root page.
 
+**A failed `Docs` run does not take the site down, and a correct-looking site is therefore not evidence that
+the latest push was published.** Measured on 2026-12-12: `Docs` #5 succeeded and put Doxygen live; the very next
+push's `Docs` #6 failed with `No artifacts named "github-pages" were found for this workflow run` from
+`deploy-pages`, while every probe still returned `Doxygen 1.18.0` at `age: 0`. Those probes were reading run #5's
+artifact — the deployment simply never replaced it. So after any push, check that **that push's** `Docs` run
+turned green; probing content alone cannot tell a fresh success from an unchanged stale one.
+
+The failure was not about content: identical steps had succeeded minutes earlier on the same workflow file, and
+the annotation text is GitHub's own "…Is githubstatus.com reporting issues with Pages or Actions? Please re-run"
+wording. Treat `No artifacts named "github-pages"` as an artifact-store or API hiccup first — re-run before
+suspecting the workflow. If it recurs on a fresh commit, then suspect the `upload-pages-artifact@v5` /
+`deploy-pages@v5` pairing instead.
+
 Two consequences for anyone verifying the published site:
 
 - **Generated filenames differ between Doxygen builds of the same version.** Homebrew's 1.18.0 here emits
