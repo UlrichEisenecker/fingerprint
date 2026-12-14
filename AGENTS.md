@@ -601,13 +601,17 @@ least quarterly.
     unchanged. `Doxyfile` carried the same claim in its comment on this file and was updated with it, as was
     the header's own description of the companion profile (previously named by a relative `.md` link — an F7-class
     Doxygen hazard as well as an identifying reference).
-  - **Deliberately untouched:** `docs/HISTORY.md`. It is a published verbatim transcript and its wording is not
-    editable by any agent, so scrubbing it would contradict that rule rather than this one; open task 8 puts the
-    decision with the owner.
+  - **`docs/HISTORY.md` was left alone, then checked — and is clean.** The handoff that seeded this work
+    asserted it still named the private code base. Measured 2026-12-14, it does not: a targeted search for
+    that code base's class, file and function names finds nothing, and the apparent hits are substrings of
+    ordinary English ("**cia**l" inside *crucial*, "functional components" as prose, "Qt-style" as the
+    comment convention this project asked for). The transcript is a dialog about *this* tool. Recorded because
+    an inherited, unverified claim had been written into this file as fact — the same failure to verify
+    before asserting that F5 and F6 describe elsewhere in the compatibility record.
   - **The exposure this does *not* close.** Anonymising HEAD leaves the original text in every earlier blob of
-    the file. Measured: all five sampled tokens are still present in 14 historical versions, and `0d61a33` is an
-    ancestor of `origin/main` and contained in tags `v0.1.5`, `v0.2.0` and `v0.2.1`. Anyone can read them from
-    GitHub's file history or a `git show` of an older commit. Closing that means rewriting published history,
+    the file. Measured: all five sampled tokens are still present in 14 historical versions, and `0d61a33` is
+    an ancestor of `origin/main` and contained in tags `v0.1.5`, `v0.2.0`, `v0.2.1` and `v0.2.2`. Anyone can
+    read them from GitHub's file history or a `git show` of an older commit. Closing that means rewriting published history,
     which the owner has already weighed and declined once for this same trade-off (D15) — so it is **their call,
     never cleanup to be performed in passing.** Same discipline as D15: refer to these names by category in
     published files, do not quote them.
@@ -898,14 +902,13 @@ already stores is exactly the duplication this section was rewritten to remove.
    partial purge is **not** licence to rewrite history: that remains owner-initiated work.
 7. *(closed 2026-12-12 — Pages source switched to GitHub Actions by the owner, push trigger restored,
    deployment verified by probe; evidence under **CI**. Number kept so older references still resolve.)*
-8. **Owner decision on two publication exposures, both recorded and neither agent-actionable.**
-   - `docs/HISTORY.md` (open since 2026-12-12): the anonymisation of D17 deliberately skipped it, because its
-     wording is a verbatim transcript no agent may edit. It still names the private code base. Either the owner
-     edits it themselves, or they authorise an exception to the untouchable-wording rule for this file only —
-     and say whether such an exception would be recorded as a syntax/content fix in its own right.
-   - Pre-anonymisation blobs of `docs/FORMATTING_GUIDELINES.md` (D17): reachable from `main`, `v0.1.5`, `v0.2.0`
-     and `v0.2.1`. Options are the same two the owner already chose between for D15 — leave it, ask GitHub to
-     de-emphasise cached views, or rewrite history. Do not act on any of them unasked.
+8. **One publication exposure left for the owner** (the other half closed by measurement on 2026-12-14).
+   - Closed: `docs/HISTORY.md` does **not** name the private code base; see the retraction under D17. There is
+     nothing to scrub and no exception to the untouchable-wording rule is needed.
+   - Open: pre-anonymisation blobs of `docs/FORMATTING_GUIDELINES.md` (D17). Measured 2026-12-14: **14
+     commits** carry the original text, reachable from `main` and from tags `v0.1.5`, `v0.2.0`, `v0.2.1` and
+     `v0.2.2`. Options are the ones the owner already weighed for D15 — leave it, ask GitHub to de-emphasise
+     cached views, or rewrite history. Do not act on any of them unasked.
 
 **Reading CI results.** The repository has been **public since 2026-12-10**, which changes what an agent can
 verify alone: unauthenticated `GET`s against the REST API answer `200` (measured, not assumed).

@@ -7,7 +7,14 @@ name: Docs
 # `make docs` gate checks against (see docs/CPP23-COMPATIBILITY.md finding F7: apt's 1.9.8 and
 # Homebrew's 1.18.0 parse Markdown differently enough that identical files disagreed).
 
-# Deploys on every push to `main`, and by manual dispatch when a re-publish is wanted without a commit.
+# Deploys on every push to `main`, nightly, and by manual dispatch when a re-publish is wanted without a commit.
+#
+# The schedule is a self-heal rather than a second trigger for its own sake. deploy-pages fails intermittently
+# with "No artifacts named github-pages" — measured 3 of 7 post-switch runs on 2026-12-14 (#6, #9, #11) — and a
+# failed run does not take the site down: it leaves the *previous* deployment serving. Without the nightly pass
+# the published documentation would therefore drift silently behind `main` until the next successful push, and
+# at that rate could stay behind for days. A nightly failure is the same flake, not a new defect, and the next
+# push redeploys; treat it as noise unless it repeats in one direction.
 #
 # This push trigger was deliberately withheld while Pages source read "Deploy from a branch": GitHub's own
 # Jekyll pipeline rebuilt on every push and either overwrote this deployment or collided with it (measured:
@@ -19,6 +26,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '37 3 * * *'
 
 permissions:
   contents: read # checkout only
