@@ -292,7 +292,10 @@ notes — was **created by locally executed large language models (LLMs), instru
 by [Ulrich Eisenecker](https://github.com/UlrichEisenecker)**. He defined the requirements, chose
 between the designs that were proposed, reviewed every change and is responsible for the result.
 The same statement appears in [`NOTICE`](NOTICE) and as a one-line header in every source file and
-script; git history records the individual steps.
+script; git history records the individual steps. Commit messages go one step further and name the
+specific model behind each change in an `Assisted-by:` trailer, read from the executing session at
+commit time. That convention started partway through the history, so earlier commits carry only the
+generic statement — they are not retro-labelled, because no record survives to say which model wrote them.
 
 Consistent with the *Purpose* statement above, no line in this repository was typed manually — including
 this sentence.

@@ -48,8 +48,36 @@ breaking one, stop and ask — never proceed on an assumption.**
      (use `#` for shell scripts).
    - New files must get that header; new documentation about the project should mention the same
      provenance where it fits naturally.
-   - Do not remove, shorten or weaken these notices. Commits may carry the trailer
-     `Assisted-by: locally executed LLM, orchestrated by Ulrich Eisenecker`.
+   - Do not remove, shorten or weaken these notices. Commit messages carry the trailer
+     `Assisted-by: locally executed LLM (MODEL, reasoning=LEVEL), orchestrated by Ulrich Eisenecker`, where
+     MODEL is the identifier read at commit time and LEVEL that session's reasoning setting, so every change
+     can be traced to the model that produced it.
+   - **Read that identifier at commit time — never carry one over.** The binding belongs to the session and
+     can change mid-conversation, so a value copied from an earlier commit, an earlier session or this very
+     file is stale by definition. Bionic records it per session and nowhere else: no environment variable
+     exposes it, and chat entries carry no per-message model. The only source is the session store:
+
+     ```console
+     ~/.lmstudio/apps/bionic/projects/<project-id>/.internal/ng-sessions.sqlite
+     ```
+
+     table `sessions`, column `session_json`, fields `modelSpecifier.indexedModelIdentifier` and
+     `inferenceConfig.reasoningLevel`. Those are the MODEL and LEVEL of the trailer above. Take the newest
+     row and let its timestamp vouch for it being this session — the loop below works from any directory,
+     since an agent's working directory is usually the repository, not the session workspace:
+
+     ```console
+     for db in ~/.lmstudio/apps/bionic/projects/*/.internal/ng-sessions.sqlite; do
+       sqlite3 "file:$db?mode=ro" "SELECT updated_timestamp, session_id, session_json FROM sessions ORDER BY updated_timestamp DESC LIMIT 1;"
+     done | sort -rn | head -1
+     ```
+
+     If the newest row is more than a couple of minutes old it may belong to a different session: ask the
+     owner — Bionic's interface shows the active model — rather than publishing an identifier you cannot
+     attribute.
+   - **Retroactive attribution is impossible and was declined.** No per-turn model record exists, so
+     commits written before this convention cannot be labelled honestly afterwards; they stay generic and
+     must not be amended to name a model.
 5. **Every change is made by an LLM.** This repository demonstrates that workflow, so nobody hand-edits
    its files: the owner states what should change and an agent performs it — code, tests, docs and
    commit messages alike. If you notice content that appears to have been edited by hand (for example a
@@ -200,8 +228,10 @@ The second build is not optional ceremony: a libc++-only green build hid a missi
 commits while CI was red (D11). Homebrew's Catch2 libs are libc++-built, so linking the test binary with
 libstdc++ can fail for ABI reasons — compiling every TU is what catches header-visibility defects.
 
-Also check that any file you added carries the provenance header (constraint 4). Then commit with an
-imperative subject and a body that explains *why*, and push `main`. CI runs the same gates on
+Also check that any file you added carries the provenance header (constraint 4), and read the executing
+model's identifier from the session store for the commit trailer (constraint 4) — it must be looked up now,
+not copied from this file or from an earlier commit. Then commit with an imperative subject and a body that
+explains *why*, and push `main`. CI runs the same gates on
 ubuntu-24.04/GCC and macos-15/Apple clang; a red build is fixed forward immediately.
 
 ## Code style and formatting
