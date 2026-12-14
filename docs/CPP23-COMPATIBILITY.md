@@ -22,7 +22,8 @@ Automation: `.github/workflows/ci.yml` runs the probe on every push/PR for both 
 appends it to the job summary; `.github/workflows/cxx23-health-check.yml` runs it weekly (and on
 demand) so toolchain drift is detected without anyone remembering. Findings below are dated; add a new
 dated entry whenever a feature's status changes, and keep the table in sync with `FEATURES` inside the
-probe script.
+probe script. Review the record after any compiler, Catch2 or OpenSSL upgrade and **at least quarterly**;
+an unreviewed dated table quietly becomes folklore.
 
 ## Baseline requirement
 
@@ -161,7 +162,8 @@ item is closed — reports are in `docs/probes/`.
 
 Both headers compile on all three local toolchains. The blockers for adopting them are on the **CI**
 side: Ubuntu 24.04 ships GCC 13 / libstdc++ 13, where the `expected` header was believed to need
-libstdc++ ≥ 14 and `print` ≥ 15. Decision (owner, 2026-12-06, recorded as D8 in `AGENTS.md`): the CI floor stays at GCC 13,
+libstdc++ ≥ 14 and `print` ≥ 15. Decision (owner, 2026-12-06, recorded as D8 in `docs/DECISIONS.md`):
+the CI floor stays at GCC 13,
 so exceptions stay — `std::expected` is parked rather than scheduled, and `std::print` remains unused for
 diagnostics. **Open:** confirm those two version floors with the weekly CI probe on ubuntu-24.04 (first
 run due 2026-12-07) and record the measured result here with its date.
@@ -201,3 +203,7 @@ Re-check after Catch2 or Apple clang upgrades.
    the build genuinely cannot work without it).
 2. Run `./scripts/probe-cxx23.sh --all` locally **and** let CI record the matrix entries.
 3. Add a dated findings entry for anything surprising, naming compiler *and* standard library versions.
+4. When a feature is **not** adopted, record why, and keep the two possible reasons apart: `std::expected`
+   *is* available at the current CI floor and is excluded purely by decision D8 (owner reaffirmed
+   2026-12-07), whereas `std::print`/`println` additionally need a libstdc++ newer than that floor. The
+   feature matrix distinguishes them; conflating them would reopen an availability debate that is not open.

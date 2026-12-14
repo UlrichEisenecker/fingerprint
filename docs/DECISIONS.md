@@ -1,0 +1,329 @@
+# Decision log — why the code looks like this
+
+<!-- Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
+     Reusable: NO. This is this project's history: one dated entry per decision, who decided, what was
+     measured, and what is explicitly NOT authorised. The SHAPE is worth copying to another repository;
+     the entries are not. -->
+
+Documentation set introduced by [`AGENTS.md`](../AGENTS.md); that file is the index. Entries are
+append-only and dated — never rewrite an entry, add a new one. Formerly a section of `AGENTS.md`.
+
+
+- **D1 — `read_input_file()` returns an owning `std::ifstream` by move**, not the blueprint's
+  `std::istream&`: a reference to a callee-owned stream dangles. Documented in `io.hpp`.
+- **D2 — `-o` alone means *binary into the file*.** The parser tracks "was `-b` explicitly given?"
+  separately from the binary format that `-o` implies; conflating them once made plain `-o` print to
+  stdout instead of writing the file (caught by `tests/test_cli.cpp`).
+- **D3 — Console output is hexadecimal only.** Raw bytes on a terminal are unreadable, so `-b` is
+  purely a format selector that requires `-o`; violating it yields exit 1 with binary output requires
+  '-o \<path\>': console output is always hexadecimal (verbatim in README). `deliver()` has no
+  binary-to-stdout branch at all, which keeps the invariant structural rather than advisory.
+- **D4 — Hex file output gets a trailing newline** so `shasum -c` and friends accept it; binary does
+  not, because padding would break the canonical 32-byte form.
+- **D5 — Language gate is `__cplusplus >= 202100L` plus a feature-test check** (in
+  `include/fingerprint/errors.hpp`, included by every header). Measured in `-std=c++23` mode: GCC 13.3.0
+  reports **`202100L`**, while Apple clang 17/21, Homebrew clang 23.1.5 and GCC 16.2.0 report `202302L`;
+  every C++20 mode reports `202002L`. The previous floor of `202110L` was wrong and **rejected our own
+  stated minimum compiler**, so the Linux CI job could not build at all — see finding F6. Because a date
+  cannot identify a standard, the gate also requires `__cpp_lib_to_underlying`, the facility actually
+  used. Verify both directions:
+  - `c++ -std=c++20 -Iinclude -fsyntax-only src/errors.cpp` → must fail with the gate message.
+  - Substitute each measured value into the real condition and compile: `202002` rejected, `202100` and
+    `202302` accepted. BSD `sed` does not expand `\n` in replacements, so prepend the `#define` rather
+    than rewriting the line in place.
+- **D6 — Catch2 include dirs are always `-isystem`.** The Makefile prefers pkg-config's
+  `catch2-with-main` and rewrites its `-I…` to `-isystem …`; otherwise Apple clang in C++23 mode
+  reports Catch2's internal `__COUNTER__` use as `-Wc2y-extensions`, which `-Werror` turns into a
+  build failure. Fallback path (`BREW_PREFIX/include`, else `/usr/local`) still links on Debian/Ubuntu
+  because their packages install into default search dirs.
+- **D7 — Makefile only, no CMake** (blueprint §1). GNU Make 3.81 ships with macOS, so there is no
+  `.RECIPEPREFIX`: recipes need real TAB characters, and `build/` + `build/tests` need explicit
+  rules because they are order-only prerequisites.
+
+- **D8 — Exceptions stay; `std::expected` is parked, not scheduled** (owner decision, 2026-12-06).
+  The throwing error model specified in blueprint §3 stays as written rather than being rewritten to a
+  value-based one, and nobody should "modernise" error handling in passing.
+  - **The reason originally recorded for this is false.** It said the CI floor's libstdc++ lacks the
+    `expected` header; the first CI probe measured `std::expected` **available** on GCC 13.3.0 / libstdc++ 13
+    (finding F5). What remains true is the other half: adopting it means changing public signatures, and
+    blueprint §3 specifies throwing behaviour.
+  - **Answered by the owner on 2026-12-07: it stands** — "we currently stay with exceptions." Availability
+    is therefore *not* the reason; what remains is API churn plus blueprint §3 specifying throwing behaviour.
+    Treat error handling as settled. Anyone tempted to migrate on the strength of F5 alone should stop:
+    `std::expected` being usable is not a request to use it, and such a change would be owner-initiated
+    work worthy of its own release, not a drive-by modernisation. "Currently" is the owner's qualifier —
+    reopen only if they raise it again.
+- **D9 — Public API names frozen; CamelCase types and Qt-style comments stay** (owner decision,
+  2026-12-09). Adopting `FORMATTING_GUIDELINES.md` §11.3 for *layout* did not import its naming or
+  comment defaults: existing public identifiers are never renamed, new type names use CamelCase, and the
+  public API must not mix CamelCase with snake_case type names; Qt-style `///` comments remain where
+  applied. Rationale — the public interface is expected to grow (the planned duplicate-file tools), so
+  stability and internal consistency outrank conformance to a profile written for another code base.
+  Enforced by constraint 7 in AGENTS.md; see also *Code style and formatting* there.
+  - **Refined later the same day:** PascalCase is acceptable for constants, particularly public ones. It
+    authorises no renaming of `kDigestSize` / `kHexDigestSize`; it removes pressure to "correct" them
+    toward UPPER_SNAKE or lower_snake, and sets expectations for new constants. Note that D9 as written
+    forbids mixing only among *type* names, while this refinement is worded more broadly — see open task 5.
+  - **Ruled 2026-12-14 (option 3, plus a fresh-ground clause).** No-mixing is per category, and the `k`
+    spelling of constants is a sanctioned exception rather than an accident to be tolerated. The freeze is
+    temporary: once the duplicate-file suite is built the owner accepts breaking published names and wants
+    D9 enforced generally — retroactively, on any old code incorporated into the new APIs. Constraint 7
+    carries the operative rule; this entry records why it reads the way it does.
+- **D10 — Braced initialisation applies to copy-initialisation too** (owner ruling, 2026-12-10). Asked
+  whether `const bool want_hex = (context.format == OutputFormat::Hex);` should have been written with
+  braces, the owner answered yes: "there are many more initializations of variables without initializer list
+  syntax". §4.1 of the guidelines words the rule as `{}` versus `()`, which on its letter does not mention
+  `= expr`; the owner's reading is authoritative and now governs — a declaration that initialises with `=`
+  is a violation, not merely a different spelling.
+  - **Excluded from the rule**, because braced form would be wrong or impossible: type aliases (`using
+    Digest = std::array<...>`), functions deleted or defaulted with `= delete` / `= default` (§4.3 prefers
+    those spellings), and default arguments in declarations.
+  - **Enumerator definitions are also excluded, and cannot be included.** Issue #1 (owner review, 2026-12-13)
+    asked for `Success { 0 }`; both compilers refuse it — Apple clang: "expected '= constant-expression' or
+    end of enumerator definition"; GCC 16: "expected '}' before '{' token". The grammar admits only `=` there,
+    so the six constants in `errors.hpp` keep their `=` and the request is declined on syntax, not taste.
+  - **This is a fourth pass**, beyond the three §15 separates (format → rename → document). The first three
+    never included initialisation style, which is why the gap survived adoption of the profile; it was not
+    surfaced when measured either — recorded as a process failure, so the next agent checks declaration style
+    explicitly instead of assuming pass 1 covered it.
+  - **Pass 4 was incomplete — a fifth pass on 2026-12-13 found 11 more sites** in `include/` and `src/`, so the
+    "46 declaration sites" figure above is an upper bound on what was converted, not a census. The sweep
+    method was the defect: a pattern matching `= expr` on one line misses declarations that break *before*
+    the `=` (`const std::string argument =` at end of line), which is how one survived and was caught only by
+    a second, line-final-`=` pattern. Enumerate with both patterns, or the count you report is wrong.
+  - Braces reject narrowing and prefer `initializer_list` constructors, so this conversion can change which
+    overload is chosen. The `-Werror` build plus the full suite is the safety net; if a braced form ever
+    fails to compile, that is information about an ambiguous overload rather than a reason to revert.
+  - **That safety net is not identical on both platforms.** Measured 2026-12-13 with minimal probes: a
+    **non-constant** `int` initialising `std::size_t` — `int i = 5; std::size_t k { i };` — is rejected by
+    Apple clang ("non-constant-expression cannot be narrowed") and **accepted by GCC 16**, which flags only
+    the case where the value provably does not fit (`std::size_t k { -1 }`). Both agree that a constant
+    expression whose value fits is fine (`std::size_t k { 32 }`, the `kDigestSize` form) and that an explicit
+    cast is fine. So write `static_cast<std::size_t>(i)` up front rather than shipping code one CI job
+    rejects; both images run on every push, which is the only reason this stayed a latent difference and not
+    a red build.
+- **D11 — `main` was red in CI for two commits because of one missing include** (found 2026-12-10).
+  b2a4362 introduced the destination guards and used `std::filesystem` without including `<filesystem>`;
+  Apple clang accepted it on transitive visibility, GCC/libstdc++ did not, so runs #37 and #38 failed while
+  every local build was green. Fixed by adding the include — proven causally, not inferred: extracting
+  `5b7f505` with `git archive` and adding only that line made `g++-16 -Werror` compile cleanly.
+  Two lessons generalise beyond this file. First, a local green build on libc++ is **not** evidence that the
+  code compiles; CI's Linux job is the portability check (as `CI_AND_PAGES.md` says) and it had been right for two runs.
+  Second, nobody noticed because reading CI results was assumed impossible — see *Reading CI results* in `CI_AND_PAGES.md`, which
+  is now a supported action. Had anyone looked, "red since b2a4362" would have been visible immediately.
+- **D12 — `to_string(const Digest&)` replaced `digest_to_hex_string`, and it cannot live in `std`**
+  (owner proposal, 2026-12-10). The owner asked for `std::to_string(digest)` on the reasoning that the
+  `to_string` family is a widely recognised convention and that a hex string is the only sensible
+  rendering of a digest, so naming the encoding in the function name adds nothing. Both premises hold;
+  the spelling does not.
+  - **Adding it to `std` is ill-formed.** A program may not declare names in namespace `std` beyond the
+    narrow exemptions in [namespace.std], and a user-defined overload for a user-defined type is not one of
+    them. That alone settles it — no second argument needed, and an earlier version of this entry offered one
+    that was wrong: it claimed such a declaration would be unreachable by ADL. The opposite holds. `Digest`
+    is an alias for `std::array` of `std::byte`, so its only associated namespace **is** `std`; had the
+    declaration been legal there, ADL would have found it from anywhere.
+  - **The legal equivalent, and what it does not buy.** `fingerprint::to_string(const Digest&)` in `crypto.hpp`
+    is found unqualified *only* from inside this namespace, by ordinary lookup. It is **not** reachable by ADL:
+    measured on 2026-12-12 with a throwaway probe compiled `-fsyntax-only`, an unqualified
+    `to_string(digest)` written in the global namespace fails to compile for exactly the reason above —
+    associated namespaces of `std::array<std::byte, N>` contain `std` and never `fingerprint`. Callers outside
+    must qualify or write `using fingerprint::to_string;`, which is what the tests do. So the convention's name
+    recognition carries over, but its lookup convenience does not.
+  - **The asymmetry is worth knowing, because it is easy to assume otherwise.** The sibling
+    `to_string(ErrorStage)` in `errors.hpp` *is* ADL-findable from anywhere: a scoped enum declared in
+    `fingerprint` makes that namespace associated with the type. Same probe, same call shape — it compiles.
+    Two overloads of one name in one namespace therefore differ in discoverability purely because of what their
+    argument types are.
+  - **No compatibility alias.** The owner said "changing it to", and this is pre-1.0 with no external users,
+    so `digest_to_hex_string` was removed outright rather than deprecated in place — see constraint 7 in AGENTS.md for what
+    that exception covers, and the historical note in `crypto.hpp` which must not be swept by a rename.
+- **D13 — The executable is named `fp`, not `fingerprint`** (owner request, 2026-12-10). The project,
+  namespace, include directory and repository keep the long name; only the binary was shortened. Collision
+  check: `/usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin command -v fp`
+  finds nothing on macOS, so `fp` is not shadowed by a system utility here. That evidence is per-image and
+  ages, which is why CI now reports whether `fp` pre-exists on each runner image rather than this file being
+  trusted as a permanent answer.
+  - **Diagnostics name the program the user actually typed.** Because of the rename, hardcoded `"fingerprint:"`
+    prefixes would tell someone who ran `fp` to run `fingerprint -help`. So the invoked basename is resolved
+    once in `main()` and threaded through: new public `fingerprint::program_name(char* argv_zero)` plus
+    `ErrorContext::program_name`, defaulting to `"fp"`. One definition of the basename logic, not a copy per
+    call site.
+  - The self-overwrite guard follows the name, since it compares against `argv[0]` rather than a literal —
+    renaming cannot silently disable it (see D14 and `tests/test_main_guards.cpp`).
+- **D14 — `-o` never replaces an existing file without `-f`, and gains `.sha256` automatically**
+  (owner request, 2026-12-10). Previously `-o existing.txt input.txt` silently overwrote `existing.txt`
+  with 32 raw bytes and exited 0. Two rules now apply:
+  - **Suffix rule:** `-o digest` writes `digest.sha256`; a name already ending in `.sha256` is left alone
+    (no doubling), so `-o xyz xyz.txt` yields `xyz.sha256`. The suffix names the algorithm, matching sidecar
+    conventions and what `shasum -c` expects. Applied inside `parse_arguments()` so every later check —
+    including the identity guards — sees the final path rather than a pre-suffix approximation.
+  - **No-clobber:** an existing destination is refused unless `-f` / `--force` is given. The owner's
+    placeholder name was `--silent-overwrite`; `-f/--force` won because it matches `rm`, `cp` and `mv`,
+    whereas "silent overwrite" describes a behaviour no user reaches for by that name.
+  - **Exit code 3 (`OutputError`), not 1.** Deliberate: 1 means the command line was wrong, but here the
+    command line was fine and the filesystem refused — the remedy is a flag about intent, not a syntax fix.
+    This extends the exit-code contract in README; keep the two in step. Note that the *suite* asserts this as
+    non-zero plus message text (see `TESTING.md`), because `std::system()` status is not portable;
+    the numeric value was confirmed by direct invocation, so do not read the tests as pinning `3`.
+  - **Stated limitation:** this is a pre-flight check plus write, so there is a TOCTOU window. `O_EXCL` would
+    close it but needs platform-specific open flags, which costs more portability than the race is worth here.
+  - With the suffix rule in place, an arbitrary existing file is nearly unreachable from a bare `-o name`
+    (only names already ending in `.sha256` are), so the guard covers a residual case. Defense in depth —
+    keep both.
+- **D15 — One commit's identity metadata names an internal host; history will NOT be rewritten**
+  (owner decision, 2026-12-11). Commit `b2a4362` was created on another machine whose git identity was set to
+  a university-internal address rather than the GitHub noreply address used by every other commit. The owner
+  chose to ask GitHub to purge cached views and explicitly declined rewriting history.
+  - **Do not "fix" this.** No force-push of `main`, no moving or re-cutting any tag, no `filter-branch` /
+    `filter-repo` run, and no amending of that commit — not in passing, not as cleanup. Rewriting published
+    history would break every existing clone (the repository is public and used for teaching) and the owner
+    has already weighed and rejected that cost. Raise it again only if they reopen it.
+  - **Scope of the leak, measured rather than assumed:** the address appears in commit metadata only — both
+    author and committer fields of that one commit. It is absent from every blob in history (`git cat-file`
+    over all objects: zero hits) and from every commit message, so no file content or prose carries it. It
+    reaches readers through the commit view, the `.patch` / `.diff` endpoints and the commits API; it maps to
+    no GitHub account object, so it links to no other identity.
+  - **What was asked for, and its limit:** a support request to purge cached views (rendered diffs, search
+    indexing). That addresses caches only — the git object stays reachable from `main` and from tags
+    `v0.1.5` / `v0.2.0`, which contain that commit. If complete removal is ever wanted it requires rewriting
+    history plus the cache purge together; that pairing is why this entry exists, so the two are not confused.
+  - **Deliberately not spelled out here.** This file is published and in Doxygen's `INPUT`, so writing the
+    literal address would republish exactly what the request asks GitHub to de-emphasise. Identify it by SHA.
+    Same rule applies to README, comments and commit messages: reference `b2a4362`, never quote the string.
+  - **Prevention:** set a noreply identity per machine before committing anything — `git config user.email`
+    in the clone, not globally. This happened once because a second machine was configured with its login
+    default; verify it on any new machine before the first commit lands there.
+- **D16 — Normalising a path does not make it the same file: reproduce the lookup too**
+  (hole found and closed 2026-12-11, after `v0.2.0`). The guards compare
+  `std::filesystem::weakly_canonical()` results, which fixed spelling divergence (`./fp` vs `fp`,
+  `nest/../x`) — but check 2 still compared the destination against a bare `argv[0]` canonicalised **against
+  the working directory**, and a slash-less name was never looked up there: it came from a `$PATH` search.
+  Measured, not theorised: image installed as `bin/fpY.sha256`, invoked bare from another directory,
+  `fpY.sha256 -f -o <abs>/bin/fpY.sha256 in.txt` → exit 0, no message, an 84 KB executable replaced by 32 raw
+  digest bytes.
+  - **Fix:** expand a slash-less `argv[0]` across every `$PATH` entry (empty entry = cwd, per POSIX) and
+    refuse if the destination matches any candidate. Candidates count on mere existence rather than the
+    executable bit — over-refusing costs an error message, under-refusing costs the user their program.
+    Implemented with `std::filesystem` plus `getenv("PATH")` only: no platform call, so both CI images behave
+    identically and constraint 7 in AGENTS.md is untouched. A stripped `PATH` degrades to one cwd candidate rather than to
+    no check, so the environment cannot disable the guard.
+  - **The general lesson:** normalisation resolves *spelling*, not *provenance*. Any check that compares a
+    caller-supplied path against something the program obtained by searching (`argv[0]`, `$PATH`, config
+    discovery) must reproduce that search before comparing — canonicalising both sides is not enough.
+  - **Second lesson, about `-f`:** this survived because check 3 was catching it *by accident* — without
+    `-f`, the clobber guard refused and everything looked fine. Whenever an override flag is added to a set of
+    safety checks, re-verify each check with the override **active**; one guard's coverage can hide another
+    guard's hole. The regression case therefore passes `-f` deliberately.
+  - **Evidence:** disabling just the PATH expansion fails exactly 3 assertions in the new case and leaves the
+    other 40 cases green — so the test catches this specific defect and nothing else was leaning on it.
+    Remaining gap, stated rather than hidden: an `argv[0]` that lies outright (`exec -a unrelated fp …`) is
+    not caught; identifying the running image needs `/proc/self/exe` or `_NSGetExecutablePath`. That is
+    deliberate subterfuge by the caller, not a mistyped flag.
+- **D17 — Anonymising a vendored document changes HEAD, not history** (2026-12-12).
+  `docs/FORMATTING_GUIDELINES.md` is the owner's own style profile, measured on a private teaching code base
+  and vendored verbatim (`0d61a33`, 2026-12-10 — the day the repository became public). Publication therefore
+  exposed identifying content of that other project: its module directory names, class and function names,
+  test file names, and one third-party toolkit. The owner asked for such content to be removed where it is
+  incidental and anonymised where a rule needs an example to stay readable, then committed and pushed.
+  - **What changed.** 61 scripted substitutions — 59 in the profile plus 2 in `Doxyfile` and `.clang-format`,
+    whose comments named the sibling profile and a third-party analysis tool. Each pattern was asserted to have
+    matched: the script reports unmatched patterns and exits non-zero rather than editing around them.
+    Four further tokens fell to a follow-up sweep, two more only to a case-insensitive one (see *Environment
+    gotchas*). Identity became role or neutral names (`fraction_t`, `combo_base`, "one algorithmic translation
+    unit"); the generic word "corpus" stayed, because it identifies nothing on its own.
+  - **What did not.** Every rule, section number, enforcement tag and measurement. Aggregate figures remain
+    (~240 files across five modules; 593 Allman vs 47 K&R braces); per-directory breakdowns were dropped,
+    since those were the identifying part. Structure was diffed against a backup — code fences 34 → 34,
+    headings 63 → 63, `§` references 139 → 140 — because one scripted replacement had silently dropped a
+    closing fence and would have corrupted the document without changing any rule text.
+  - **A stale provenance statement is a defect.** The header claimed "vendored verbatim … wording is not to be
+    edited here", which anonymisation makes false; it now records both dates and that rules and numbering are
+    unchanged. `Doxyfile` carried the same claim in its comment on this file and was updated with it, as was
+    the header's own description of the companion profile (previously named by a relative `.md` link — an F7-class
+    Doxygen hazard as well as an identifying reference).
+  - **`docs/HISTORY.md` was left alone, then checked — and is clean.** The handoff that seeded this work
+    asserted it still named the private code base. Measured 2026-12-14, it does not: a targeted search for
+    that code base's class, file and function names finds nothing, and the apparent hits are substrings of
+    ordinary English ("**cia**l" inside *crucial*, "functional components" as prose, "Qt-style" as the
+    comment convention this project asked for). The transcript is a dialog about *this* tool. Recorded because
+    an inherited, unverified claim had been written into this file as fact — the same failure to verify
+    before asserting that F5 and F6 describe elsewhere in the compatibility record.
+  - **The exposure this does *not* close.** Anonymising HEAD leaves the original text in every earlier blob of
+    the file. Measured: all five sampled tokens are still present in 14 historical versions, and `0d61a33` is
+    an ancestor of `origin/main` and contained in tags `v0.1.5`, `v0.2.0`, `v0.2.1` and `v0.2.2`. Anyone can
+    read them from GitHub's file history or a `git show` of an older commit. Closing that means rewriting
+    published history, which the owner has already weighed and declined once for this same trade-off (D15) —
+    so it is **their call, never cleanup to be performed in passing.** Same discipline as D15: refer to these
+    names by category in published files, do not quote them.
+  - **Decided 2026-12-14: leave both exposures alone — and retract the other half of the claim.** The owner's
+    reasoning is that the directory names belong to another of their own projects, published publicly, and
+    that the D15 hostname is commit metadata rather than a security exposure. Both premises were checked
+    before recording rather than accepted: the hostname appears in one commit, in author and committer fields
+    only, with zero content hits in history and an NXDOMAIN for the host. And the claim that
+    `docs/HISTORY.md` still names the private code base was **inherited unverified** — it arrived with the
+    handoff that seeded this work and had never been tested, because every sweep deliberately excluded that
+    file. Measured now, it does not: the apparent hits are substrings of ordinary English ("**cia**l" inside
+    *crucial*, "functional components" as prose, "Qt-style" as the comment convention this project asked for).
+    Recorded as a retraction as well as a decision, because an unverified claim resting in these files as
+    fact is the failure worth remembering — it stayed there for two days looking like evidence.
+- **D18 — Contribution control is GitHub's access model, not a provenance rule** (owner clarification,
+  2026-12-12). The requirement is that nothing lands except through the registered contributor accounts. It
+  was never "only LLM-authored changes may land" — that framing was withdrawn as unenforceable and **must not
+  be re-proposed**. Direct pushes are already confined to accounts holding write access, which GitHub grants
+  per repository; a fork's pull request is the single inbound path a public repository cannot close (no such
+  toggle exists), and it changes nothing until an owner merges — so every commit on `main` is by definition
+  owner-sanctioned. Measured 2026-12-12: `/rulesets` answers `[]` anonymously, so no ruleset currently guards
+  `main`; branch protection and the collaborator list answer 401 without admin rights and remain unverified,
+  as does the count of write-granted accounts (`/contributors` shows only committers — one account today).
+  Should stricter control ever be wanted, the lever is a ruleset requiring a pull request before pushing to
+  `main` with bypass restricted to admins; that is an owner decision, never an agent default.
+
+
+---
+
+## Formatting-pass history
+
+The evidence behind the two style decisions above, moved here from `AGENTS.md` on 2026-12-14 so the
+index holds rules rather than narration.
+
+**Applied 2026-12-09 — pass 1 only (format).** All 12 sources were reformatted: ~1150 added / 835 removed
+lines, every file touched, because this code base was 2-space K&R and the profile is 3-space Allman.
+Verified per §14: config proven live on a mangled snippet (step 1), no tabs or trailing whitespace
+(step 2), idempotent second run (step 4), no protection markers (step 5); zero comment words lost —
+`ReflowComments` re-wrapped long `///` lines, which is layout, not content; build clean under `-Werror`,
+173 assertions pass, docs gate empty.
+
+**Passes 2 and 3 are cancelled by the owner (2026-12-09, D9)** — they will not happen at all, quite
+apart from §15 forbidding the combination:
+
+- **No rename pass (§3).** Public API names are frozen (constraint 7 in AGENTS.md). The profile's `snake_case` default
+  does not apply to them; new public type names use CamelCase so the surface stays internally consistent,
+  and mixing CamelCase with snake_case *type* names in the public API is not allowed.
+- **No comment-style pass (§9.1).** Qt-style `///` comments stay where they already are — "Qt-style is
+  ok, if it is already applied, no need to change it." Nothing in `blueprint/BLUEPRINT.md` mandates
+  either style (the phrase appears only in the published transcript), so this settles preference rather
+  than overriding a requirement.
+
+**Applied 2026-12-10 — pass 4 (braced initialisation, D10).** 46 declaration sites in 10 files converted
+from `= expr` to `{ expr }`; the owner's metrics for this run were START 08:37 CET, FILES 10, STOP 09:22 CET.
+Most of that half hour was spent proving the inventory rather than editing it, which is the right trade: a
+first scanner pass silently matched nothing (it required brace-depth zero and so skipped everything inside a
+namespace), and a second mis-skipped `constexpr char kHexDigits[]` by treating any bracket as a structured
+binding. Every one of the 20 skipped sites was then classified and justified — two type aliases, sixteen
+assignments to existing members (`context.format = ...`, `hex[2 * index] = ...`), one `operator=`, one
+`= delete` — so "nothing else matched" is a checked result rather than an assumption.
+
+Three things this pass taught that are worth keeping:
+
+- **Run the formatter twice after any structural edit.** One `make format` pass left two sites in `cli.hpp`
+  that its own `format-check` then rejected: with braced initialisers plus trailing `///<` comments it needs a
+  second pass to converge. §14 step 4 exists for exactly this and skipping it is how a green-looking local run
+  would have shipped an unformatted tree.
+- **Some expansions are not incidental.** Eight converted sites stay multi-line because joining them would
+  exceed the 80-column limit *once the trailing comment is counted* (93–111 columns; `cli.cpp:41` is 88 with
+  its indentation). Verified by measuring, after an earlier measurement that wrongly called one of them
+  joinable because it stripped the indent before counting. §8.1 asks for incidental wraps to be joined — these
+  are not incidental, and clang-format agrees: `format-check` accepts them.
+- Braces were safe here but are not free: they reject narrowing and prefer `initializer_list`, so the pass was
+  gated on a clean `-Werror` build with **both** standard libraries plus all 234 assertions, and comment text
+  was diffed before/after (1983 words, zero drift) because §4.1 is a code change that must not touch Doxygen.

@@ -3,9 +3,9 @@ PROJECT_NAME           = "fingerprint"
 PROJECT_BRIEF          = "SHA-256 file fingerprint utility (C++23)"
 OUTPUT_DIRECTORY       = doc
 
-# README.md is the landing page; AGENTS.md keeps the contributor/agent working notes and docs/
-# holds reference material such as the C++23 compatibility matrix — all in one doc set, which also
-# makes cross-links between them resolvable (WARN_AS_ERROR would flag a broken one).
+# README.md is the landing page. AGENTS.md is the index of the contributor/agent documentation set and
+# docs/ holds every file of that set — decisions, toolchain, CI and Pages, testing, the C++23 record —
+# so cross-links among them resolve (WARN_AS_ERROR would flag a broken one).
 INPUT                  = include src README.md AGENTS.md docs
 FILE_PATTERNS          = *.hpp *.cpp *.md
 RECURSIVE              = YES

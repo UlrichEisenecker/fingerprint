@@ -43,7 +43,8 @@ jobs:
 
       # Reports what the image itself ships, deliberately BEFORE any install step could add a tool and
       # mask that. This is the evidence for keeping `make format-check` local-only until both images offer
-      # the pinned clang-format 23.x used locally — see AGENTS.md, *Code style and formatting*, open task 4.
+      # the pinned clang-format 23.x used locally — see docs/TOOLCHAIN.md (version skew) and AGENTS.md
+      # open task 4.
       # It observes and never enforces, so it cannot fail a run.
       - name: Report formatter availability
         continue-on-error: true

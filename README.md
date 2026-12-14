@@ -61,7 +61,7 @@ publish rather than shipping a page with broken markup.
 
 Prefer linking that root over deep links into the doc set. Doxygen names generated pages from the build path,
 and those names differ between platforms even at the same version — a URL copied out of a local `doc/html` can
-404 for readers (AGENTS.md, *Environment gotchas*).
+404 for readers (AGENTS.md, then `docs/TOOLCHAIN.md` under *Environment gotchas*).
 
 Source layout follows `.clang-format` — 80 columns, 3-space indent, Allman braces. Formatting is a
 deliberately separate kind of change from editing code, so `make format` should be committed on its own.
@@ -271,10 +271,14 @@ instead of rotting. `./scripts/probe-cxx23.sh --all` reproduces it locally.
 
 ## Continuing the work
 
-[AGENTS.md](AGENTS.md) is the working notes file for agents and contributors resuming this project —
-on the same machine or a new one. It holds the setup commands, the pre-commit verification checklist,
-the invariants that must not break, the decision log behind non-obvious code (including where we
-deliberately deviate from the blueprint), and platform gotchas that cost time to rediscover.
+[AGENTS.md](AGENTS.md) is the entry point for agents and contributors resuming this project — on the same
+machine or a new one. It carries the hard constraints, the invariants that must not break, the commands,
+the pre-commit verification checklist and the open tasks, and it indexes the rest of the documentation
+set: [`docs/DECISIONS.md`](docs/DECISIONS.md) holds the decision log behind non-obvious code (including
+where we deliberately deviate from the blueprint), [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) the setup
+commands and platform gotchas that cost time to rediscover, [`docs/CI_AND_PAGES.md`](docs/CI_AND_PAGES.md)
+the CI and publishing behaviour, [`docs/TESTING.md`](docs/TESTING.md) the test conventions, and
+[`docs/REUSE.md`](docs/REUSE.md) explains which of those files may be carried into another repository.
 
 It opens with **Hard constraints** set by the owner — write access limited to this repository root,
 package-manager changes only after asking, credentials usable for exactly this repository, and keeping

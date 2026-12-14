@@ -21,7 +21,8 @@ name: Docs
 # runs #2 and #4 red, #3 green, the site flipping between Doxygen and Jekyll within minutes). A permanently-red
 # workflow on `main` would teach anyone reading this repository to ignore red, so the trigger stayed off rather
 # than shipping known-failing CI. The owner switched Pages source to GitHub Actions on 2026-12-12, which ends
-# that pipeline — restoring this trigger was the agent-side half of closing open task 7 in AGENTS.md.
+# that pipeline — restoring this trigger was the agent-side half of closing the Pages task; the
+# evidence now lives in docs/CI_AND_PAGES.md.
 on:
   push:
     branches: [main]
