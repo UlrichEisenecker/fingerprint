@@ -294,8 +294,12 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
   - **Two behavioural rulings.** The memory default is auto-detected with a floor instead of a fixed 8 GiB,
     so a run scales to the machine it runs on; an empty-file class is summarised as a count instead of
     listing every member, because every empty file shares one digest and such a class can hold millions.
-  - **Still open:** the TSV escaping scheme (spec §8), and whether the shared library should drop its
-    `fingerprint`-based name now that the executables have one.
+  - **The escaping scheme, settled a moment later** (spec §8): TSV uses backslash escapes as the
+    documented default, `--null` exists for exactness, and **JSON is the lossless format**. Worth keeping
+    in the log because the owner had overlooked this question once and it nearly stayed open: it was the
+    last design point blocking M1, since the output writer had no contract to aim at. Only one question
+    remains unanswered — whether the shared library should drop its `fingerprint`-based name now that the
+    executables have one.
   - **A name that contradicts its own rationale, recorded rather than tidied away.** The proposal argued
     for calling the third tool *reconcile*, because it is an audit and "diff" invites line-level
     expectations the tool never satisfies. The owner's original term was "semantic diff for directories",

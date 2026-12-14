@@ -9,9 +9,10 @@
 
 **Status: v1.0, approved.** No code exists for any of it yet. Decisions marked *(owner)* were made by
 the owner; items still marked *(proposed)* are this agent's recommendation and need explicit
-confirmation — exactly one remains, the TSV escaping scheme in §8. Written by a locally executed LLM
-from the owner's stated requirements. Revised 2026-12-14: the three names, the memory-budget default,
-the empty-file policy, the branch strategy, and publication.
+confirmation. The design questions in §14 are settled apart from the shared library's name. Written by
+a locally executed LLM from the owner's stated requirements. Revised 2026-12-14: the three names, the
+memory-budget default, the empty-file policy, the TSV escaping scheme, the branch strategy, and
+publication.
 
 ## 1. Scope and non-goals
 
@@ -118,8 +119,17 @@ digest	size	root	path
 
 `--json` emits the same data as classes with member arrays, hand-written — no JSON dependency is added.
 Ordering is byte-order by root then path; identical inputs give byte-identical output (tested). Paths
-containing tabs or newlines must be escaped in TSV; the scheme is **open item 4c** (§14) and is the last
-undecided point in this document. `--null` offers NUL-terminated records in the style of `find -print0`.
+containing tabs or newlines are escaped in TSV with **backslash escapes** — `\t`, `\n`, `\r` and `\\`
+— the documented default *(owner, 2026-12-14)*. It is a convention, not a guarantee: the backslash is
+itself escaped, so the field stays unambiguous, but a reader has to know the convention to interpret it.
+`--null` offers NUL-terminated records in the style of `find -print0` for exactness without reading
+escapes, and **JSON is the lossless format** — it escapes by rule, and a JSON reader needs no convention
+at all. The three are a ladder rather than equivalents: TSV for reading and pipes, `--null` for shell
+tools, JSON for programs.
+
+*(proposed, unconfirmed)* a path that is not valid UTF-8 passes through TSV and `--null` as raw bytes,
+and is escaped in JSON as `\u` sequences over those bytes — lossless, though the result may not be
+readable as text.
 
 ## 9. Exit codes — one policy for all four tools
 
@@ -177,16 +187,18 @@ branch is split off at M3 so each tool's work stays reviewable and revertible on
 
 ## 14. Open items needing the owner
 
-The deferral imposed on 2026-12-12 was lifted the same day, and four of these are now answered.
+The deferral imposed on 2026-12-12 was lifted the same day. Everything it covered is now answered, and
+the only question left standing is the one raised afterwards, in item 5.
 
 1. ~~Confirm or replace the three names~~ — **decided**: `fdf-dupes`, `fdf-shared`, `fdf-diff` (§2).
 2. ~~Publication policy~~ — **decided**: published on the owner's instruction, so these files now live in
    git and in the generated doc set. The reason they were kept local was that an untracked file does not
    survive disk loss; that argument is gone, and so is the exclusion from Doxygen's `INPUT`.
 3. ~~Branch name~~ — **decided**: a single `bionic/fdf-suite` for M1 and M2, split at M3 (§13).
-4. Split — **(a) decided**: the memory default is auto-detected with a floor (§7). **(b) decided**: an
-   empty-file class is summarised as a count (§10). **(c) open**: the TSV escaping scheme (§8). It is the
-   only undecided point left, and it blocks M1's render stage rather than its walking or hashing — so
-   implementation can begin, but the output writer has no settled contract to aim at until this is settled.
+4. Split — all three **decided**. **(a)** the memory default is auto-detected with a floor (§7).
+   **(b)** an empty-file class is summarised as a count (§10). **(c)** TSV uses backslash escapes, `--null`
+   gives exactness, and JSON is the lossless format (§8), settled 2026-12-14 after the owner had
+   overlooked it once. With that, nothing in the design blocks M1: the output writer finally has a
+   contract to aim at.
 5. *(raised 2026-12-14)* whether the shared library should shed its `fingerprint`-based name
    (`libfingerprintcore.a`) now that the executables have one.
