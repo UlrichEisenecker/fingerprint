@@ -12,7 +12,8 @@
  * translation unit. Anything here must stay portable: CI runs it on libc++ and
  * libstdc++.
  */
-#pragma once
+#ifndef FINGERPRINT_TEST_SUPPORT_HPP
+#define FINGERPRINT_TEST_SUPPORT_HPP
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -263,3 +264,5 @@ namespace fingerprint::testing
    }
 
 } // namespace fingerprint::testing
+
+#endif // FINGERPRINT_TEST_SUPPORT_HPP

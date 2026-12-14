@@ -241,6 +241,16 @@ naming, Doxygen comments, 80 columns, 3-space indent, Allman braces unconditiona
 the single source of truth for every rule tagged **[F]**; rules tagged **[A]** (naming, `{ }` versus `()`
 initialisation, comment content) are agent work that no formatter performs — see §11.2 there.
 
+**Include guards are classical; `#pragma once` is not used** (owner, 2026-12-14; profile §5.2 forbade it
+all along, so this closes the last violation rather than setting a new rule). Every header carries
+`#ifndef` / `#define` … `#endif // NAME`, the closing comment mandatory. Names are namespaced
+`FINGERPRINT_FILE_HPP` — `FINGERPRINT_CLI_HPP` through `FINGERPRINT_TEST_SUPPORT_HPP` — a deliberate,
+recorded deviation from §5.2's bare file-name rule: four public headers already established the prefixed
+form, and the prefix keeps a test helper's macro from colliding with a same-named header elsewhere. The
+last `#pragma once` was in `tests/test_support.hpp`; `FINGERPRINT_TEST_SUPPORT_HPP` replaces it. For any
+new header, the check to repeat is a translation unit that includes it twice: both toolchains must compile
+it (`-Werror`), which is what proves the guard rather than the convention that it looks right.
+
 **Applied 2026-12-09 — pass 1 only (format).** All 12 sources were reformatted: ~1150 added / 835 removed
 lines, every file touched, because this code base was 2-space K&R and the profile is 3-space Allman.
 Verified per §14: config proven live on a mangled snippet (step 1), no tabs or trailing whitespace
