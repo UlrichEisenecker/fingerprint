@@ -1,13 +1,16 @@
 <!-- Provenance: authored by locally executed LLMs, instructed and orchestrated by Ulrich
      Eisenecker; vendored from the owner's private copy on 2026-12-10 and anonymised on 2026-12-12 for
      publication: names identifying the code base it was measured from are replaced by neutral
-     ones. Rules, section numbering, enforcement tags and measurements are unchanged. Layout of
+     ones. Rules, section numbering, enforcement tags and measurements are unchanged. Structural claims
+     about the measured project's layout (module count, a documented subtree, per-module distributions)
+     were removed on 2026-12-14: they describe a layout that does not exist in this repository and could
+     mislead a reader here; file-name examples that illustrate a rule were kept. Layout of
      this file is deliberately outside clang-format's FORMAT_SRCS. -->
 
 # FORMATTING GUIDELINES
 
 Coding style for this C++ code base. Layout rules were derived by measuring a legacy code base
-of roughly 240 `.cpp` / `.hpp` files spread over five modules; naming and commenting defaults are
+of roughly 240 `.cpp` / `.hpp` files; naming and commenting defaults are
 **prescriptive** — they define how new code is to be written, not what the legacy corpus contains.
 
 The measured project is deliberately **not named**, and its file, directory and identifier names
@@ -40,7 +43,7 @@ This document has **two consumers** and is structured to serve both:
 
 ## 1. Scope & evidence base
 
-* Reference corpus: **~240 files** in five modules, ~18 000 lines. Layout is measured from it; naming/comment defaults here are chosen by the project owner and deliberately differ from most of the corpus (§3, §9).
+* Reference corpus: **~240 files**, ~18 000 lines. Layout is measured from it; naming/comment defaults here are chosen by the project owner and deliberately differ from most of the corpus (§3, §9).
 * **Excluded as non-normative**: three machine-generated files produced by a source-inspection
   tool. They are the *only* files in the corpus using K&R braces and `template<`, which is why the
   brace-style measurement below reads so cleanly. Do not imitate them; do not use them to judge
@@ -113,7 +116,7 @@ All name *spelling* rules live here — files, types, functions, variables, memb
 | Enumerator | follow the chosen constant spelling (row 7) | same | Corpus has almost no enums (one header with `False`, `True`); do not infer a rule from it. |
 | Macro, include guard | `NAME_OF_IDENTIFIER` — `COMBO_HPP`, `FRACTION_OPERATORS_HPP`, `CATCH_CONFIG_MAIN` | unchanged (already upper-snake) | Guards match the file name exactly in 23/23 headers (§5.2). |
 | Type alias (`using X = …`) | `name_of_identifier_t` — `grid_t`, `pin_t`, `ulli_t` | mixed: `Grid`, `Pin`, and `_t`-suffixed forms | Variant B resolves the corpus ambiguity by always using `_t`. |
-| Source file | `name_of_identifier.cpp` / `.hpp` — `fraction.hpp`, `math_helper.cpp`, `descriptive_statistics.cpp` | `PascalCase.cpp` — `LegacyGrid.cpp` | ~198 PascalCase vs ~24 snake_case in the corpus; one whole subtree already uses Variant B, so it is idiomatic here. Test files keep their suffixes (`*_ut.cpp`, `unit_tests.cpp`, `bm_*.cpp`). |
+| Source file | `name_of_identifier.cpp` / `.hpp` — `fraction.hpp`, `math_helper.cpp`, `descriptive_statistics.cpp` | `PascalCase.cpp` — `LegacyGrid.cpp` | ~198 PascalCase vs ~24 snake_case in the corpus. Test files keep their suffixes (`*_ut.cpp`, `unit_tests.cpp`, `bm_*.cpp`). |
 
 ### 3.2 Variant B rules (default) in detail
 
@@ -400,7 +403,7 @@ Measured effect of one formatter pass over the ~240 human-written files with the
 | Effect | Magnitude |
 |---|---|
 | Files losing hand-placed breaks (lines joined) | **106 files, 327 lines** — largest single file 14 lines, next 11, then three files at 9 each |
-| Files gaining extra breaks (padding commas pushes lists past 80) | 76 files, 386 lines — heaviest in the GUI-heavy module: +23, +20 and +18 in its three largest files |
+| Files gaining extra breaks (padding commas pushes lists past 80) | 76 files, 386 lines |
 
 **This decision presumes clang-format.** astyle never repacks or joins short lines: measured over the same ~240 files it joined **0** lines while clang-format joined 338 in 102 files. Under astyle, legacy pre-wrapped statements stay as they are and keep churning later diffs (§11.4). If a project adopts astyle anyway, §8.1's "write to `column_limit`" rule simply applies only to new code.
 
@@ -412,7 +415,7 @@ Comment content is invisible to formatters except for indentation/reflow, so thi
 
 ### 9.1 `doxygen` — **default** in this profile **[A]**
 
-Modelled on the one subtree of the corpus that was already documented this way, extended to every entity.
+Modelled on the part of the corpus that was already documented this way, extended to every entity.
 
 ```cpp
 /*! \file fraction.hpp
@@ -698,7 +701,7 @@ astyle changes fewer lines overall, but for *this* profile that is partly a draw
 
 | ID | Question | Evidence | Resolution in this profile |
 |---|---|---|---|
-| **D1** | Space after comma? | no-space 2083 vs space 428 (≈83 % compact), spread unevenly across the five modules — one module is nearly unanimous for compact | ✅ **RESOLVED — `padded`.** clang-format's behaviour accepted; legacy compact commas normalise on the first formatter run. |
+| **D1** | Space after comma? | no-space 2083 vs space 428 (≈83 % compact), unevenly distributed | ✅ **RESOLVED — `padded`.** clang-format's behaviour accepted; legacy compact commas normalise on the first formatter run. |
 | **D2** | Member prefix under snake_case? | `m_` + camelCase 1251 vs 6 snake; no trailing-`_` anywhere | Keep `m_` (`m_numerator`, `m_base_data`). Trailing `_` has zero corpus support; revisit only on request (§13.2). |
 | **D3** | Spelling for constants? | none distinct — `maxSize`, `valuesPerLine`, `separator` are camelCase; UPPER_SNAKE used only by macros/template params | Default: lower snake_case per §3.1 row 7. UPPER_SNAKE is available as a project choice, but then reserve it against macro collisions. |
 | **D4** | `{ }` vs `{}`; empty body line | corpus prefers `{ }` (232) and `{}` on its own line; formatter emits `{}` inline / two lines | Accept the formatter's output; do not fight it. The agent still writes `{ }` for value-initialisation since that spelling survives. |
@@ -770,8 +773,8 @@ Then, by inspection (**[A]** items — no tool checks these): identifiers follow
 
 Three independent passes; keep them in separate commits so each diff is reviewable and revertible.
 
-1. **Format** (mechanical, `column_limit = 80`, padded commas). Expect ~2083 comma sites to change, 106 files to lose incidental breaks (327 lines joined) and 76 files to gain breaks (386 lines, heaviest in the GUI-heavy module). No protection markers. Verify with §14 steps 1–5.
+1. **Format** (mechanical, `column_limit = 80`, padded commas). Expect ~2083 comma sites to change, 106 files to lose incidental breaks (327 lines joined) and 76 files to gain breaks (386 lines). No protection markers. Verify with §14 steps 1–5.
 2. **Rename** to snake_case (§3): types get `_t`, functions/variables become lower snake_case, members keep `m_`, files renamed with `\file` and `#include` paths updated. Third-party names untouched (§3.4). Recompile and run the test suites (however they are named in the project) before continuing — renaming is the only pass that can silently break callers.
-3. **Document** to `comment_mode = doxygen` (§9.1): add `\file` headers, then per-entity blocks, splitting declarations where needed (§10.4). Do this directory by directory; start from whichever subtree is already documented this way and treat it as the reference implementation.
+3. **Document** to `comment_mode = doxygen` (§9.1): add `\file` headers, then per-entity blocks, splitting declarations where needed (§10.4). Do this directory by directory; start from whichever part is already documented this way and treat it as the reference implementation.
 
 Never combine passes: a diff that renames, documents *and* reformats cannot be reviewed, and §14 step 4 (idempotence) becomes meaningless.

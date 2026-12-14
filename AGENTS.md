@@ -89,21 +89,21 @@ breaking one, stop and ask — never proceed on an assumption.**
    allows no `// clang-format off` regions (§8.1 of the guidelines). Do not reformat files as a drive-by
    while changing unrelated code: formatting is its own commit, and §15 of the guidelines keeps renaming
    and documentation passes separate for exactly that reason.
-7. **Public API names are frozen; new type names use CamelCase.** Never rename an existing public
-   identifier — there is no snake_case migration pass, ever (owner decision 2026-12-09, D9). This
-   overrides the formatting profile's `naming_style = snake_case` default wherever they touch: public
-   types stay CamelCase and **new** ones MUST be CamelCase as well, so the public surface never mixes
-   conventions. Changing a released name is a breaking change that only the owner can initiate, in its
-   own release — never as cleanup while doing something else.
-   - **Constants may be PascalCase** (upper CamelCase; owner, 2026-12-09), especially public ones. So
-     `kDigestSize` and `kHexDigestSize` are not to be "fixed" toward the profile's UPPER_SNAKE or
-     lower-snake forms (§12 D3); a new constant should follow the existing `k` spelling or PascalCase.
-     The two existing ones stay exactly as they are regardless — constraint 7 outranks consistency.
+7. **Public API names are frozen — until the suite work starts, then D9 is enforced generally.**
+   Today: never rename an existing public identifier, and there is no snake_case migration pass (owner
+   decision 2026-12-09, D9). Changing a released name is a breaking change only the owner initiates, in
+   its own release — never as cleanup while doing something else.
+   - **Renaming becomes permitted when the duplicate-file suite is built** (owner ruling, 2026-12-14).
+     Those tools add far more public surface and share this project's core, so the owner accepts starting
+     on fresh ground: names already published MAY be broken, and D9 is then applied and enforced
+     **generally, including retroactively**, on old code that is folded into the new APIs. Until that work
+     begins the freeze stands, and an owner-initiated rename remains the only route to changing a name.
+   - **The `k`-prefixed constant spelling is a sanctioned exception, not a grandfathered accident**
+     (option 3 of the same ruling). `kDigestSize`, `kHexDigestSize` and `kDigestFileSuffix` stay as they
+     are; new constants follow the `k` form. Settled, so no agent re-litigates it.
    - **"No mixing" is read per category.** Types PascalCase, constants their `k` form, functions
-     snake_case, each group internally consistent. D9 scoped that rule to *type* names; the refinement of
-     2026-12-09 drops the qualifier, which would make it cross-category — and a cross-category reading is
-     unsatisfiable without renaming released snake_case functions, which constraint 7 forbids. Open task 5
-     puts the question to the owner; until answered, do not rename anything.
+     snake_case, each internally consistent. Open task 5's question is now answered; what the ruling changed
+     is *when* renames are allowed, not the category rule.
 
 ## Repository description (GitHub "About")
 
@@ -429,6 +429,11 @@ least quarterly.
     authorises no renaming of `kDigestSize` / `kHexDigestSize`; it removes pressure to "correct" them
     toward UPPER_SNAKE or lower_snake, and sets expectations for new constants. Note that D9 as written
     forbids mixing only among *type* names, while this refinement is worded more broadly — see open task 5.
+  - **Ruled 2026-12-14 (option 3, plus a fresh-ground clause).** No-mixing is per category, and the `k`
+    spelling of constants is a sanctioned exception rather than an accident to be tolerated. The freeze is
+    temporary: once the duplicate-file suite is built the owner accepts breaking published names and wants
+    D9 enforced generally — retroactively, on any old code incorporated into the new APIs. Constraint 7
+    carries the operative rule; this entry records why it reads the way it does.
 - **D10 — Braced initialisation applies to copy-initialisation too** (owner ruling, 2026-12-10). Asked
   whether `const bool want_hex = (context.format == OutputFormat::Hex);` should have been written with
   braces, the owner answered yes: "there are many more initializations of variables without initializer list
@@ -888,27 +893,20 @@ already stores is exactly the duplication this section was rewritten to remove.
    clang-format 23.x **and** macos-15 has a pinned one available, add `make format-check` to
    `.github/workflows/ci.yml`. Until then an unpinned check would let CI and local disagree about what
    "formatted" means — finding F7 with a different instrument.
-5. **Owner question from D9's wording.** Two instructions cannot both hold literally: "public API names
-   are frozen" and "no mixing of different case forms in the public API", because today's public surface
-   uses three forms — PascalCase types (`ExitCode`, `OutputMode`, `FingerprintError`), `k`-prefixed
-   camelCase constants (`kDigestSize`, `kHexDigestSize`) and snake_case free functions
-   (`calculate_fingerprint`, `parse_arguments`, `usage_string`). D9 as recorded forbids mixing among
-   *type* names only; the 2026-12-09 refinement is worded without that qualifier. **Working interpretation
-   until answered:** consistency applies within each category, every existing name is grandfathered, and
-   new code follows its category's established form. Renaming to achieve cross-category uniformity is not
-   authorised — constraint 7 still wins.
+5. *(closed 2026-12-14: the owner ruled option 3 — per-category consistency, with the `k`-prefixed
+   constant form as a sanctioned exception — and added a fresh-ground clause allowing published names to
+   break once the suite tools land. See D9 and constraint 7. Number kept so older references resolve.)*
 6. **Follow up the GitHub cache-purge request for `b2a4362`** (opened 2026-12-11; the owner chose this route
    over rewriting, see D15). Record any reply and its outcome under D15 — and only there. A non-reply or a
    partial purge is **not** licence to rewrite history: that remains owner-initiated work.
 7. *(closed 2026-12-12 — Pages source switched to GitHub Actions by the owner, push trigger restored,
    deployment verified by probe; evidence under **CI**. Number kept so older references still resolve.)*
-8. **One publication exposure left for the owner** (the other half closed by measurement on 2026-12-14).
-   - Closed: `docs/HISTORY.md` does **not** name the private code base; see the retraction under D17. There is
-     nothing to scrub and no exception to the untouchable-wording rule is needed.
-   - Open: pre-anonymisation blobs of `docs/FORMATTING_GUIDELINES.md` (D17). Measured 2026-12-14: **14
-     commits** carry the original text, reachable from `main` and from tags `v0.1.5`, `v0.2.0`, `v0.2.1` and
-     `v0.2.2`. Options are the ones the owner already weighed for D15 — leave it, ask GitHub to de-emphasise
-     cached views, or rewrite history. Do not act on any of them unasked.
+8. *(closed 2026-12-14. `docs/HISTORY.md` was verified clean — the claim that it named the private code
+   base was inherited unverified and is retracted under D17. The pre-anonymisation blobs of
+   `docs/FORMATTING_GUIDELINES.md` are to be left as they are: the owner's reasoning is that the directory
+   names come from another of their own projects, published publicly, and that the D15 hostname is commit
+   metadata rather than a security exposure — measured here as one commit, author and committer fields
+   only, zero content hits, and an NXDOMAIN for the host. Do not rewrite history for either.)*
 
 **Reading CI results.** The repository has been **public since 2026-12-10**, which changes what an agent can
 verify alone: unauthenticated `GET`s against the REST API answer `200` (measured, not assumed).
