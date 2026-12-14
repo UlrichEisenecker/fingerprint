@@ -26,6 +26,8 @@ sits in one file per subject, listed next.
 | [`docs/TOOLS.md`](docs/TOOLS.md) | the helper scripts and make targets, and when to reach for one | before you type by hand something that is already automated |
 | [`docs/REUSE.md`](docs/REUSE.md) | which files may be copied into another repository, and what to adapt | you are migrating part of this project |
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | terms used across these files | a term is unfamiliar |
+| [`docs/SUITE-SPEC.md`](docs/SUITE-SPEC.md) | the approved design of the `fdf-dupes` / `fdf-shared` / `fdf-diff` suite | before implementing any of it |
+| [`docs/SUITE-PROPOSAL.md`](docs/SUITE-PROPOSAL.md) | why that suite was conceived; superseded by the spec where they differ | you want the reasoning, not the decisions |
 
 **One fact, one file.** Each of the above owns its subject; when you find the same fact stated in two
 places, delete one and link to the other. That rule is what stops this set from becoming the single

@@ -9,8 +9,10 @@ OUTPUT_DIRECTORY       = doc
 INPUT                  = include src README.md AGENTS.md docs
 FILE_PATTERNS          = *.hpp *.cpp *.md
 RECURSIVE              = YES
-# Four kinds of file stay out of the generated doc set. The first three are ordinary files that remain
-# published on GitHub; the fourth is deliberately not published anywhere:
+# Three kinds of file stay out of the generated doc set, and all three are ordinary files that remain
+# published on GitHub. (A fourth pattern, `*/docs/SUITE-*`, was removed on 2026-12-14: the owner
+# reversed the instruction that kept the suite's design notes unpublished, so they are tracked, rendered
+# and published like the rest of docs/.)
 #   docs/probes/                  verbatim CI probe artifacts — evidence for the compatibility record,
 #                                 not prose.
 #   docs/HISTORY.md               the design transcript. It is quoted history and must stay
@@ -21,14 +23,9 @@ RECURSIVE              = YES
 #                                 code base it was measured from stays unnamed. Its prose refers to a
 #                                 companion profile that is deliberately NOT part of this repository;
 #                                 refer to it by description, never by a relative .md link (F7).
-#   docs/SUITE-*                  design notes for planned tools the owner is holding back from publication
-#                                 (kept out of git through .git/info/exclude as well). They live in docs/,
-#                                 so without this pattern Doxygen renders them into doc/html and any locally
-#                                 built or uploaded artifact would publish unreleased work. CI cannot be
-#                                 affected by either choice: a fresh clone never contains these files.
 # README and AGENTS therefore link to excluded files by GitHub URL: a relative .md link resolves against
 # INPUT, so an excluded target would break the docs build too.
-EXCLUDE_PATTERNS       = */docs/probes/* */docs/HISTORY.md */docs/FORMATTING_GUIDELINES.md */docs/SUITE-*
+EXCLUDE_PATTERNS       = */docs/probes/* */docs/HISTORY.md */docs/FORMATTING_GUIDELINES.md
 USE_MDFILE_AS_MAINPAGE = README.md
 
 GENERATE_HTML          = YES

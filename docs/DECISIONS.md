@@ -277,6 +277,30 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
   as does the count of write-granted accounts (`/contributors` shows only committers — one account today).
   Should stricter control ever be wanted, the lever is a ruleset requiring a pull request before pushing to
   `main` with bypass restricted to admins; that is an owner decision, never an agent default.
+- **D19 — The duplicate-file suite gets intent-based names, a branch, and publication** (owner rulings,
+  2026-12-14). Three executables over one shared core — `fdf-dupes`, `fdf-shared`, `fdf-diff` — replacing
+  the earlier `fingerprint-*` proposals. The reasoning generalises: a name that encodes the *technique*
+  says nothing once the behaviour is obvious, whereas `fdf` states the purpose that survives a change of
+  implementation. The prefix does collision work as well, since bare short words are mostly taken (`audit`
+  exists at `/usr/sbin/audit` on macOS); `fdf`, `fdf-dupes`, `fdf-shared` and `fdf-diff` were checked free
+  on this machine, in Homebrew and in Debian, which is not a claim about every ecosystem.
+  - **Branch:** one `bionic/fdf-suite` for M1 (the core) and M2 (`fdf-dupes`), split at M3, so each tool's
+    work stays reviewable and revertible on its own.
+  - **Publication:** the design notes were local-only by the owner's instruction of 2026-12-07 and are now
+    published. That removes two things at once — the `.git/info/exclude` entries and the `*/docs/SUITE-*`
+    entry in `Doxyfile`'s `EXCLUDE_PATTERNS` — and it required rewriting their self-descriptions rather
+    than deleting the banners: a published file that still says "do not publish" would be the stale-claim
+    defect in a new costume.
+  - **Two behavioural rulings.** The memory default is auto-detected with a floor instead of a fixed 8 GiB,
+    so a run scales to the machine it runs on; an empty-file class is summarised as a count instead of
+    listing every member, because every empty file shares one digest and such a class can hold millions.
+  - **Still open:** the TSV escaping scheme (spec §8), and whether the shared library should drop its
+    `fingerprint`-based name now that the executables have one.
+  - **A name that contradicts its own rationale, recorded rather than tidied away.** The proposal argued
+    for calling the third tool *reconcile*, because it is an audit and "diff" invites line-level
+    expectations the tool never satisfies. The owner's original term was "semantic diff for directories",
+    and `fdf-diff` follows their vocabulary. The caveat survives in both documents: it partitions two trees
+    by content identity and never compares file contents line by line.
 
 
 ---
