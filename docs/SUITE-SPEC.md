@@ -25,7 +25,7 @@ space saved.
 ## 2. Three executables over one shared core *(owner chose three)*
 
 ```
-libfingerprintcore.a   walk → funnel → classify → render   (no main)
+libfdfcore.a           walk → funnel → classify → render   (no main)
 fp                     existing single-file digest; refactored to link the core, behaviour unchanged
 fdf-dupes              one root   → classes with two or more members inside it
 fdf-shared             two roots  → classes touching both roots
@@ -127,9 +127,10 @@ escapes, and **JSON is the lossless format** — it escapes by rule, and a JSON 
 at all. The three are a ladder rather than equivalents: TSV for reading and pipes, `--null` for shell
 tools, JSON for programs.
 
-*(proposed, unconfirmed)* a path that is not valid UTF-8 passes through TSV and `--null` as raw bytes,
-and is escaped in JSON as `\u` sequences over those bytes — lossless, though the result may not be
-readable as text.
+A path that is not valid UTF-8 passes through TSV and `--null` as raw bytes, and is escaped in JSON as
+`\u` sequences over those bytes *(owner, 2026-12-15)* — lossless, though the result may not be readable as
+text. Filenames are byte sequences on every filesystem this suite targets, so this is met in practice
+rather than in theory, and a consumer that decodes JSON as text should expect to see escapes there.
 
 ## 9. Exit codes — one policy for all four tools
 
@@ -170,7 +171,10 @@ real user data in CI. Any future threading must preserve byte-identical output a
 ## 12. Build and repository mechanics
 
 Explicit Makefile target list (four binaries plus per-tool test binaries); `make all` and `make test`
-cover every one. New headers land under `include/fingerprint/`, already in Doxygen's `INPUT`. README
+cover every one. New headers land under **`include/fdf/`**, with namespace `fdf` *(owner, 2026-12-15)*,
+inside the `include` directory that is already in Doxygen's `INPUT`, so documenting them needs no
+configuration change. The existing `include/fingerprint/` headers belong to the released `fp` CLI and are
+untouched: the rename applies to the suite, not to shipped code. README
 grows a flag table per tool and the shared exit-code table; every new file gets the provenance header
 (constraint 4). The GitHub About text becomes inaccurate ("SHA-256 file fingerprint CLI") and would
 need new wording applied by the owner through the web UI. CI cost grows with more test binaries across
@@ -200,5 +204,6 @@ the only question left standing is the one raised afterwards, in item 5.
    gives exactness, and JSON is the lossless format (§8), settled 2026-12-14 after the owner had
    overlooked it once. With that, nothing in the design blocks M1: the output writer finally has a
    contract to aim at.
-5. *(raised 2026-12-14)* whether the shared library should shed its `fingerprint`-based name
-   (`libfingerprintcore.a`) now that the executables have one.
+5. ~~whether the shared library should shed its `fingerprint`-based name~~ — **decided 2026-12-15**:
+   `libfdfcore.a`, headers under `include/fdf/`, namespace `fdf`. Every design question this specification
+   raised is now settled, and implementation on `bionic/fdf-suite` has no outstanding dependency.

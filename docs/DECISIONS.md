@@ -297,9 +297,14 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
   - **The escaping scheme, settled a moment later** (spec §8): TSV uses backslash escapes as the
     documented default, `--null` exists for exactness, and **JSON is the lossless format**. Worth keeping
     in the log because the owner had overlooked this question once and it nearly stayed open: it was the
-    last design point blocking M1, since the output writer had no contract to aim at. Only one question
-    remains unanswered — whether the shared library should drop its `fingerprint`-based name now that the
-    executables have one.
+    last design point blocking M1, since the output writer had no contract to aim at. A path that is not
+    valid UTF-8 follows the same decision — raw bytes through TSV and `--null`, `\u` escapes in JSON
+    (owner, 2026-12-15) — since filenames are byte sequences on every filesystem the suite targets.
+  - **The library and its headers also dropped the technique name** (owner, 2026-12-15): `libfdfcore.a`,
+    headers under `include/fdf/`, namespace `fdf`. This closes the last open question in the spec, so
+    implementation has no outstanding dependency. The distinction that keeps this from being an overreach:
+    the existing `include/fingerprint/` headers belong to the released `fp` CLI and are untouched — the
+    rename reaches the suite, not shipped code.
   - **A name that contradicts its own rationale, recorded rather than tidied away.** The proposal argued
     for calling the third tool *reconcile*, because it is an audit and "diff" invites line-level
     expectations the tool never satisfies. The owner's original term was "semantic diff for directories",
