@@ -1,8 +1,16 @@
 name: CI
 
+# `bionic/**` is here so the suite's feature branches get the same gates `main` does: on 2026-12-15 the
+# M1 walker reached `bionic/fdf-suite` with no CI run at all, and two things are only provable on the
+# Linux image — linking the suite's test binary against a libstdc++-built Catch2, and the behaviour of
+# the permission test there. Feature branches are where that is cheapest to find out.
+#
+# DECISION AT MERGE TIME: this line travels with the branch into `main`. Keeping it means every future
+# bionic/* branch pays a full matrix run; reverting it restores the previous narrow trigger. It is not
+# the Docs workflow's business — publishing from a feature branch would overwrite the live site.
 on:
   push:
-    branches: [main]
+    branches: [main, "bionic/**"]
   pull_request:
   workflow_dispatch:
 
