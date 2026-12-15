@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
+// Provenance: created by locally executed LLMs, instructed and orchestrated by
+// Ulrich Eisenecker.
 /**
  * @file walk.cpp
- * @brief Implementation of fdf::walk — stage one of the funnel (spec §5) under §10's semantics.
+ * @brief Implementation of fdf::walk — stage one of the funnel (spec §5) under
+ * §10's semantics.
  */
 #include <fdf/walk.hpp>
 
@@ -15,8 +17,9 @@ namespace
    /**
     * @brief Whether a name begins with '.'.
     *
-    * A byte test rather than a locale one: what counts as hidden must not change with the
-    * environment the audit runs in, or two runs of the same tool would disagree about the same tree.
+    * A byte test rather than a locale one: what counts as hidden must not
+    * change with the environment the audit runs in, or two runs of the same
+    * tool would disagree about the same tree.
     */
    bool is_hidden(const std::filesystem::path& path)
    {
@@ -24,33 +27,36 @@ namespace
       return !name.empty() && name.front() == '.';
    }
 
-   /// Map a status type onto the categories spec §10 names. Qualified because this helper lives
-   /// outside `namespace fdf`, where the enumerator would otherwise be invisible.
+   /// Map a status type onto the categories spec §10 names. Qualified because
+   /// this helper lives outside `namespace fdf`, where the enumerator would
+   /// otherwise be invisible.
    fdf::EntryKind classify(const std::filesystem::file_type type) noexcept
    {
       switch (type)
       {
-      case std::filesystem::file_type::regular:
-         return fdf::EntryKind::Regular;
-      case std::filesystem::file_type::directory:
-         return fdf::EntryKind::Directory;
-      case std::filesystem::file_type::symlink:
-         return fdf::EntryKind::Symlink;
-      default:
-         return fdf::EntryKind::Other;
+         case std::filesystem::file_type::regular:
+            return fdf::EntryKind::Regular;
+         case std::filesystem::file_type::directory:
+            return fdf::EntryKind::Directory;
+         case std::filesystem::file_type::symlink:
+            return fdf::EntryKind::Symlink;
+         default:
+            return fdf::EntryKind::Other;
       }
    }
 } // namespace
 
 namespace fdf
 {
-   WalkReport walk(const std::filesystem::path& root, const WalkOptions& options)
+   WalkReport walk(const std::filesystem::path& root,
+                   const WalkOptions& options)
    {
       WalkReport report;
       std::error_code ec;
 
-      // symlink_status, not status: a root that is itself a link is reported as what the user
-      // pointed at the filesystem for, never silently dereferenced (§10).
+      // symlink_status, not status: a root that is itself a link is reported as
+      // what the user pointed at the filesystem for, never silently
+      // dereferenced (§10).
       const auto root_type = std::filesystem::symlink_status(root, ec).type();
       if (ec || root_type == std::filesystem::file_type::not_found)
       {
@@ -68,9 +74,10 @@ namespace fdf
                                        .size = 0,
                                        .hidden = is_hidden(root) });
 
-      // An explicit stack, not recursive_directory_iterator: the trees that matter here hold millions
-      // of files under thousands of directories, and a recursion that exhausts the stack half-way
-      // through an audit is the one failure mode this tool must not have.
+      // An explicit stack, not recursive_directory_iterator: the trees that
+      // matter here hold millions of files under thousands of directories, and
+      // a recursion that exhausts the stack half-way through an audit is the
+      // one failure mode this tool must not have.
       std::vector<std::filesystem::path> pending { root };
       while (!pending.empty())
       {
@@ -82,7 +89,8 @@ namespace fdf
          std::filesystem::directory_iterator it { directory, dirc };
          if (dirc)
          {
-            // One denied directory must not abort a five-hour scan (§10): count it and carry on.
+            // One denied directory must not abort a five-hour scan (§10): count
+            // it and carry on.
             ++report.unreadable_directories;
             continue;
          }
@@ -94,16 +102,17 @@ namespace fdf
             std::error_code sec;
             const EntryKind kind = classify(entry.symlink_status(sec).type());
 
-            // A symlink is only a link until its target is checked; that check follows the link by
-            // design, since the question is whether the target is there — not what is in it.
+            // A symlink is only a link until its target is checked; that check
+            // follows the link by design, since the question is whether the
+            // target is there — not what is in it.
             EntryKind final_kind = kind;
             if (kind == EntryKind::Symlink)
             {
                std::error_code tec;
                final_kind = std::filesystem::status(entry.path(), tec).type() ==
-                                   std::filesystem::file_type::not_found ?
-                              EntryKind::BrokenSymlink :
-                              EntryKind::Symlink;
+                                  std::filesystem::file_type::not_found ?
+                               EntryKind::BrokenSymlink :
+                               EntryKind::Symlink;
             }
 
             const bool hidden = is_hidden(entry.path());
@@ -113,7 +122,8 @@ namespace fdf
                continue;
             }
             if (options.suppress_symlink_report &&
-               (final_kind == EntryKind::Symlink || final_kind == EntryKind::BrokenSymlink))
+                (final_kind == EntryKind::Symlink ||
+                 final_kind == EntryKind::BrokenSymlink))
             {
                continue;
             }
@@ -129,8 +139,9 @@ namespace fdf
                                              .size = size,
                                              .hidden = hidden });
 
-            // Descend only into real directories. A symlinked directory is an entry, never a door:
-            // that single rule is what makes a loop through a parent symlink impossible.
+            // Descend only into real directories. A symlinked directory is an
+            // entry, never a door: that single rule is what makes a loop
+            // through a parent symlink impossible.
             if (options.recursive && final_kind == EntryKind::Directory)
             {
                pending.push_back(entry.path());
@@ -138,9 +149,12 @@ namespace fdf
          }
       }
 
-      // Byte order, so two runs over an unchanged tree are byte-identical (§8, §11).
-      std::stable_sort(report.entries.begin(), report.entries.end(),
-                       [](const Entry& a, const Entry& b) { return a.path < b.path; });
+      // Byte order, so two runs over an unchanged tree are byte-identical (§8,
+      // §11).
+      std::stable_sort(report.entries.begin(),
+                       report.entries.end(),
+                       [](const Entry& a, const Entry& b)
+                       { return a.path < b.path; });
       return report;
    }
 } // namespace fdf
