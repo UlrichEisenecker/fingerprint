@@ -144,4 +144,22 @@ Two verification gotchas worth remembering:
   em dash reports 81 while being 79 characters. Two genuine over-length lines remain by design — the
   `#error` string literals in `include/fingerprint/errors.hpp`, unbreakable by any formatter, and §14
   names long string literals as the exception.
+- **Code behind `#if defined(__linux__)` is invisible to every build you can run here, and CI is not a
+  formality for it — it is the only compiler.** Found 2026-12-15 in the suite's identity module: two
+  helpers were called only from the macOS branch, so on Linux they were defined but unused, and
+  `-Werror=unused-function` made that a build failure. Local Apple clang, local g++-16 and the local
+  full gate run all passed, because `__linux__` is false here and the branch never compiled. Two rules
+  follow. Define platform-specific helpers under the same `#if` as their only caller, so a platform
+  never compiles dead code; and when you add a conditional platform branch, expect CI to find the first
+  real defect in it — a green local run says nothing about the other half.
+- **`__unix__` is not defined by Apple clang.** Verified 2026-12-15 against the compiler's own macro
+  table: this toolchain defines `__APPLE__` and nothing matching `__unix`. A test guarded by
+  `defined(__unix__)` therefore vanishes locally and runs on the Linux image, so local and CI silently
+  disagree about what is covered. Probe availability with `__has_include` instead of guessing from a
+  platform macro.
+- **A failed CI run tells you almost nothing until you open the job.** GitHub's annotation said only
+  "Process completed with exit code 2" for a compile error, and the run log needs a token this
+  repository does not use. Ask the owner for the failing step's output rather than editing on a guess:
+  the two plausible causes there — a glibc declaration problem and a failing assertion — needed very
+  different fixes, and the real one was neither.
 

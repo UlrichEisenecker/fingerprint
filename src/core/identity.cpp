@@ -33,6 +33,10 @@
 #define FDF_FS_TYPE_BY_MAGIC 1
 #endif
 
+// Compiled only where they are called. On the platform that does not read a filesystem *name* these
+// two are dead code, and `-Werror=unused-function` makes dead code a build failure rather than a
+// footnote — which is exactly how CI found this, since a macOS build never compiles that branch out.
+#if defined(FDF_FS_TYPE_BY_NAME)
 namespace
 {
    /// Filesystem types whose identity numbers are known to be meaningful. Conservative on purpose:
@@ -52,6 +56,7 @@ namespace
              type == "smbfs" || type == "afpfs";
    }
 } // namespace
+#endif // FDF_FS_TYPE_BY_NAME
 
 namespace fdf
 {
