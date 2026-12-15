@@ -49,15 +49,32 @@ LIB_OBJS  := $(patsubst src/%.cpp,$(BUILD)/%.o,$(LIB_SRCS))
 TEST_SRCS := $(wildcard tests/*.cpp)
 TEST_OBJS := $(patsubst tests/%.cpp,$(BUILD)/tests/%.o,$(TEST_SRCS))
 
-.PHONY: all test docs format format-check run clean help
+# The suite's shared core (spec §2): a static library with no main, linked by every tool that comes
+# next. It lives in src/core/ and its tests in tests/fdf/, so neither the wildcard above nor `fp`'s
+# explicit LIB_SRCS can sweep them into the released CLI's build by accident.
+#
+# The object paths come from the *same* patsubst as the top-level sources, so the existing
+# `$(BUILD)/%.o: src/%.cpp` rule serves them unchanged — a second, more specific pattern rule for
+# src/core/ would have made the choice of rule ambiguous instead of obvious.
+CORE_LIB     := $(BUILD)/libfdfcore.a
+CORE_SRCS    := $(wildcard src/core/*.cpp)
+CORE_OBJS    := $(patsubst src/%.cpp,$(BUILD)/%.o,$(CORE_SRCS))
+FDF_TEST_BIN := $(BUILD)/fdf_tests
+FDF_TEST_SRCS := $(wildcard tests/fdf/*.cpp)
+FDF_TEST_OBJS  := $(patsubst tests/%.cpp,$(BUILD)/tests/%.o,$(FDF_TEST_SRCS))
 
-all: $(BIN)
+.PHONY: all test fdf-test docs format format-check run clean help
+
+all: $(BIN) $(CORE_LIB)
 
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(BUILD)/tests:
-	mkdir -p $(BUILD)/tests
+$(BUILD)/tests $(BUILD)/tests/fdf $(BUILD)/core:
+	mkdir -p $@
+
+$(CORE_OBJS): | $(BUILD)/core
+$(FDF_TEST_OBJS): | $(BUILD)/tests/fdf
 
 $(BIN): $(BUILD)/main.o $(LIB_OBJS)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(OPENSSL_LIBS)
@@ -71,11 +88,27 @@ $(BUILD)/tests/%.o: tests/%.cpp | $(BUILD)/tests
 $(TEST_BIN): $(TEST_OBJS) $(LIB_OBJS) | $(BUILD)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(OPENSSL_LIBS) $(CATCH_LIBS)
 
+# `rm -f` first: `ar rcs` updates an existing archive in place, which would leave objects from an
+# earlier build behind and produce a library that no longer matches the sources.
+$(CORE_LIB): $(CORE_OBJS)
+	rm -f $@
+	ar rcs $@ $^
+
+# The suite's tests link the core but not `fp`'s objects: the core must stand on its own, or a
+# refactor that changes the CLI cannot be shown to have left it alone.
+$(FDF_TEST_BIN): $(FDF_TEST_OBJS) $(CORE_LIB)
+	$(CXX) $(CXXFLAGS) $(FDF_TEST_OBJS) $(CORE_LIB) -o $@ $(CATCH_LIBS)
+
 # `test` builds the product under test as well: the integration tests drive
 # ./build/fp as a subprocess, so on a clean tree `make test` alone must not fail
 # merely because the executable was never linked.
-test: $(TEST_BIN) $(BIN)
+test: $(TEST_BIN) $(BIN) $(FDF_TEST_BIN)
 	$(TEST_BIN)
+	$(FDF_TEST_BIN)
+
+# The suite has no CLI yet (spec §13, M1), so its only runnable target is the test binary.
+fdf-test: $(FDF_TEST_BIN)
+	$(FDF_TEST_BIN)
 
 # docs/HISTORY.md is excluded from the doc set in Doxyfile: it is a verbatim transcript whose
 # C++ fragments older Doxygen releases misparse, and README/AGENTS therefore link to it by GitHub URL
