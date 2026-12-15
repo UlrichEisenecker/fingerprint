@@ -178,3 +178,25 @@ TEST_CASE("an unreadable file is counted, not fatal")
    CHECK(report.candidates.size() == 1); // the two readable ones still stand
 }
 #endif
+
+TEST_CASE(
+   "the funnel reports what the probe cost, and charges only for what it read")
+{
+   const fdf::testing::Scratch scratch { "funnel-cost" };
+   scratch.write_bytes("a.bin", std::string(100, 'a'));
+   scratch.write_bytes("b.bin", std::string(100, 'a'));
+   scratch.write_bytes("lonely.bin",
+                       std::string(101, 'b')); // unique size: pruned unread
+
+   fdf::FunnelOptions options {};
+   options.head_bytes = 100;
+   const auto report = report_for(scratch, options);
+
+   // Two files share a size class and are both probed; the third never is,
+   // because §5 prunes it before reading anything. This count is the evidence
+   // the order is worth its keep, and the number to compare against a different
+   // window over the same tree.
+   CHECK(report.entries_in == 3);
+   CHECK(report.after_size == 2);
+   CHECK(report.bytes_read == 200);
+}

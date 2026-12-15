@@ -59,17 +59,22 @@ namespace fdf
    /// the order worked.
    struct FunnelReport
    {
-         std::size_t entries_in { 0 };   ///< Regular entries handed in.
-         std::size_t size_classes { 0 }; ///< Distinct sizes present.
-         std::size_t after_size {
-            0
-         }; ///< Entries whose size is shared by at least one other.
-         std::size_t after_head { 0 }; ///< Entries surviving the head probe.
-         std::size_t unreadable {
-            0
-         }; ///< Files that could not be read; counted, not fatal (§10).
-         std::vector<CandidateClass>
-            candidates {}; ///< Sorted, each with two or more members.
+         /// Regular entries handed in.
+         std::size_t entries_in { 0 };
+         /// Distinct sizes present.
+         std::size_t size_classes { 0 };
+         /// Entries whose size is shared by at least one other.
+         std::size_t after_size { 0 };
+         /// Entries surviving the head probe.
+         std::size_t after_head { 0 };
+         /// Files that could not be read; counted, not fatal (§10).
+         std::size_t unreadable { 0 };
+         /// Bytes the probe actually consumed. This is the figure to compare
+         /// against a different window on the same tree, and the one that makes
+         /// the 4 MiB choice checkable rather than a matter of taste.
+         std::uintmax_t bytes_read { 0 };
+         /// Sorted, each with two or more members.
+         std::vector<CandidateClass> candidates {};
    };
 
    /**

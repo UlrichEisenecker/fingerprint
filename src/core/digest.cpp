@@ -28,7 +28,10 @@ namespace
 
    /// Read at most `limit` bytes and feed them to `ctx`; false if reading
    /// failed part-way.
-   bool feed_head(std::istream& in, EVP_MD_CTX* ctx, std::size_t limit)
+   bool feed_head(std::istream& in,
+                  EVP_MD_CTX* ctx,
+                  std::size_t limit,
+                  std::uintmax_t& read)
    {
       std::vector<char> buffer(64 * 1024);
       std::size_t remaining = limit;
@@ -42,6 +45,7 @@ namespace
          {
             EVP_DigestUpdate(ctx, buffer.data(), static_cast<std::size_t>(got));
             remaining -= static_cast<std::size_t>(got);
+            read += static_cast<std::uintmax_t>(got);
          }
          if (in.bad())
          {
@@ -54,14 +58,15 @@ namespace
 
 namespace fdf
 {
-   std::optional<Digest> head_digest(const std::filesystem::path& path,
-                                     std::size_t head_bytes)
+   std::optional<HeadProbe> head_digest(const std::filesystem::path& path,
+                                        std::size_t head_bytes)
    {
       std::ifstream in { path, std::ios::binary };
       if (!in.is_open())
       {
          return std::nullopt;
       }
+      std::uintmax_t read = 0;
 
       ContextPtr ctx { EVP_MD_CTX_new() };
       if (ctx == nullptr ||
@@ -69,7 +74,7 @@ namespace fdf
       {
          return std::nullopt;
       }
-      if (head_bytes > 0 && !feed_head(in, ctx.get(), head_bytes))
+      if (head_bytes > 0 && !feed_head(in, ctx.get(), head_bytes, read))
       {
          return std::nullopt;
       }
@@ -90,6 +95,6 @@ namespace fdf
       {
          digest[i] = static_cast<std::byte>(raw[i]);
       }
-      return digest;
+      return HeadProbe { .digest = digest, .bytes_read = read };
    }
 } // namespace fdf

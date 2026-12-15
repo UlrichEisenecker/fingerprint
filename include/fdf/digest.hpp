@@ -27,6 +27,13 @@ namespace fdf
    /// Length of a digest in bytes.
    inline constexpr std::size_t kDigestSize { 32 };
 
+   /// What one head probe produced: the digest, and what it cost to obtain.
+   struct HeadProbe
+   {
+         Digest digest {};                ///< SHA-256 of the bytes read.
+         std::uintmax_t bytes_read { 0 }; ///< Actually read, not requested.
+   };
+
    /**
     * @brief Hash the first `head_bytes` of a file, reading no further.
     *
@@ -38,10 +45,15 @@ namespace fdf
     *
     * @param path File to read.
     * @param head_bytes How much of it to read; zero reads nothing.
-    * @return The digest of what was read, or nothing if the file could not be
+    * @return The probe and its cost, or nothing if the file could not be
     * read at all.
+    *
+    * The byte count is reported rather than inferred because a run's cost is
+    * the number one would compare against a different window, and an estimate
+    * built from file sizes would disagree with it on every short and unreadable
+    * file.
     */
-   [[nodiscard]] std::optional<Digest>
+   [[nodiscard]] std::optional<HeadProbe>
    head_digest(const std::filesystem::path& path, std::size_t head_bytes);
 } // namespace fdf
 

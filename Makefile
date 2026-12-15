@@ -148,4 +148,9 @@ help:
 clean:
 	rm -rf $(BUILD) doc html
 
--include $(wildcard $(BUILD)/*.d) $(wildcard $(BUILD)/tests/*.d)
+# Every generated dependency file, in every subdirectory. The two wildcards this replaced covered
+# build/ and build/tests/ only, so the suite's own directories — build/core/ and build/tests/fdf/ —
+# had their .d files generated and then ignored: a header change triggered no rebuild, and a stale
+# object produced a test run against code that no longer existed. Found 2026-12-15 that way.
+# `find` rather than a longer list of wildcards, so the next subdirectory does not repeat the mistake.
+-include $(shell find $(BUILD) -name '*.d' 2>/dev/null)

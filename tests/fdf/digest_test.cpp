@@ -36,8 +36,8 @@ TEST_CASE("identical content produces an identical digest, and different "
    REQUIRE(a.has_value());
    REQUIRE(b.has_value());
    REQUIRE(c.has_value());
-   CHECK(*a == *b);
-   CHECK_FALSE(*a == *c);
+   CHECK(a->digest == b->digest);
+   CHECK_FALSE(a->digest == c->digest);
 }
 
 TEST_CASE("the probe reads only what it was told to")
@@ -59,7 +59,31 @@ TEST_CASE("the probe reads only what it was told to")
    const auto other = fdf::head_digest(scratch.root() / "two.bin", 2048);
    REQUIRE(head.has_value());
    REQUIRE(other.has_value());
-   CHECK(*head == *other);
+   CHECK(head->digest == other->digest);
+}
+
+TEST_CASE("the reported cost is what was read, not what was asked for")
+{
+   const fdf::testing::Scratch scratch { "digest-cost" };
+   scratch.write_bytes("short.bin", std::string(100, 'a'));
+   scratch.write_bytes("long.bin", std::string(100, 'a'));
+
+   // A window larger than the file costs the file, not the window. Were the
+   // counter a restatement of the request, comparing two windows over one tree
+   // would compare nothing — which is the only use this number has, so it has
+   // to be the number of bytes that actually moved.
+   const auto asked_for_more =
+      fdf::head_digest(scratch.root() / "short.bin", 1 << 20);
+   REQUIRE(asked_for_more.has_value());
+   CHECK(asked_for_more->bytes_read == 100);
+
+   const auto capped = fdf::head_digest(scratch.root() / "long.bin", 40);
+   REQUIRE(capped.has_value());
+   CHECK(capped->bytes_read == 40);
+
+   const auto nothing = fdf::head_digest(scratch.root() / "long.bin", 0);
+   REQUIRE(nothing.has_value());
+   CHECK(nothing->bytes_read == 0);
 }
 
 TEST_CASE("reading more than the file holds is not an error")

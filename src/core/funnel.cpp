@@ -74,8 +74,9 @@ namespace fdf
                ++report.unreadable; // counted, never thrown (§10)
                continue;
             }
+            report.bytes_read += head->bytes_read;
             probed.emplace_back(
-               std::make_pair(std::make_pair(size, *head), member));
+               std::make_pair(std::make_pair(size, head->digest), member));
          }
       }
 
