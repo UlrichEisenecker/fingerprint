@@ -63,7 +63,7 @@ FDF_TEST_BIN := $(BUILD)/fdf_tests
 FDF_TEST_SRCS := $(wildcard tests/fdf/*.cpp)
 FDF_TEST_OBJS  := $(patsubst tests/%.cpp,$(BUILD)/tests/%.o,$(FDF_TEST_SRCS))
 
-.PHONY: all test fdf-test docs format format-check run clean help
+.PHONY: all test fdf-test sanitize docs format format-check run clean help
 
 all: $(BIN) $(CORE_LIB)
 
@@ -110,6 +110,25 @@ test: $(TEST_BIN) $(BIN) $(FDF_TEST_BIN)
 fdf-test: $(FDF_TEST_BIN)
 	$(FDF_TEST_BIN)
 
+# A build with the sanitizers on, for the cases where "it did not crash" is not evidence. Kept out of
+# `make test` because it is a second, slower build of every object rather than an extra check on the
+# first. Its reason for existing is recorded: a report that borrowed from a walk which had already
+# died rendered a garbage size and an empty path instead of failing, and only a sanitizer named the
+# line. Run it when a failure smells like memory rather than logic.
+SANITIZE_FLAGS := -fsanitize=address,undefined -fno-omit-frame-pointer -O1
+SANITIZE_BUILD := $(BUILD)-sanitize
+JOBS           := $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
+
+sanitize:
+	$(MAKE) clean
+	$(MAKE) -j$(JOBS) CXX=clang++ BUILD=$(SANITIZE_BUILD) \
+	  EXTRA_CXXFLAGS="$(SANITIZE_FLAGS)" \
+	  $(SANITIZE_BUILD)/fp $(SANITIZE_BUILD)/fp_tests $(SANITIZE_BUILD)/fdf_tests
+	@# `fp`'s integration tests drive the executable as a subprocess, so they have to be told where
+	@# this build put it; the fixture already reads FINGERPRINT_BIN for exactly that.
+	FINGERPRINT_BIN=$(SANITIZE_BUILD)/fp $(SANITIZE_BUILD)/fp_tests
+	$(SANITIZE_BUILD)/fdf_tests
+
 # docs/HISTORY.md is excluded from the doc set in Doxyfile: it is a verbatim transcript whose
 # C++ fragments older Doxygen releases misparse, and README/AGENTS therefore link to it by GitHub URL
 # rather than relative path — a relative link to an excluded file becomes an unresolvable \ref.
@@ -146,7 +165,7 @@ help:
 	@printf '%s\n' "targets: all | test | docs | format | format-check | run FILE=<path> | clean"
 
 clean:
-	rm -rf $(BUILD) doc html
+	rm -rf $(BUILD) $(BUILD)-sanitize doc html
 
 # Every generated dependency file, in every subdirectory. The two wildcards this replaced covered
 # build/ and build/tests/ only, so the suite's own directories — build/core/ and build/tests/fdf/ —

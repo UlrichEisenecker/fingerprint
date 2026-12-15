@@ -7,6 +7,7 @@
  * being pinned here.
  */
 #include <fdf/funnel.hpp>
+#include <fdf/scan.hpp>
 
 #include "scratch.hpp"
 
@@ -26,11 +27,16 @@
 namespace
 {
    /// Run the funnel over the scratch tree's regular files, as a tool would.
-   fdf::FunnelReport report_for(const fdf::testing::Scratch& scratch,
-                                const fdf::FunnelOptions& options = {})
+   /// The owning pipeline, not the stage's report: a report borrows `const
+   /// Entry*` from the walk, so handing one back alone leaves the caller
+   /// pointing at freed memory. `Scan` owns the walk, the funnel and the
+   /// classification together; the stage is read out of it by reference.
+   fdf::Scan scan_for(const fdf::testing::Scratch& scratch,
+                      const fdf::FunnelOptions& options = {})
    {
-      const auto walked = fdf::walk(scratch.root());
-      return fdf::funnel(walked.entries, options);
+      fdf::ScanOptions scan_options {};
+      scan_options.funnel = options;
+      return fdf::scan({ scratch.root() }, scan_options);
    }
 
    std::size_t member_count(const fdf::FunnelReport& report,
@@ -48,7 +54,8 @@ TEST_CASE("two files of equal size and content are candidates")
    scratch.write_bytes("a.txt", std::string(128, 'a'));
    scratch.write_bytes("b.txt", std::string(128, 'a'));
 
-   const auto report = report_for(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.funnelled();
    REQUIRE(report.candidates.size() == 1);
    CHECK(member_count(report) == 2);
    CHECK(report.candidates[0].size == 128);
@@ -60,7 +67,8 @@ TEST_CASE("equal size but different content is pruned by the head probe")
    scratch.write_bytes("one.bin", std::string(4096, 'a'));
    scratch.write_bytes("two.bin", std::string(4096, 'b'));
 
-   const auto report = report_for(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.funnelled();
    CHECK(report.after_size == 2); // both survived the size stage
    CHECK(
       report.candidates.empty()); // their heads differ, so neither is a suspect
@@ -73,7 +81,8 @@ TEST_CASE("different sizes are never candidates together, at no cost in I/O")
    scratch.write_bytes("small.txt", std::string(10, 'a'));
    scratch.write_bytes("large.txt", std::string(1000, 'b'));
 
-   const auto report = report_for(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.funnelled();
    CHECK(report.size_classes == 2);
    CHECK(report.after_size == 0);
    CHECK(report.candidates.empty());
@@ -85,7 +94,8 @@ TEST_CASE("a file with no partner is pruned before anything is read")
    scratch.write("lonely.txt", 64);
    scratch.write("lonely2.txt", 65);
 
-   const auto report = report_for(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.funnelled();
    CHECK(report.entries_in == 2);
    CHECK(report.after_size == 0);
    CHECK(report.unreadable == 0);
@@ -101,7 +111,8 @@ TEST_CASE(
 
    fdf::FunnelOptions options {};
    options.head_bytes = 1024; // exactly the shared part
-   const auto report = report_for(scratch, options);
+   const auto scan_report = scan_for(scratch, options);
+   const auto& report = scan_report.funnelled();
 
    // Inside the window the two are indistinguishable, so both survive as
    // candidates. Deciding them is the full digest's job (§5) — which is why
@@ -117,7 +128,8 @@ TEST_CASE("empty files are candidates like any other")
    scratch.write("e1.txt", 0);
    scratch.write("e2.txt", 0);
 
-   const auto report = report_for(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.funnelled();
    REQUIRE(report.candidates.size() == 1);
    CHECK(member_count(report) == 2);
    CHECK(report.candidates[0].size == 0);
@@ -131,7 +143,8 @@ TEST_CASE("a symlink is never a candidate")
    std::filesystem::create_symlink(scratch.root() / "target.txt",
                                    scratch.root() / "link.txt");
 
-   const auto report = report_for(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.funnelled();
    CHECK(report.entries_in == 2); // the link is not counted as an input
    REQUIRE(report.candidates.size() == 1);
    CHECK(member_count(report) == 2);
@@ -144,8 +157,10 @@ TEST_CASE("two runs over an unchanged tree produce identical candidates")
    scratch.write_bytes("b.txt", std::string(256, 'a'));
    scratch.write_bytes("c.txt", std::string(256, 'b'));
 
-   const auto first = report_for(scratch);
-   const auto second = report_for(scratch);
+   const auto scan_first = scan_for(scratch);
+   const auto& first = scan_first.funnelled();
+   const auto scan_second = scan_for(scratch);
+   const auto& second = scan_second.funnelled();
 
    REQUIRE(first.candidates.size() == second.candidates.size());
    CHECK(first.after_head == second.after_head);
@@ -171,7 +186,8 @@ TEST_CASE("an unreadable file is counted, not fatal")
    scratch.write_bytes("denied.txt", std::string(128, 'c'));
    chmod((scratch.root() / "denied.txt").c_str(), 0);
 
-   const auto report = report_for(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.funnelled();
    chmod((scratch.root() / "denied.txt").c_str(), 0644);
 
    CHECK(report.unreadable == 1);
@@ -190,7 +206,8 @@ TEST_CASE(
 
    fdf::FunnelOptions options {};
    options.head_bytes = 100;
-   const auto report = report_for(scratch, options);
+   const auto scan_report = scan_for(scratch, options);
+   const auto& report = scan_report.funnelled();
 
    // Two files share a size class and are both probed; the third never is,
    // because §5 prunes it before reading anything. This count is the evidence

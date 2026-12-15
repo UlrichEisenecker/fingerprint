@@ -7,6 +7,7 @@
  * byte-identical output.
  */
 #include <fdf/render.hpp>
+#include <fdf/scan.hpp>
 
 #include "scratch.hpp"
 
@@ -18,30 +19,12 @@
 
 namespace
 {
-   /// The whole pipeline, kept alive together — deliberately not returning just
-   /// the last report.
-   ///
-   /// A `ClassifyReport` borrows `const Entry*` from the walk that produced it.
-   /// Returning the report alone let the walk and the funnel die at the
-   /// function's return, and the groups then pointed into freed memory:
-   /// rendering produced a garbage size and an empty path instead of failing
-   /// loudly. That was found by a test failing for an unexplained reason, which
-   /// is why the lifetime is spelled out here rather than assumed by the next
-   /// reader.
-   struct Pipeline
+   /// The owning result: `Scan` keeps the walk, the funnel and the
+   /// classification alive together, so the report rendered below cannot
+   /// outlive the entries it points into.
+   fdf::Scan scan_for(const fdf::testing::Scratch& scratch)
    {
-         fdf::WalkReport walked {};
-         fdf::FunnelReport funnelled {};
-         fdf::ClassifyReport classified {};
-   };
-
-   Pipeline pipeline_for(const fdf::testing::Scratch& scratch)
-   {
-      Pipeline pipeline {};
-      pipeline.walked = fdf::walk(scratch.root());
-      pipeline.funnelled = fdf::funnel(pipeline.walked.entries);
-      pipeline.classified = fdf::classify(pipeline.funnelled.candidates);
-      return pipeline;
+      return fdf::scan({ scratch.root() });
    }
 
    std::size_t count_lines_having(const std::string& text, char needle)
@@ -68,8 +51,8 @@ TEST_CASE("TSV output carries §8's header and one row per file")
    scratch.write_bytes("a.bin", std::string(64, 'a'));
    scratch.write_bytes("b.bin", std::string(64, 'a'));
 
-   const auto pipeline = pipeline_for(scratch);
-   const auto text = fdf::render(pipeline.classified);
+   const auto scan_result = scan_for(scratch);
+   const auto text = fdf::render(scan_result.classified());
 
    CHECK(text.starts_with(
       "# tool=fdf-dupes version=0.2.0 as_of= incomplete=false\n"));
@@ -97,8 +80,8 @@ TEST_CASE("a path containing a tab or a newline is escaped, not split")
    scratch.write_bytes("first\tname.bin", std::string(32, 'a'));
    scratch.write_bytes("second\tname.bin", std::string(32, 'a'));
 
-   const auto pipeline = pipeline_for(scratch);
-   const auto text = fdf::render(pipeline.classified);
+   const auto scan_result = scan_for(scratch);
+   const auto text = fdf::render(scan_result.classified());
    {
       std::ofstream dump { "/tmp/render_debug.txt", std::ios::binary };
       dump << text;
@@ -137,8 +120,8 @@ TEST_CASE("the null form keeps bytes exact and ends records with NUL")
 
    fdf::RenderOptions options {};
    options.null_terminated = true;
-   const auto pipeline = pipeline_for(scratch);
-   const auto text = fdf::render(pipeline.classified, options);
+   const auto scan_result = scan_for(scratch);
+   const auto text = fdf::render(scan_result.classified(), options);
 
    // No escaping in this form: the tab survives, and the record ends with a NUL
    // instead.
@@ -153,8 +136,8 @@ TEST_CASE("empty files are reported as a count and produce no rows")
    scratch.write_bytes("e1.bin", std::string(0, 'a'));
    scratch.write_bytes("e2.bin", std::string(0, 'a'));
 
-   const auto pipeline = pipeline_for(scratch);
-   const auto text = fdf::render(pipeline.classified);
+   const auto scan_result = scan_for(scratch);
+   const auto text = fdf::render(scan_result.classified());
    CHECK(text.find("# empty_files=2\n") != std::string::npos);
    CHECK(text.find("duplicate\t") == std::string::npos);
 }
@@ -169,8 +152,8 @@ TEST_CASE("an incomplete run says so, and names where it stopped")
    options.incomplete = true;
    options.stopped_at = "/somewhere/big/file.bin";
    options.as_of = "2026-12-15T12:00:00+01:00";
-   const auto pipeline = pipeline_for(scratch);
-   const auto text = fdf::render(pipeline.classified, options);
+   const auto scan_result = scan_for(scratch);
+   const auto text = fdf::render(scan_result.classified(), options);
 
    CHECK(text.find("incomplete=true") != std::string::npos);
    CHECK(text.find("# stopped_at=/somewhere/big/file.bin\n") !=
@@ -187,8 +170,8 @@ TEST_CASE("JSON escapes what JSON must escape, and passes valid UTF-8 through")
 
    fdf::RenderOptions options {};
    options.format = fdf::Format::Json;
-   const auto pipeline = pipeline_for(scratch);
-   const auto text = fdf::render(pipeline.classified, options);
+   const auto scan_result = scan_for(scratch);
+   const auto text = fdf::render(scan_result.classified(), options);
 
    CHECK(text.find("\"tool\": \"fdf-dupes\"") != std::string::npos);
    CHECK(text.find("\"groups\": [") != std::string::npos);
@@ -205,8 +188,8 @@ TEST_CASE("the same result renders to identical bytes twice")
    scratch.write_bytes("c.bin", std::string(48, 'c'));
    scratch.write_bytes("d.bin", std::string(48, 'c'));
 
-   const auto pipeline = pipeline_for(scratch);
-   const auto report = pipeline.classified;
+   const auto scan_result = scan_for(scratch);
+   const auto report = scan_result.classified();
    const fdf::RenderOptions options {};
    CHECK(fdf::render(report, options) == fdf::render(report, options));
 

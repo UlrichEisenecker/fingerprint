@@ -7,6 +7,7 @@
  * files.
  */
 #include <fdf/classify.hpp>
+#include <fdf/scan.hpp>
 
 #include "scratch.hpp"
 
@@ -25,12 +26,16 @@
 namespace
 {
    /// The whole pipeline a tool would run: walk, funnel, classify.
-   fdf::ClassifyReport classify_tree(const fdf::testing::Scratch& scratch,
-                                     const fdf::ClassifyOptions& options = {})
+   /// The owning pipeline, not the stage's report: a ClassifyReport borrows
+   /// `const Entry*` from the walk, so handing one back alone leaves the caller
+   /// pointing at freed memory. `Scan` owns the walk, the funnel and the
+   /// classification together; the stage is read out of it by reference.
+   fdf::Scan scan_for(const fdf::testing::Scratch& scratch,
+                      const fdf::ClassifyOptions& options = {})
    {
-      const auto walked = fdf::walk(scratch.root());
-      const auto funnelled = fdf::funnel(walked.entries);
-      return fdf::classify(funnelled.candidates, options);
+      fdf::ScanOptions scan_options {};
+      scan_options.classify = options;
+      return fdf::scan({ scratch.root() }, scan_options);
    }
 
    void copy_over(const std::filesystem::path& from,
@@ -47,7 +52,8 @@ TEST_CASE("identical files are confirmed duplicates")
    scratch.write_bytes("a.bin", std::string(512, 'a'));
    scratch.write_bytes("b.bin", std::string(512, 'a'));
 
-   const auto report = classify_tree(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.classified();
    REQUIRE(report.duplicates.size() == 1);
    CHECK(report.duplicates[0].members.size() == 2);
    CHECK(report.duplicates[0].distinct_files == 2);
@@ -85,7 +91,8 @@ TEST_CASE("empty files are counted instead of listed")
    scratch.write_bytes("real.bin", std::string(64, 'a'));
    scratch.write_bytes("real2.bin", std::string(64, 'a'));
 
-   const auto report = classify_tree(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.classified();
    CHECK(report.empty_files == 3);
    REQUIRE(report.duplicates.size() == 1);
    CHECK(report.hashed == 2); // the empty ones were never hashed
@@ -111,7 +118,8 @@ TEST_CASE("a hard link is its own category where identity is meaningful")
 
    fdf::ClassifyOptions options {};
    options.hard_link_support = fdf::HardLinkSupport::Supported;
-   const auto report = classify_tree(scratch, options);
+   const auto scan_report = scan_for(scratch, options);
+   const auto& report = scan_report.classified();
 
    // One file, two names: nothing to reclaim, and reporting it as a duplicate
    // would be a false claim.
@@ -135,7 +143,8 @@ TEST_CASE("without usable identity, names of one file are counted as distinct")
    // files. That is the honest failure direction for an audit tool: it may
    // over-report and let the owner look, never under-report and let them delete
    // something.
-   const auto report = classify_tree(scratch);
+   const auto scan_report = scan_for(scratch);
+   const auto& report = scan_report.classified();
    REQUIRE(report.duplicates.size() == 1);
    CHECK(report.duplicates[0].members.size() == 2);
    CHECK(report.duplicates[0].distinct_files == 2);
@@ -161,7 +170,8 @@ TEST_CASE("a hard link beside a real copy is a duplicate of two distinct files")
 
    fdf::ClassifyOptions options {};
    options.hard_link_support = fdf::HardLinkSupport::Supported;
-   const auto report = classify_tree(scratch, options);
+   const auto scan_report = scan_for(scratch, options);
+   const auto& report = scan_report.classified();
 
    // Two distinct files (the copy and the original) plus a third name for one
    // of them: a real duplicate, whose distinct-file count is what an owner
@@ -180,8 +190,10 @@ TEST_CASE("the same tree classifies identically twice")
    scratch.write_bytes("c.bin", std::string(64, 'c'));
    scratch.write_bytes("d.bin", std::string(64, 'c'));
 
-   const auto first = classify_tree(scratch);
-   const auto second = classify_tree(scratch);
+   const auto scan_first = scan_for(scratch);
+   const auto& first = scan_first.classified();
+   const auto scan_second = scan_for(scratch);
+   const auto& second = scan_second.classified();
 
    REQUIRE(first.duplicates.size() == second.duplicates.size());
    CHECK(first.hashed == second.hashed);
