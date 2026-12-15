@@ -29,6 +29,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
+#include <map>
 #include <vector>
 
 namespace fdf
@@ -78,7 +80,81 @@ namespace fdf
          std::vector<Group> hard_link_groups {};
          /// Empty files, counted instead of listed (§10).
          std::size_t empty_files { 0 };
+         /// Every file whose content was hashed, mapped to the digest it
+         /// produced.
+         ///
+         /// Needed because "hashed and found unique" and "never hashed, so
+         /// nothing could match it" lead to the same partition but not to the
+         /// same confidence — and `fdf-diff` reports to someone deciding
+         /// whether an original may be deleted. Distinct from `hashed` above,
+         /// which counts how many files were hashed rather than recording what
+         /// they hashed to.
+         std::map<const Entry*, Digest> hashed_content {};
    };
+
+   /// Which side of a two-root comparison a file's content was found on (§2's
+   /// `fdf-diff`).
+   enum class Occurrence
+   {
+      FirstOnly,  ///< Its content exists in the first root and nowhere else
+                  ///< scanned.
+      SecondOnly, ///< Its content exists in the second root and nowhere else
+                  ///< scanned.
+      Both        ///< Its content exists on both sides.
+   };
+
+   /// One file, labelled by where its content occurs.
+   struct OccurrenceRow
+   {
+         /// Which side(s) the content was found on.
+         Occurrence occurrence { Occurrence::FirstOnly };
+         /// The file itself.
+         const Entry* member { nullptr };
+         /// Content identity, meaningful exactly when `content_verified` is
+         /// true.
+         ///
+         /// A file the funnel never hashed has no digest and no way to get one
+         /// without reading it in full, which is the cost this design exists to
+         /// avoid; the field is left empty rather than filled with something
+         /// that looks like a digest.
+         Digest digest {};
+         /// True when the content was settled by hashing rather than by the
+         /// size or head probe.
+         ///
+         /// Both answers are sound — a file whose size is unique across both
+         /// roots cannot have a twin — but an audit that reports a conclusion
+         /// should say how it was reached, and the difference matters when
+         /// someone is about to delete an original.
+         bool content_verified { false };
+   };
+
+   /**
+    * @brief Every regular file, labelled by which side its content occurs on
+    * (§2's `fdf-diff`).
+    *
+    * Unlike the other projections this one cannot stop at the classified
+    * groups: a file whose size or head rules out any match is not uninteresting
+    * to an audit, it is *unique to one side*, which is precisely what a
+    * reorganisation leaves behind. So every regular entry gets a row, whether
+    * or not the funnel ever let it be hashed.
+    *
+    * @param walked What the walk found; rows point into it.
+    * @param classified What classification decided, used to label the files it
+    * grouped.
+    * @return Rows sorted by side then path, so two runs over unchanged trees
+    * agree byte for byte.
+    */
+   [[nodiscard]] std::vector<OccurrenceRow>
+   occurrences_by_side(const WalkReport& walked,
+                       const ClassifyReport& classified);
+
+   /**
+    * @brief A word for `Occurrence`, for output and diagnostics.
+    *
+    * @param occurrence The side to name.
+    * @return "both", "only-first" or "only-second", the category column of §8.
+    */
+   [[nodiscard]] std::string_view occurrence_name(Occurrence occurrence);
 
    /**
     * @brief The groups whose members come from more than one root — §2's

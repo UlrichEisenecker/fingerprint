@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: Apache-2.0
+// Provenance: created by locally executed LLMs, instructed and orchestrated by
+// Ulrich Eisenecker.
+/**
+ * @file main.cpp
+ * @brief `fdf-diff` — the three-way partition of two directories (§2), for
+ * auditing a reorganisation.
+ *
+ * This is the tool that has to be trusted before an original is deleted: it
+ * accounts for *every* regular file, not merely the ones that turned out to be
+ * duplicates. A file the other tool would discard as unmatchable is here
+ * reported as unique to its side, which is exactly what a reorganisation leaves
+ * behind — and the report distinguishes how each conclusion was reached,
+ * because the difference between "hashed and compared" and "no match was
+ * possible" matters when the next step is deletion.
+ */
+#include <fdf/classify.hpp>
+#include <fdf/render.hpp>
+#include <fdf/scan.hpp>
+
+#include <chrono>
+#include <ctime>
+#include <filesystem>
+#include <format>
+#include <iostream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace
+{
+   constexpr std::string_view kTool { "fdf-diff" };
+   constexpr std::string_view kVersion { "0.2.0" };
+
+   constexpr int kExitSuccess { 0 };
+   constexpr int kExitUsage { 1 };
+   constexpr int kExitInput { 2 };
+   constexpr int kExitUnexpected { 5 };
+
+   std::string as_of_stamp()
+   {
+      const auto now =
+         std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+      const std::tm* parts = std::localtime(&now);
+      if (parts == nullptr)
+      {
+         return {};
+      }
+      char buffer[40] {};
+      std::strftime(buffer, sizeof buffer, "%Y-%m-%dT%H:%M:%S%z", parts);
+      std::string stamp { buffer };
+      if (stamp.size() >= 5 &&
+          (stamp[stamp.size() - 5] == '+' || stamp[stamp.size() - 5] == '-'))
+      {
+         stamp.insert(stamp.size() - 2, ":");
+      }
+      return stamp;
+   }
+
+   struct Options
+   {
+         std::filesystem::path first {};
+         std::filesystem::path second {};
+         fdf::Format format { fdf::Format::Tsv };
+         bool null_terminated { false };
+         bool suppress_symlink_report { false };
+         bool help { false };
+   };
+
+   void print_usage(std::ostream& out)
+   {
+      out << std::format(
+         "Usage: {} [options] <directory-A> <directory-B>\n"
+         "\n"
+         "Partitions every regular file by where its content occurs: "
+         "only-first, only-second, or\n"
+         "both. Intended for checking a reorganisation before anything is "
+         "deleted. Nothing is\n"
+         "copied, deleted, renamed, linked or modified.\n"
+         "\n"
+         "Options:\n"
+         "  --json                     JSON output; the lossless format (§8)\n"
+         "  --null                     NUL-terminated records, paths unescaped "
+         "(find -print0 style)\n"
+         "  --suppress-symlink-report  do not list symlinks (§10 allows only "
+         "an explicit flag)\n"
+         "  -h, --help                 this text\n"
+         "  --version                  the version\n"
+         "\n"
+         "Output goes to stdout; progress and diagnostics to stderr. Exit "
+         "codes: 0 success,\n"
+         "1 usage error, 2 input unreadable, 5 unexpected failure.\n",
+         kTool);
+   }
+
+   bool
+   parse_arguments(int argc, char* argv[], Options& options, std::string& error)
+   {
+      for (int index = 1; index < argc; ++index)
+      {
+         const std::string_view argument { argv[index] };
+         if (argument == "-h" || argument == "--help")
+         {
+            options.help = true;
+         }
+         else if (argument == "--version")
+         {
+            std::cout << std::format("{} {}\n", kTool, kVersion);
+            return false;
+         }
+         else if (argument == "--json")
+         {
+            options.format = fdf::Format::Json;
+         }
+         else if (argument == "--null")
+         {
+            options.null_terminated = true;
+         }
+         else if (argument == "--suppress-symlink-report")
+         {
+            options.suppress_symlink_report = true;
+         }
+         else if (!argument.empty() && argument.front() == '-')
+         {
+            error = std::format("unknown option '{}'", argument);
+            return false;
+         }
+         else if (options.first.empty())
+         {
+            options.first = argument;
+         }
+         else if (options.second.empty())
+         {
+            options.second = argument;
+         }
+         else
+         {
+            error =
+               std::format("{} takes exactly two directories; '{}' is extra",
+                           kTool,
+                           argument);
+            return false;
+         }
+      }
+      if (!options.help && (options.first.empty() || options.second.empty()))
+      {
+         error = options.first.empty() ? "no first directory given" :
+                                         "no second directory given";
+         return false;
+      }
+      return true;
+   }
+} // namespace
+
+/**
+ * @brief Entry point: parse, scan both roots, partition every file by side.
+ *
+ * @param argc Argument count, as handed over by the platform.
+ * @param argv Argument vector, as handed over by the platform.
+ * @return The exit code of §9: 0 on success, 1 for a usage error, 2 for an
+ * unreadable input.
+ */
+int main(int argc, char* argv[])
+{
+   Options options {};
+   std::string error {};
+   const bool parsed = parse_arguments(argc, argv, options, error);
+   if (!parsed)
+   {
+      if (error.empty())
+      {
+         return kExitSuccess;
+      }
+      std::cerr << std::format("{}: {}\n", kTool, error);
+      print_usage(std::cerr);
+      return kExitUsage;
+   }
+   if (options.help)
+   {
+      print_usage(std::cout);
+      return kExitSuccess;
+   }
+
+   try
+   {
+      fdf::ScanOptions scan_options {};
+      scan_options.walk.suppress_symlink_report =
+         options.suppress_symlink_report;
+      const auto scanned =
+         fdf::scan({ options.first, options.second }, scan_options);
+
+      if (!scanned.ok())
+      {
+         std::cerr << std::format("{}: cannot walk '{}' or '{}'\n",
+                                  kTool,
+                                  options.first.string(),
+                                  options.second.string());
+         return kExitInput;
+      }
+
+      const auto rows =
+         fdf::occurrences_by_side(scanned.walked(), scanned.classified());
+
+      // Counts per side, so a run can be checked at a glance: the three numbers
+      // must add up to the number of regular files scanned, and a mismatch
+      // means something was dropped.
+      std::size_t both = 0;
+      std::size_t only_first = 0;
+      std::size_t only_second = 0;
+      std::size_t verified = 0;
+      for (const auto& row : rows)
+      {
+         both += row.occurrence == fdf::Occurrence::Both ? 1 : 0;
+         only_first += row.occurrence == fdf::Occurrence::FirstOnly ? 1 : 0;
+         only_second += row.occurrence == fdf::Occurrence::SecondOnly ? 1 : 0;
+         verified += row.content_verified ? 1 : 0;
+      }
+      std::cerr << std::format("{}: {} files partitioned — {} on both sides, "
+                               "{} only in A, {} only in B\n",
+                               kTool,
+                               rows.size(),
+                               both,
+                               only_first,
+                               only_second);
+      std::cerr << std::format(
+         "{}: {} of them settled by hashing the rest by size and head probe\n",
+         kTool,
+         verified,
+         rows.size() - verified);
+
+      fdf::RenderOptions render_options {};
+      render_options.format = options.format;
+      render_options.null_terminated = options.null_terminated;
+      render_options.tool = std::string { kTool };
+      render_options.version = std::string { kVersion };
+      render_options.as_of = as_of_stamp();
+      render_options.roots = { fdf::RootLabel { "A", options.first.string() },
+                               fdf::RootLabel { "B",
+                                                options.second.string() } };
+
+      std::cout << fdf::render_occurrences(rows, render_options);
+      return kExitSuccess;
+   }
+   catch (const std::exception& failure)
+   {
+      std::cerr << std::format(
+         "{}: unexpected failure: {}\n", kTool, failure.what());
+      return kExitUnexpected;
+   }
+}

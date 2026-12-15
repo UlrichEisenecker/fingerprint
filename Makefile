@@ -74,19 +74,25 @@ FDF_SHARED      := $(BUILD)/fdf-shared
 FDF_SHARED_SRCS := $(wildcard src/fdf_shared/*.cpp)
 FDF_SHARED_OBJS := $(patsubst src/%.cpp,$(BUILD)/%.o,$(FDF_SHARED_SRCS))
 
+# The third suite tool (§2): the three-way partition, for auditing a reorganisation before deletion.
+FDF_DIFF      := $(BUILD)/fdf-diff
+FDF_DIFF_SRCS := $(wildcard src/fdf_diff/*.cpp)
+FDF_DIFF_OBJS := $(patsubst src/%.cpp,$(BUILD)/%.o,$(FDF_DIFF_SRCS))
+
 .PHONY: all test fdf-test sanitize docs format format-check run clean help
 
-all: $(BIN) $(CORE_LIB) $(FDF_DUPES) $(FDF_SHARED)
+all: $(BIN) $(CORE_LIB) $(FDF_DUPES) $(FDF_SHARED) $(FDF_DIFF)
 
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(BUILD)/tests $(BUILD)/tests/fdf $(BUILD)/core $(BUILD)/fdf_dupes $(BUILD)/fdf_shared:
+$(BUILD)/tests $(BUILD)/tests/fdf $(BUILD)/core $(BUILD)/fdf_dupes $(BUILD)/fdf_shared $(BUILD)/fdf_diff:
 	mkdir -p $@
 
 $(CORE_OBJS): | $(BUILD)/core
 $(FDF_DUPES_OBJS): | $(BUILD)/fdf_dupes
 $(FDF_SHARED_OBJS): | $(BUILD)/fdf_shared
+$(FDF_DIFF_OBJS): | $(BUILD)/fdf_diff
 $(FDF_TEST_OBJS): | $(BUILD)/tests/fdf
 
 $(BIN): $(BUILD)/main.o $(LIB_OBJS)
@@ -113,6 +119,9 @@ $(FDF_DUPES): $(FDF_DUPES_OBJS) $(CORE_LIB) | $(BUILD)
 $(FDF_SHARED): $(FDF_SHARED_OBJS) $(CORE_LIB) | $(BUILD)
 	$(CXX) $(CXXFLAGS) $(FDF_SHARED_OBJS) $(CORE_LIB) -o $@ $(OPENSSL_LIBS)
 
+$(FDF_DIFF): $(FDF_DIFF_OBJS) $(CORE_LIB) | $(BUILD)
+	$(CXX) $(CXXFLAGS) $(FDF_DIFF_OBJS) $(CORE_LIB) -o $@ $(OPENSSL_LIBS)
+
 # The suite's tests link the core but not `fp`'s objects: the core must stand on its own, or a
 # refactor that changes the CLI cannot be shown to have left it alone.
 $(FDF_TEST_BIN): $(FDF_TEST_OBJS) $(CORE_LIB)
@@ -124,7 +133,7 @@ $(FDF_TEST_BIN): $(FDF_TEST_OBJS) $(CORE_LIB)
 # `$(FDF_DUPES)` belongs here for the same reason `$(BIN)` does: the suite's CLI tests run the tool as
 # a subprocess, so on a clean tree `make test` alone must not fail merely because the tool was never
 # linked. Found the same way — after `make clean`, `make test` failed on a missing binary.
-test: $(TEST_BIN) $(BIN) $(FDF_TEST_BIN) $(FDF_DUPES) $(FDF_SHARED)
+test: $(TEST_BIN) $(BIN) $(FDF_TEST_BIN) $(FDF_DUPES) $(FDF_SHARED) $(FDF_DIFF)
 	$(TEST_BIN)
 	$(FDF_TEST_BIN)
 
@@ -146,11 +155,12 @@ sanitize:
 	$(MAKE) -j$(JOBS) CXX=clang++ BUILD=$(SANITIZE_BUILD) \
 	  EXTRA_CXXFLAGS="$(SANITIZE_FLAGS)" \
 	  $(SANITIZE_BUILD)/fp $(SANITIZE_BUILD)/fp_tests $(SANITIZE_BUILD)/fdf_tests \
-	  $(SANITIZE_BUILD)/fdf-dupes $(SANITIZE_BUILD)/fdf-shared
+	  $(SANITIZE_BUILD)/fdf-dupes $(SANITIZE_BUILD)/fdf-shared $(SANITIZE_BUILD)/fdf-diff
 	@# `fp`'s integration tests drive the executable as a subprocess, so they have to be told where
 	@# this build put it; the fixture already reads FINGERPRINT_BIN for exactly that.
 	FINGERPRINT_BIN=$(SANITIZE_BUILD)/fp $(SANITIZE_BUILD)/fp_tests
-	FDF_DUPES_BIN=$(SANITIZE_BUILD)/fdf-dupes 	FDF_SHARED_BIN=$(SANITIZE_BUILD)/fdf-shared $(SANITIZE_BUILD)/fdf_tests
+	FDF_DUPES_BIN=$(SANITIZE_BUILD)/fdf-dupes 	FDF_SHARED_BIN=$(SANITIZE_BUILD)/fdf-shared \
+	FDF_DIFF_BIN=$(SANITIZE_BUILD)/fdf-diff $(SANITIZE_BUILD)/fdf_tests
 
 # docs/HISTORY.md is excluded from the doc set in Doxyfile: it is a verbatim transcript whose
 # C++ fragments older Doxygen releases misparse, and README/AGENTS therefore link to it by GitHub URL

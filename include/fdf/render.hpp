@@ -85,6 +85,18 @@ namespace fdf
    [[nodiscard]] std::string escape_tsv_field(std::string_view field);
 
    /**
+    * @brief Render §2's `fdf-diff` projection: every regular file, labelled by
+    * side.
+    *
+    * @param rows The projection, as `occurrences_by_side` produced it.
+    * @param options Header fields and format; `roots` names the two sides.
+    * @return The document, byte-identical for identical input.
+    */
+   [[nodiscard]] std::string
+   render_occurrences(const std::vector<OccurrenceRow>& rows,
+                      const RenderOptions& options = {});
+
+   /**
     * @brief Render a classification result.
     *
     * Rows carry a leading category column, an extension of §8's example table:

@@ -240,6 +240,41 @@ namespace
       out += any ? "\n  ]\n}\n" : "]\n}\n";
       return out;
    }
+   /// §8's header: what ran, when, and whether it is complete. Shared by every
+   /// renderer, because an incomplete run that does not say so is the failure
+   /// mode the owner singled out, and one header emitted in three places is one
+   /// header to forget.
+   std::string header_prefix(const fdf::RenderOptions& options)
+   {
+      std::string out {};
+      out += std::format("# tool={} version={} as_of={} incomplete={}\n",
+                         options.tool,
+                         options.version,
+                         options.as_of,
+                         options.incomplete ? "true" : "false");
+      if (options.incomplete)
+      {
+         out += std::format("# stopped_at={}\n",
+                            fdf::escape_tsv_field(options.stopped_at));
+      }
+      for (const auto& root : options.roots)
+      {
+         out += std::format(
+            "# root={} path={}\n", root.name, fdf::escape_tsv_field(root.path));
+      }
+      return out;
+   }
+
+   /// The label for a root index, or "?" rather than a guess when it is out of
+   /// range.
+   std::string root_label(const fdf::RenderOptions& options, std::size_t index)
+   {
+      if (index >= options.roots.size())
+      {
+         return "?";
+      }
+      return options.roots[index].name;
+   }
 } // namespace
 
 namespace fdf
@@ -283,24 +318,7 @@ namespace fdf
       const char terminator = options.null_terminated ? '\0' : '\n';
       std::string out {};
 
-      // §8's header: what ran, when, and whether it is complete. An incomplete
-      // run that does not say so is the failure mode the owner singled out — a
-      // truncated list mistaken for ground truth.
-      out += std::format("# tool={} version={} as_of={} incomplete={}\n",
-                         options.tool,
-                         options.version,
-                         options.as_of,
-                         options.incomplete ? "true" : "false");
-      if (options.incomplete)
-      {
-         out += std::format("# stopped_at={}\n",
-                            escape_tsv_field(options.stopped_at));
-      }
-      for (const auto& root : options.roots)
-      {
-         out += std::format(
-            "# root={} path={}\n", root.name, escape_tsv_field(root.path));
-      }
+      out += header_prefix(options);
       out += std::format("# empty_files={}\n", report.empty_files);
       out += options.roots.empty() ? "category\tdigest\tsize\tpath\n" :
                                      "category\tdigest\tsize\troot\tpath\n";
@@ -338,6 +356,72 @@ namespace fdf
       for (const auto& group : report.hard_link_groups)
       {
          emit(group, "hard-link");
+      }
+      return out;
+   }
+
+   std::string render_occurrences(const std::vector<OccurrenceRow>& rows,
+                                  const RenderOptions& options)
+   {
+      if (options.format == Format::Json)
+      {
+         std::string out {};
+         out += "{\n  \"tool\": ";
+         append_json_string(out, options.tool);
+         out += ",\n  \"version\": ";
+         append_json_string(out, options.version);
+         out += ",\n  \"as_of\": ";
+         append_json_string(out, options.as_of);
+         out += ",\n  \"incomplete\": ";
+         out += options.incomplete ? "true" : "false";
+         out += ",\n  \"files\": [\n";
+         for (std::size_t i = 0; i < rows.size(); ++i)
+         {
+            out += i == 0 ? "    " : ",\n    ";
+            out += "{ \"side\": ";
+            append_json_string(out, occurrence_name(rows[i].occurrence));
+            out += ", \"root\": ";
+            append_json_string(out,
+                               options.roots.empty() ?
+                                  std::string { "?" } :
+                                  options
+                                     .roots[std::min(rows[i].member->root,
+                                                     options.roots.size() - 1)]
+                                     .name);
+            out += ", \"path\": ";
+            append_json_string(out, rows[i].member->path.string());
+            out += ", \"size\": ";
+            out += std::to_string(rows[i].member->size);
+            out += ", \"content_verified\": ";
+            out += rows[i].content_verified ? "true" : "false";
+            out += " }";
+         }
+         out += rows.empty() ? "]\n}\n" : "\n  ]\n}\n";
+         return out;
+      }
+
+      const char terminator = options.null_terminated ? '\0' : '\n';
+      std::string out { header_prefix(options) };
+      // The digest column is always present, matching the other tools so one
+      // parser serves both, and is empty exactly when the file was never hashed
+      // — see OccurrenceRow::digest.
+      out += options.roots.empty() ? "category\tdigest\tsize\tpath\n" :
+                                     "category\tdigest\tsize\troot\tpath\n";
+      for (const auto& row : rows)
+      {
+         out += std::format("{}\t{}\t{}\t",
+                            occurrence_name(row.occurrence),
+                            row.content_verified ? to_hex(row.digest) :
+                                                   std::string {},
+                            row.member->size);
+         if (!options.roots.empty())
+         {
+            out += root_label(options, row.member->root) + "\t";
+         }
+         out += options.null_terminated ?
+                   row.member->path.string() :
+                   escape_tsv_field(row.member->path.string());
+         out.push_back(terminator);
       }
       return out;
    }

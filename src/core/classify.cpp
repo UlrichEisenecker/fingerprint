@@ -51,6 +51,7 @@ namespace fdf
             }
             ++report.hashed;
             report.bytes_read += hashed->bytes_read;
+            report.hashed_content.emplace(member, hashed->digest);
 
             Group& group = groups[hashed->digest];
             group.digest = hashed->digest;
@@ -110,6 +111,109 @@ namespace fdf
                 { return a.digest < b.digest; });
       return report;
    }
+   std::string_view occurrence_name(const Occurrence occurrence)
+   {
+      switch (occurrence)
+      {
+         case Occurrence::FirstOnly:
+            return "only-first";
+         case Occurrence::SecondOnly:
+            return "only-second";
+         case Occurrence::Both:
+            return "both";
+      }
+      return "unknown"; // unreachable; a switch over a closed enum should never
+                        // fall through
+   }
+
+   std::vector<OccurrenceRow>
+   occurrences_by_side(const WalkReport& walked,
+                       const ClassifyReport& classified)
+   {
+      const auto& report_hashed = classified.hashed_content;
+      // Label whatever classification grouped, by the identity of the entries
+      // it grouped.
+      std::map<const Entry*, std::pair<Occurrence, Digest>> labelled {};
+      const auto label_of = [](const Group& group)
+      {
+         std::set<std::size_t> roots_seen {};
+         for (const Entry* member : group.members)
+         {
+            roots_seen.insert(member->root);
+         }
+         if (roots_seen.size() > 1)
+         {
+            return Occurrence::Both;
+         }
+         return roots_seen.count(0) == 1 ? Occurrence::FirstOnly :
+                                           Occurrence::SecondOnly;
+      };
+      const auto label_groups =
+         [&labelled, &label_of](const std::vector<Group>& groups)
+      {
+         for (const auto& group : groups)
+         {
+            const Occurrence occurrence = label_of(group);
+            for (const Entry* member : group.members)
+            {
+               labelled[member] = std::make_pair(occurrence, group.digest);
+            }
+         }
+      };
+      label_groups(classified.duplicates);
+      label_groups(classified.hard_link_groups);
+
+      std::vector<OccurrenceRow> rows {};
+      rows.reserve(walked.entries.size());
+      for (const auto& entry : walked.entries)
+      {
+         if (entry.kind != EntryKind::Regular)
+         {
+            continue; // symlinks and the rest are reported by the walker, not
+                      // partitioned here
+         }
+         OccurrenceRow row {};
+         const auto found = labelled.find(&entry);
+         if (found == labelled.end())
+         {
+            // Not grouped, so nothing on the other side could match it: unique
+            // to its own root. It may still have been hashed — a file whose
+            // content is unique forms no group — and saying "not verified"
+            // about a file that was verified would be the wrong kind of
+            // cautious.
+            row.occurrence =
+               entry.root == 0 ? Occurrence::FirstOnly : Occurrence::SecondOnly;
+            const auto hashed = report_hashed.find(&entry);
+            if (hashed != report_hashed.end())
+            {
+               row.digest = hashed->second;
+               row.content_verified = true;
+            }
+         }
+         else
+         {
+            row.occurrence = found->second.first;
+            row.digest = found->second.second;
+            row.content_verified = true;
+         }
+         row.member = &entry;
+         rows.push_back(row);
+      }
+
+      std::sort(rows.begin(),
+                rows.end(),
+                [](const OccurrenceRow& a, const OccurrenceRow& b)
+                {
+                   if (a.occurrence != b.occurrence)
+                   {
+                      return static_cast<int>(a.occurrence) <
+                             static_cast<int>(b.occurrence);
+                   }
+                   return a.member->path < b.member->path;
+                });
+      return rows;
+   }
+
    std::vector<Group> groups_spanning_roots(const ClassifyReport& report)
    {
       std::vector<Group> spanning {};

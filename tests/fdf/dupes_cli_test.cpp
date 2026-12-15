@@ -38,21 +38,6 @@ namespace
       scratch.write_bytes(name + "-b.bin", std::string(64, fill));
    }
 
-   std::vector<std::string> snapshot(const std::filesystem::path& root)
-   {
-      std::vector<std::string> names {};
-      for (const auto& entry :
-           std::filesystem::recursive_directory_iterator(root))
-      {
-         names.push_back(
-            entry.path().filename().string() + ":" +
-            std::to_string(entry.is_regular_file() ?
-                              std::filesystem::file_size(entry.path()) :
-                              0));
-      }
-      std::sort(names.begin(), names.end());
-      return names;
-   }
 } // namespace
 
 TEST_CASE("help exits 0 and describes the tool")
@@ -144,8 +129,8 @@ TEST_CASE("the tool changes nothing it reports on")
    // §1 promises the tool never deletes, renames, moves, links or modifies. The
    // captures live outside the tree, so the harness cannot be mistaken for a
    // change the tool made.
-   const auto before = snapshot(scratch.root());
+   const auto before = fdf::testing::snapshot_of(scratch.root());
    const auto result = run(scratch, ".");
    CHECK(result.status == 0);
-   CHECK(snapshot(scratch.root()) == before);
+   CHECK(fdf::testing::snapshot_of(scratch.root()) == before);
 }

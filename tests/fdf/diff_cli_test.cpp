@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: Apache-2.0
+// Provenance: created by locally executed LLMs, instructed and orchestrated by
+// Ulrich Eisenecker.
+/**
+ * @file diff_cli_test.cpp
+ * @brief Integration tests for `fdf-diff` — the audit tool (§2's three-way
+ * partition).
+ */
+#include "cli_runner.hpp"
+#include "scratch.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <filesystem>
+#include <string>
+
+namespace
+{
+   using fdf::testing::RunResult;
+   using fdf::testing::Scratch;
+
+   RunResult run_both(const Scratch& first,
+                      const Scratch& second,
+                      const std::string& extra = {})
+   {
+      const auto tool =
+         fdf::testing::tool_path("FDF_DIFF_BIN", "build/fdf-diff");
+      const std::string arguments =
+         extra + " " + fdf::testing::shell_quote(first.root().string()) + " " +
+         fdf::testing::shell_quote(second.root().string());
+      return fdf::testing::run_tool(
+         tool, first.root(), arguments, fdf::testing::captures_for(first));
+   }
+
+   /// Count data rows: every line that is neither a header comment nor the
+   /// column header. This is the tool's defining promise — nothing is left
+   /// unaccounted for.
+   std::size_t data_rows(const std::string& output)
+   {
+      std::size_t count = 0;
+      std::size_t start = 0;
+      while (start < output.size())
+      {
+         const auto end = output.find('\n', start);
+         const auto line =
+            output.substr(start, end == std::string::npos ? end : end - start);
+         if (!line.empty() && line[0] != '#' && !line.starts_with("category\t"))
+         {
+            ++count;
+         }
+         if (end == std::string::npos)
+         {
+            break;
+         }
+         start = end + 1;
+      }
+      return count;
+   }
+
+   std::size_t regular_files(const std::filesystem::path& root)
+   {
+      std::size_t count = 0;
+      for (const auto& entry :
+           std::filesystem::recursive_directory_iterator(root))
+      {
+         count += entry.is_regular_file() ? 1 : 0;
+      }
+      return count;
+   }
+} // namespace
+
+TEST_CASE("fdf-diff: help exits 0 and asks for two directories")
+{
+   const Scratch first { "diff-help-a" };
+   const Scratch second { "diff-help-b" };
+   const auto result = run_both(first, second, "--help");
+
+   CHECK(result.status == 0);
+   CHECK(result.out.find(
+            "Usage: fdf-diff [options] <directory-A> <directory-B>") !=
+         std::string::npos);
+}
+
+TEST_CASE("fdf-diff: the partition reports all three sides")
+{
+   const Scratch first { "diff-sides-a" };
+   const Scratch second { "diff-sides-b" };
+   first.write_bytes("same.bin", std::string(32, 's'));
+   second.write_bytes("same.bin", std::string(32, 's'));
+   first.write_bytes("deleted.bin", std::string(32, 'd'));
+   second.write_bytes("added.bin", std::string(32, 'a'));
+
+   const auto result = run_both(first, second);
+   CHECK(result.status == 0);
+   CHECK(result.out.starts_with("# tool=fdf-diff"));
+   CHECK(result.out.find("both\t") != std::string::npos);
+   CHECK(result.out.find("only-first\t") != std::string::npos);
+   CHECK(result.out.find("only-second\t") != std::string::npos);
+   CHECK(result.out.find("deleted.bin") != std::string::npos);
+   CHECK(result.out.find("added.bin") != std::string::npos);
+}
+
+TEST_CASE("fdf-diff: every regular file is accounted for")
+{
+   const Scratch first { "diff-complete-a" };
+   const Scratch second { "diff-complete-b" };
+   first.write_bytes("same.bin", std::string(16, 'q'));
+   second.write_bytes("same.bin", std::string(16, 'q'));
+   first.write_bytes("lonelyA.bin", std::string(16, 'l'));
+   second.write_bytes("lonelyB.bin", std::string(16, 'm'));
+   second.write_bytes("pairB1.bin", std::string(16, 'p'));
+   second.write_bytes("pairB2.bin", std::string(16, 'p'));
+
+   // Unlike the other two tools, which report only what matched, this one must
+   // account for everything: a file nothing matched is unique to one side,
+   // which is exactly what a reorganisation leaves behind. One row per regular
+   // file is the guarantee the audit depends on.
+   const auto result = run_both(first, second);
+   CHECK(result.status == 0);
+   CHECK(data_rows(result.out) ==
+         regular_files(first.root()) + regular_files(second.root()));
+}
+
+TEST_CASE("fdf-diff: each side is labelled and named in the header")
+{
+   const Scratch first { "diff-label-a" };
+   const Scratch second { "diff-label-b" };
+   first.write_bytes("same.bin", std::string(8, 'x'));
+   second.write_bytes("same.bin", std::string(8, 'x'));
+
+   const auto result = run_both(first, second);
+   CHECK(result.out.find("# root=A path=") != std::string::npos);
+   CHECK(result.out.find("# root=B path=") != std::string::npos);
+   CHECK(result.out.find("\tA\t") != std::string::npos);
+   CHECK(result.out.find("\tB\t") != std::string::npos);
+}
+
+TEST_CASE("fdf-diff: JSON reports each file's side")
+{
+   const Scratch first { "diff-json-a" };
+   const Scratch second { "diff-json-b" };
+   // All three sides, so the assertion below is about the format rather than
+   // about a lucky tree: the first version of this test claimed "both" over a
+   // pair of files that shared nothing.
+   first.write_bytes("shared.bin", std::string(8, 'y'));
+   second.write_bytes("shared.bin", std::string(8, 'y'));
+   first.write_bytes("gone.bin", std::string(8, 'g'));
+   second.write_bytes("new.bin", std::string(8, 'n'));
+
+   const auto result = run_both(first, second, "--json");
+   CHECK(result.status == 0);
+   CHECK(result.out.starts_with("{"));
+   CHECK(result.out.find("\"files\": [") != std::string::npos);
+   CHECK(result.out.find("\"side\": \"both\"") != std::string::npos);
+   CHECK(result.out.find("\"side\": \"only-first\"") != std::string::npos);
+   CHECK(result.out.find("\"side\": \"only-second\"") != std::string::npos);
+   CHECK(result.out.find("\"content_verified\":") != std::string::npos);
+}
+
+TEST_CASE("fdf-diff: an unwalkable root is an input error")
+{
+   const Scratch first { "diff-badroot-a" };
+   const Scratch second { "diff-badroot-b" };
+   first.write_bytes("same.bin", std::string(8, 'w'));
+
+   const auto tool = fdf::testing::tool_path("FDF_DIFF_BIN", "build/fdf-diff");
+   const std::string arguments =
+      fdf::testing::shell_quote(first.root().string()) + " " +
+      fdf::testing::shell_quote((first.root() / "nowhere").string());
+   const auto result = fdf::testing::run_tool(
+      tool, first.root(), arguments, fdf::testing::captures_for(first));
+
+   CHECK(result.status == 2);
+   CHECK(result.err.find("cannot walk") != std::string::npos);
+}
+
+TEST_CASE("fdf-diff: neither tree is changed")
+{
+   const Scratch first { "diff-readonly-a" };
+   const Scratch second { "diff-readonly-b" };
+   first.write_bytes("same.bin", std::string(24, 'v'));
+   second.write_bytes("same.bin", std::string(24, 'v'));
+   first.write_bytes("keep.bin", std::string(24, 'k'));
+
+   const auto before_first = fdf::testing::snapshot_of(first.root());
+   const auto before_second = fdf::testing::snapshot_of(second.root());
+   const auto result = run_both(first, second);
+   CHECK(result.status == 0);
+   CHECK(fdf::testing::snapshot_of(first.root()) == before_first);
+   CHECK(fdf::testing::snapshot_of(second.root()) == before_second);
+}

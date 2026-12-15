@@ -15,6 +15,8 @@
 
 #include "scratch.hpp"
 
+#include <algorithm>
+#include <vector>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -57,6 +59,25 @@ namespace fdf
             return std::filesystem::weakly_canonical(override_path);
          }
          return std::filesystem::weakly_canonical(fallback);
+      }
+
+      /// Every path under `root` with its size, sorted — enough to prove a run
+      /// changed nothing.
+      inline std::vector<std::string>
+      snapshot_of(const std::filesystem::path& root)
+      {
+         std::vector<std::string> names {};
+         for (const auto& entry :
+              std::filesystem::recursive_directory_iterator(root))
+         {
+            names.push_back(
+               entry.path().filename().string() + ":" +
+               std::to_string(entry.is_regular_file() ?
+                                 std::filesystem::file_size(entry.path()) :
+                                 0));
+         }
+         std::sort(names.begin(), names.end());
+         return names;
       }
 
       /// A directory beside the tree for a test's own captured output — never

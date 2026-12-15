@@ -137,3 +137,55 @@ TEST_CASE("groups_spanning_roots keeps only classes touching both roots")
    CHECK(spanning[0].members.size() == 2);
    CHECK(spanning[0].members[0]->root != spanning[0].members[1]->root);
 }
+
+TEST_CASE(
+   "a file hashed but found unique keeps its digest, and says it was verified")
+{
+   const fdf::testing::Scratch scratch { "scan-hashed-unique" };
+   // Identical inside the probe window, different afterwards: the funnel cannot
+   // tell them apart, so both are hashed — and then neither forms a group,
+   // which is a different case from never having been hashed at all. fdf-diff
+   // reports the difference, because one of them was checked.
+   const std::string prefix(4096, 'p');
+   scratch.write_bytes("first.bin", prefix + std::string(64, 'a'));
+   scratch.write_bytes("second.bin", prefix + std::string(64, 'b'));
+
+   fdf::ScanOptions options {};
+   options.funnel.head_bytes = 4096; // exactly the shared part
+   const auto scanned = fdf::scan({ scratch.root() }, options);
+
+   const auto rows =
+      fdf::occurrences_by_side(scanned.walked(), scanned.classified());
+   REQUIRE(rows.size() == 2);
+   for (const auto& row : rows)
+   {
+      CHECK(row.content_verified); // hashed, so the conclusion was reached by
+                                   // reading the content
+      CHECK(row.digest !=
+            fdf::Digest {}); // and the digest is available to join lists with
+   }
+   // Nothing spans two roots here, so both are unique to the one root that
+   // exists.
+   for (const auto& row : rows)
+   {
+      CHECK(row.occurrence == fdf::Occurrence::FirstOnly);
+   }
+}
+
+TEST_CASE(
+   "a file the head probe eliminated is not claimed to have been verified")
+{
+   const fdf::testing::Scratch scratch { "scan-probe-dropped" };
+   scratch.write_bytes(
+      "only.bin",
+      std::string(64, 'z')); // unique size: never a candidate at all
+
+   const auto scanned = fdf::scan({ scratch.root() });
+   const auto rows =
+      fdf::occurrences_by_side(scanned.walked(), scanned.classified());
+
+   REQUIRE(rows.size() == 1);
+   CHECK_FALSE(rows[0].content_verified);
+   CHECK(rows[0].digest == fdf::Digest {});
+   CHECK(rows[0].occurrence == fdf::Occurrence::FirstOnly);
+}
