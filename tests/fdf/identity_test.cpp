@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
+// Provenance: created by locally executed LLMs, instructed and orchestrated by
+// Ulrich Eisenecker.
 /**
  * @file identity_test.cpp
- * @brief Tests for the identity capability module — spec §3's "degrade to unknown, never guess".
+ * @brief Tests for the identity capability module — spec §3's "degrade to
+ * unknown, never guess".
  */
 #include <fdf/identity.hpp>
 
@@ -28,7 +30,8 @@ TEST_CASE("a path that does not exist yields unknown, never a guess")
 
    const auto identity = fdf::identity_of(scratch.root() / "nowhere.txt");
    CHECK_FALSE(identity.known);
-   // The fields stay at zero precisely so that no caller can mistake them for an identity.
+   // The fields stay at zero precisely so that no caller can mistake them for
+   // an identity.
    CHECK(identity.inode == 0);
    CHECK(identity.device == 0);
 }
@@ -40,8 +43,8 @@ TEST_CASE("two hard links share one identity, and two files do not")
    scratch.write("separate.txt", 5);
 
    std::error_code ec;
-   std::filesystem::create_hard_link(scratch.root() / "original.txt",
-                                     scratch.root() / "hardlink.txt", ec);
+   std::filesystem::create_hard_link(
+      scratch.root() / "original.txt", scratch.root() / "hardlink.txt", ec);
    REQUIRE_FALSE(ec);
 
    const auto original = fdf::identity_of(scratch.root() / "original.txt");
@@ -59,13 +62,15 @@ TEST_CASE("a symlink reports its own identity, not its target's")
 {
    const fdf::testing::Scratch scratch { "identity-symlink" };
    scratch.write("target.txt", 5);
-   std::filesystem::create_symlink(scratch.root() / "target.txt", scratch.root() / "link.txt");
+   std::filesystem::create_symlink(scratch.root() / "target.txt",
+                                   scratch.root() / "link.txt");
 
    const auto target = fdf::identity_of(scratch.root() / "target.txt");
    const auto link = fdf::identity_of(scratch.root() / "link.txt");
 
-   // Both known, both different: the module uses lstat, so a link is never silently resolved into
-   // the file it points at (§10 relies on that distinction).
+   // Both known, both different: the module uses lstat, so a link is never
+   // silently resolved into the file it points at (§10 relies on that
+   // distinction).
    CHECK(target.known);
    CHECK(link.known);
    CHECK(link.inode != target.inode);
@@ -75,16 +80,18 @@ TEST_CASE("hard-link support is not guessed for a root that is not there")
 {
    const fdf::testing::Scratch scratch { "support-missing" };
 
-   CHECK(fdf::hard_link_support(scratch.root() / "nowhere") == fdf::HardLinkSupport::Unknown);
+   CHECK(fdf::hard_link_support(scratch.root() / "nowhere") ==
+         fdf::HardLinkSupport::Unknown);
 }
 
 TEST_CASE("an ordinary local filesystem is never reported incapable")
 {
    const fdf::testing::Scratch scratch { "support-local" };
 
-   // Which value exactly depends on the host's filesystem — APFS here, possibly an overlay on CI — so
-   // the portable contract is the one that matters: an ordinary directory is not told it is broken.
-   // The name-to-answer mapping itself is inspected, not unit-testable across platforms.
+   // Which value exactly depends on the host's filesystem — APFS here, possibly
+   // an overlay on CI — so the portable contract is the one that matters: an
+   // ordinary directory is not told it is broken. The name-to-answer mapping
+   // itself is inspected, not unit-testable across platforms.
    const auto support = fdf::hard_link_support(scratch.root());
    CHECK(support != fdf::HardLinkSupport::Unsupported);
 }

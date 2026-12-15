@@ -191,6 +191,12 @@ The second build is not optional ceremony: a libc++-only green build hid a missi
 commits while CI was red (D11). Homebrew's Catch2 libs are libc++-built, so linking the test binary with
 libstdc++ can fail for ABI reasons — compiling every TU is what catches header-visibility defects.
 
+**`git add` the new files before running the format gates.** `make format` and `make format-check` take
+their file list from `git ls-files`, so an untracked source is invisible to both: it is neither formatted
+nor checked, and a green result means nothing about it. This bit here on 2026-12-15 — a new header passed
+`format-check` while untracked and failed it the moment the commit made it tracked. Stage first, then
+format, then check, in that order.
+
 Also check that any file you added carries the provenance header (constraint 4), and read the executing
 model's identifier from the session store for the commit trailer (constraint 4) — it must be looked up now,
 not copied from this file or from an earlier commit. Then commit with an imperative subject and a body that
