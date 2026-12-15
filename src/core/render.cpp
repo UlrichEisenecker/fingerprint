@@ -195,7 +195,7 @@ namespace
             out += i == 0 ? "\n      " : ",\n      ";
             append_json_string(out, group.members[i]->path.string());
          }
-         out += group.members.empty() ? "]\n    }" : "]\n    }";
+         out += group.members.empty() ? "]\n    }" : "\n      ]\n    }";
       };
       for (const auto& group : report.duplicates)
       {

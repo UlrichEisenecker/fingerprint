@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: Apache-2.0
+// Provenance: created by locally executed LLMs, instructed and orchestrated by
+// Ulrich Eisenecker.
+/**
+ * @file main.cpp
+ * @brief `fdf-dupes` — duplicate classes inside one directory tree (spec §2,
+ * §8, §9).
+ *
+ * The tool is deliberately thin: the core does the work, and this file exists
+ * to turn arguments into a scan and a scan into text. Anything here that
+ * duplicates core logic would be a second opinion about what a duplicate is,
+ * and the whole design rests on there being exactly one.
+ */
+#include <fdf/render.hpp>
+#include <fdf/scan.hpp>
+
+#include <chrono>
+#include <ctime>
+#include <filesystem>
+#include <format>
+#include <iostream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace
+{
+   constexpr std::string_view kTool { "fdf-dupes" };
+   constexpr std::string_view kVersion { "0.2.0" };
+
+   /// Exit codes of §9. Findings never change these: duplicates found is data,
+   /// not an error.
+   constexpr int kExitSuccess { 0 };
+   constexpr int kExitUsage { 1 };
+   constexpr int kExitInput { 2 };
+   constexpr int kExitUnexpected { 5 };
+
+   /// §8 wants the run stamped. Local time with its offset, because the paths
+   /// in the output are local paths and a UTC stamp beside them would invite an
+   /// arithmetic mistake by the reader.
+   std::string as_of_stamp()
+   {
+      const auto now =
+         std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+      const std::tm* parts = std::localtime(&now);
+      if (parts == nullptr)
+      {
+         return {};
+      }
+      char buffer[40] {};
+      std::strftime(buffer, sizeof buffer, "%Y-%m-%dT%H:%M:%S%z", parts);
+      std::string stamp { buffer };
+      // §8's example writes the offset as +01:00. %z has no portable way to ask
+      // for the colon, and macOS's strftime does not support the glibc-only
+      // %:z, so it is inserted here instead. The offset is the trailing +hhmm
+      // or -hhmm, so the sign sits five characters from the end.
+      if (stamp.size() >= 5 &&
+          (stamp[stamp.size() - 5] == '+' || stamp[stamp.size() - 5] == '-'))
+      {
+         stamp.insert(stamp.size() - 2, ":");
+      }
+      return stamp;
+   }
+
+   struct Options
+   {
+         std::filesystem::path root {};
+         fdf::Format format { fdf::Format::Tsv };
+         bool null_terminated { false };
+         bool suppress_symlink_report { false };
+         bool help { false };
+   };
+
+   void print_usage(std::ostream& out)
+   {
+      out << std::format(
+         "Usage: {} [options] <directory>\n"
+         "\n"
+         "Lists files with identical content inside one directory tree, "
+         "grouped by content.\n"
+         "Nothing is deleted, renamed or moved: the report is for a human to "
+         "decide with.\n"
+         "\n"
+         "Options:\n"
+         "  --json                     JSON output; the lossless format (§8)\n"
+         "  --null                     NUL-terminated records, paths unescaped "
+         "(find -print0 style)\n"
+         "  --suppress-symlink-report  do not list symlinks (§10 allows only "
+         "an explicit flag)\n"
+         "  -h, --help                 this text\n"
+         "  --version                  the version\n"
+         "\n"
+         "Output goes to stdout; progress and diagnostics to stderr. Exit "
+         "codes: 0 success,\n"
+         "1 usage error, 2 input unreadable, 5 unexpected failure.\n",
+         kTool);
+   }
+
+   /// Parse the command line. Returns false with `error` set for anything wrong
+   /// with the arguments.
+   bool
+   parse_arguments(int argc, char* argv[], Options& options, std::string& error)
+   {
+      for (int index = 1; index < argc; ++index)
+      {
+         const std::string_view argument { argv[index] };
+         if (argument == "-h" || argument == "--help")
+         {
+            options.help = true;
+         }
+         else if (argument == "--version")
+         {
+            std::cout << std::format("{} {}\n", kTool, kVersion);
+            return false; // not an error, and nothing more to do
+         }
+         else if (argument == "--json")
+         {
+            options.format = fdf::Format::Json;
+         }
+         else if (argument == "--null")
+         {
+            options.null_terminated = true;
+         }
+         else if (argument == "--suppress-symlink-report")
+         {
+            options.suppress_symlink_report = true;
+         }
+         else if (!argument.empty() && argument.front() == '-')
+         {
+            error = std::format("unknown option '{}'", argument);
+            return false;
+         }
+         else if (options.root.empty())
+         {
+            options.root = argument;
+         }
+         else
+         {
+            error = std::format("{} takes exactly one directory; '{}' is extra",
+                                kTool,
+                                argument);
+            return false;
+         }
+      }
+      if (!options.help && options.root.empty())
+      {
+         error = "no directory given";
+         return false;
+      }
+      return true;
+   }
+} // namespace
+
+/**
+ * @brief Entry point: parse, scan, render, and report where it stopped if it
+ * stopped early.
+ *
+ * @param argc Argument count, as handed over by the platform.
+ * @param argv Argument vector, as handed over by the platform.
+ * @return The exit code of §9: 0 on success, 1 for a usage error, 2 for an
+ * unreadable input.
+ */
+int main(int argc, char* argv[])
+{
+   Options options {};
+   std::string error {};
+   const bool parsed = parse_arguments(argc, argv, options, error);
+   if (!parsed)
+   {
+      if (error.empty())
+      {
+         return kExitSuccess; // --version, which has already written its line
+      }
+      std::cerr << std::format("{}: {}\n", kTool, error);
+      print_usage(std::cerr);
+      return kExitUsage;
+   }
+   if (options.help)
+   {
+      print_usage(std::cout);
+      return kExitSuccess;
+   }
+
+   // §9 reserves 5 for an unexpected failure. Catching here means it is
+   // reported and counted rather than aborting, which would leave the shell
+   // with 134 and a partial report that looks complete.
+   try
+   {
+      fdf::ScanOptions scan_options {};
+      scan_options.walk.suppress_symlink_report =
+         options.suppress_symlink_report;
+      const auto scanned = fdf::scan({ options.root }, scan_options);
+
+      if (!scanned.ok())
+      {
+         std::cerr << std::format(
+            "{}: '{}' cannot be walked\n", kTool, options.root.string());
+         return kExitInput;
+      }
+
+      // §5 asks long runs to say what they are doing. Stage boundaries are
+      // reported honestly; a periodic ticker would need progress callbacks
+      // inside the stages, which is deferred with the memory budget.
+      std::size_t symlinks = 0;
+      for (const auto& entry : scanned.walked().entries)
+      {
+         symlinks += entry.kind == fdf::EntryKind::Symlink ||
+                           entry.kind == fdf::EntryKind::BrokenSymlink ?
+                        1U :
+                        0U;
+      }
+      std::cerr << std::format(
+         "{}: scanned {} entries, {} directories, {} symlinks reported\n",
+         kTool,
+         scanned.walked().entries.size(),
+         scanned.walked().visited_directories,
+         symlinks);
+      std::cerr << std::format(
+         "{}: probe read {} bytes; {} hashed in full; {} empty files counted\n",
+         kTool,
+         scanned.funnelled().bytes_read + scanned.classified().bytes_read,
+         scanned.classified().hashed,
+         scanned.classified().empty_files);
+
+      fdf::RenderOptions render_options {};
+      render_options.format = options.format;
+      render_options.null_terminated = options.null_terminated;
+      render_options.tool = std::string { kTool };
+      render_options.version = std::string { kVersion };
+      render_options.as_of = as_of_stamp();
+
+      std::cout << fdf::render(scanned.classified(), render_options);
+      return kExitSuccess;
+   }
+   catch (const std::exception& failure)
+   {
+      std::cerr << std::format(
+         "{}: unexpected failure: {}\n", kTool, failure.what());
+      return kExitUnexpected;
+   }
+}
