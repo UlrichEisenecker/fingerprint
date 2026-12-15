@@ -30,7 +30,12 @@ namespace fdf
 {
    /// How much of each file the head probe reads (§5: "a few MiB"; about one
    /// percent of a large file).
-   /// *(proposed — the spec names the range, not the number.)*
+   ///
+   /// 4 MiB is the owner's decision, 2026-12-15. It is a tunable rather than a
+   /// constant of nature: the evidence that would justify changing it is a real
+   /// run's discrimination ratio — how many files the probe discarded against
+   /// how many it passed on — which is why the report counts them instead of
+   /// only returning candidates.
    inline constexpr std::size_t kHeadProbeBytes { 4 * 1024 * 1024 };
 
    /// Tuning for one funnel run.
