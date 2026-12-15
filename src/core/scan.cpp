@@ -13,8 +13,9 @@ namespace fdf
                   const ScanOptions& options)
    {
       Scan result;
-      for (const auto& root : roots)
+      for (std::size_t index = 0; index < roots.size(); ++index)
       {
+         const auto& root = roots[index];
          const WalkReport part = walk(root, options.walk);
          if (result.walked_.status == WalkStatus::Ok &&
              part.status != WalkStatus::Ok)
@@ -24,9 +25,14 @@ namespace fdf
             // out.
             result.walked_.status = part.status;
          }
-         result.walked_.entries.insert(result.walked_.entries.end(),
-                                       part.entries.begin(),
-                                       part.entries.end());
+         for (auto entry : part.entries)
+         {
+            // Remember where the entry was found. A pooled path alone cannot
+            // answer "which side of the comparison is this on?", which is the
+            // entire question of §2's two-root tools.
+            entry.root = index;
+            result.walked_.entries.push_back(std::move(entry));
+         }
          result.walked_.visited_directories += part.visited_directories;
          result.walked_.unreadable_directories += part.unreadable_directories;
          result.walked_.hidden_entries += part.hidden_entries;

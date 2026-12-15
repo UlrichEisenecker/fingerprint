@@ -110,4 +110,24 @@ namespace fdf
                 { return a.digest < b.digest; });
       return report;
    }
+   std::vector<Group> groups_spanning_roots(const ClassifyReport& report)
+   {
+      std::vector<Group> spanning {};
+      for (const auto& group : report.duplicates)
+      {
+         // Hard links are excluded by construction: they are one file wearing
+         // several names, and one file cannot stand on two sides of a
+         // comparison.
+         std::set<std::size_t> roots_seen {};
+         for (const Entry* member : group.members)
+         {
+            roots_seen.insert(member->root);
+         }
+         if (roots_seen.size() > 1)
+         {
+            spanning.push_back(group);
+         }
+      }
+      return spanning;
+   }
 } // namespace fdf

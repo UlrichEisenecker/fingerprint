@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: Apache-2.0
+// Provenance: created by locally executed LLMs, instructed and orchestrated by
+// Ulrich Eisenecker.
+/**
+ * @file shared_cli_test.cpp
+ * @brief Integration tests for `fdf-shared` — the two-root tool (§2).
+ */
+#include "cli_runner.hpp"
+#include "scratch.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace
+{
+   using fdf::testing::RunResult;
+   using fdf::testing::Scratch;
+
+   RunResult run_both(const Scratch& first,
+                      const Scratch& second,
+                      const std::string& extra = {})
+   {
+      const auto tool =
+         fdf::testing::tool_path("FDF_SHARED_BIN", "build/fdf-shared");
+      const std::string arguments =
+         extra + " " + fdf::testing::shell_quote(first.root().string()) + " " +
+         fdf::testing::shell_quote(second.root().string());
+      return fdf::testing::run_tool(
+         tool, first.root(), arguments, fdf::testing::captures_for(first));
+   }
+
+   std::vector<std::string> snapshot(const std::filesystem::path& root)
+   {
+      std::vector<std::string> names {};
+      for (const auto& entry :
+           std::filesystem::recursive_directory_iterator(root))
+      {
+         names.push_back(
+            entry.path().filename().string() + ":" +
+            std::to_string(entry.is_regular_file() ?
+                              std::filesystem::file_size(entry.path()) :
+                              0));
+      }
+      std::sort(names.begin(), names.end());
+      return names;
+   }
+} // namespace
+
+TEST_CASE("help exits 0 and asks for two directories")
+{
+   const Scratch first { "shared-help" };
+   const Scratch second { "shared-help-b" };
+   const auto result = run_both(first, second, "--help");
+
+   CHECK(result.status == 0);
+   CHECK(result.out.find(
+            "Usage: fdf-shared [options] <directory-A> <directory-B>") !=
+         std::string::npos);
+}
+
+TEST_CASE("one directory alone is a usage error")
+{
+   const Scratch first { "shared-onearg" };
+   const Scratch second { "shared-onearg-b" };
+   const auto tool =
+      fdf::testing::tool_path("FDF_SHARED_BIN", "build/fdf-shared");
+   const auto result =
+      fdf::testing::run_tool(tool,
+                             first.root(),
+                             fdf::testing::shell_quote(first.root().string()),
+                             fdf::testing::captures_for(first));
+
+   CHECK(result.status == 1);
+   CHECK(result.err.find("no second directory given") != std::string::npos);
+}
+
+TEST_CASE("only content present on both sides is reported")
+{
+   const Scratch first { "shared-tsv-a" };
+   const Scratch second { "shared-tsv-b" };
+   // Shared between the two roots: the only thing this tool should report.
+   first.write_bytes("same.bin", std::string(64, 'x'));
+   second.write_bytes("same.bin", std::string(64, 'x'));
+   // A duplicate *inside* the first root, and files unique to each: not what
+   // was asked for.
+   first.write_bytes("dupA1.bin", std::string(64, 'y'));
+   first.write_bytes("dupA2.bin", std::string(64, 'y'));
+   second.write_bytes("onlyB.bin", std::string(64, 'z'));
+
+   const auto result = run_both(first, second);
+   CHECK(result.status == 0);
+   CHECK(result.out.starts_with("# tool=fdf-shared"));
+   CHECK(result.out.find("same.bin") != std::string::npos);
+   CHECK(result.out.find("dupA1.bin") == std::string::npos);
+   CHECK(result.out.find("dupA2.bin") == std::string::npos);
+   CHECK(result.out.find("onlyB.bin") == std::string::npos);
+}
+
+TEST_CASE("each side is labelled, in the header and in the rows")
+{
+   const Scratch first { "shared-label-a" };
+   const Scratch second { "shared-label-b" };
+   first.write_bytes("same.bin", std::string(32, 'q'));
+   second.write_bytes("same.bin", std::string(32, 'q'));
+
+   const auto result = run_both(first, second);
+   CHECK(result.out.find("# root=A path=") != std::string::npos);
+   CHECK(result.out.find("# root=B path=") != std::string::npos);
+   CHECK(result.out.find("category\tdigest\tsize\troot\tpath\n") !=
+         std::string::npos);
+   CHECK(result.out.find("\tA\t") != std::string::npos);
+   CHECK(result.out.find("\tB\t") != std::string::npos);
+}
+
+TEST_CASE("JSON carries the roots and which side each member is on")
+{
+   const Scratch first { "shared-json-a" };
+   const Scratch second { "shared-json-b" };
+   first.write_bytes("same.bin", std::string(16, 'w'));
+   second.write_bytes("same.bin", std::string(16, 'w'));
+
+   const auto result = run_both(first, second, "--json");
+   CHECK(result.status == 0);
+   CHECK(result.out.find("\"roots\": [") != std::string::npos);
+   CHECK(result.out.find("\"name\": \"A\"") != std::string::npos);
+   CHECK(result.out.find("\"root\": \"A\"") != std::string::npos);
+   CHECK(result.out.find("\"root\": \"B\"") != std::string::npos);
+}
+
+TEST_CASE("a root that cannot be walked is an input error")
+{
+   const Scratch first { "shared-badroot-a" };
+   const Scratch second { "shared-badroot-b" };
+   first.write_bytes("same.bin", std::string(16, 't'));
+
+   const auto tool =
+      fdf::testing::tool_path("FDF_SHARED_BIN", "build/fdf-shared");
+   const std::string arguments =
+      fdf::testing::shell_quote(first.root().string()) + " " +
+      fdf::testing::shell_quote((first.root() / "nowhere").string());
+   const auto result = fdf::testing::run_tool(
+      tool, first.root(), arguments, fdf::testing::captures_for(first));
+
+   CHECK(result.status == 2);
+   CHECK(result.err.find("cannot walk") != std::string::npos);
+   static_cast<void>(second);
+}
+
+TEST_CASE("nothing on either side is changed")
+{
+   const Scratch first { "shared-readonly-a" };
+   const Scratch second { "shared-readonly-b" };
+   first.write_bytes("same.bin", std::string(48, 'e'));
+   second.write_bytes("same.bin", std::string(48, 'e'));
+   first.write_bytes("onlyA.bin", std::string(48, 'r'));
+
+   const auto before_first = snapshot(first.root());
+   const auto before_second = snapshot(second.root());
+   const auto result = run_both(first, second);
+   CHECK(result.status == 0);
+   CHECK(snapshot(first.root()) == before_first);
+   CHECK(snapshot(second.root()) == before_second);
+}

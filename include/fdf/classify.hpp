@@ -81,6 +81,22 @@ namespace fdf
    };
 
    /**
+    * @brief The groups whose members come from more than one root — §2's
+    * projection for `fdf-shared`.
+    *
+    * Such a group states that the same content exists on both sides of the
+    * comparison, which is a different question from "are there duplicates at
+    * all" that a single root already answers. Keeping it here rather than in
+    * the tool lets `fdf-diff` reuse the same notion of spanning later instead
+    * of inventing a second one.
+    *
+    * @param report A classification of a multi-root scan.
+    * @return The spanning duplicate groups, in the report's own order.
+    */
+   [[nodiscard]] std::vector<Group>
+   groups_spanning_roots(const ClassifyReport& report);
+
+   /**
     * @brief Hash the funnel's candidates and sort them into the categories
     * above.
     *

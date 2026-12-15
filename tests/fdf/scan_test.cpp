@@ -94,3 +94,46 @@ TEST_CASE("the scan can be rendered, which is the whole point of owning it")
    // A real path, not the garbage a borrowed report produced once.
    CHECK(text.find("dup-a.bin") != std::string::npos);
 }
+
+TEST_CASE("each entry remembers which root it came from")
+{
+   const fdf::testing::Scratch first { "scan-root-index-a" };
+   const fdf::testing::Scratch second { "scan-root-index-b" };
+   first.write_bytes("a.bin", std::string(8, 'a'));
+   second.write_bytes("b.bin", std::string(8, 'b'));
+
+   const auto scanned = fdf::scan({ first.root(), second.root() });
+
+   // Without this, §2's two-root tools could not tell which side of a
+   // comparison a file stands on.
+   std::size_t from_first = 0;
+   std::size_t from_second = 0;
+   for (const auto& entry : scanned.walked().entries)
+   {
+      from_first += entry.root == 0 ? 1 : 0;
+      from_second += entry.root == 1 ? 1 : 0;
+   }
+   CHECK(from_first > 0);
+   CHECK(from_second > 0);
+}
+
+TEST_CASE("groups_spanning_roots keeps only classes touching both roots")
+{
+   const fdf::testing::Scratch first { "scan-spanning-a" };
+   const fdf::testing::Scratch second { "scan-spanning-b" };
+   first.write_bytes("shared.bin", std::string(64, 'x'));
+   second.write_bytes("shared.bin", std::string(64, 'x'));
+   // A duplicate confined to the first root: a real duplicate, but not what
+   // fdf-shared reports.
+   first.write_bytes("dupA1.bin", std::string(64, 'y'));
+   first.write_bytes("dupA2.bin", std::string(64, 'y'));
+
+   const auto scanned = fdf::scan({ first.root(), second.root() });
+   const auto& all = scanned.classified();
+   const auto spanning = fdf::groups_spanning_roots(all);
+
+   REQUIRE(all.duplicates.size() == 2); // the tool sees both classes...
+   REQUIRE(spanning.size() == 1); // ...and reports only the one that crosses
+   CHECK(spanning[0].members.size() == 2);
+   CHECK(spanning[0].members[0]->root != spanning[0].members[1]->root);
+}

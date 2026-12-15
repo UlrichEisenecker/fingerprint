@@ -22,6 +22,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace fdf
 {
@@ -30,6 +31,15 @@ namespace fdf
    {
       Tsv, ///< Tab-separated, escaped — the default.
       Json ///< Hand-written, lossless, for programs.
+   };
+
+   /// One scanned root, named for the output (§8's `root` column).
+   struct RootLabel
+   {
+         /// Short label shown in the root column, e.g. "A".
+         std::string name {};
+         /// The directory it names, echoed in a header line.
+         std::string path {};
    };
 
    /// What to say about the run in the header §8 asks for.
@@ -52,6 +62,12 @@ namespace fdf
          /// Last path processed when `incomplete` is true — the owner asked for
          /// the location.
          std::string stopped_at {};
+         /// The scanned roots, named for the output. Empty — the default —
+         /// means single-root output with no root column, which is what
+         /// `fdf-dupes` produces. §2's two-root tools fill this in, and §8's
+         /// example shows the resulting `root` column and the `# root=…` header
+         /// lines.
+         std::vector<RootLabel> roots {};
    };
 
    /**

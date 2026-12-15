@@ -44,16 +44,28 @@ namespace fdf
    };
 
    /// One discovered path, before anything has been read from it.
+   ///
+   /// Documentation sits above each member rather than trailing it: a trailing
+   /// comment on a braced initialiser pushes the line past the column limit,
+   /// and clang-format's answer to that is to break the initialiser across
+   /// three lines — which is a worse document than the one it was protecting.
    struct Entry
    {
-         std::filesystem::path path; ///< Path as found, root prefix included.
-         EntryKind kind {
-            EntryKind::Regular
-         }; ///< Category per §10; only Regular is hashable.
-         std::uintmax_t size { 0 }; ///< Meaningful for Regular only.
-         bool hidden {
-            false
-         }; ///< Basename begins with '.' (§10: included by default).
+         /// Path as found, root prefix included.
+         std::filesystem::path path;
+         /// Category per §10; only Regular is hashable.
+         EntryKind kind { EntryKind::Regular };
+         /// Meaningful for Regular only.
+         std::uintmax_t size { 0 };
+         /// Basename begins with '.' (§10: included by default).
+         bool hidden { false };
+         /// Index of the root this entry was found under, assigned by `Scan`.
+         ///
+         /// A single-root walk leaves it at 0, which is both the default and
+         /// the only root there is. Two-root tools need it: §2's `fdf-shared`
+         /// reports classes touching *both* roots, and that is a statement
+         /// about membership which cannot be recovered from a path alone.
+         std::size_t root { 0 };
    };
 
    /// Walk parameters. Each default is the owner's decision, not implementation

@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: Apache-2.0
+// Provenance: created by locally executed LLMs, instructed and orchestrated by
+// Ulrich Eisenecker.
+/**
+ * @file main.cpp
+ * @brief `fdf-shared` — what has already been copied between two directories
+ * (§2).
+ *
+ * Same core as `fdf-dupes`, different question: not "are there duplicates" but
+ * "which content exists on *both* sides". A file duplicated only inside the
+ * first directory is not what this tool is for, and reporting it would bury the
+ * answer under everything the reader did not ask about.
+ */
+#include <fdf/render.hpp>
+#include <fdf/scan.hpp>
+
+#include <chrono>
+#include <ctime>
+#include <filesystem>
+#include <format>
+#include <iostream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace
+{
+   constexpr std::string_view kTool { "fdf-shared" };
+   constexpr std::string_view kVersion { "0.2.0" };
+
+   /// Exit codes of §9. Findings never change these.
+   constexpr int kExitSuccess { 0 };
+   constexpr int kExitUsage { 1 };
+   constexpr int kExitInput { 2 };
+   constexpr int kExitUnexpected { 5 };
+
+   /// §8's stamp, with the offset written the way its example writes it.
+   std::string as_of_stamp()
+   {
+      const auto now =
+         std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+      const std::tm* parts = std::localtime(&now);
+      if (parts == nullptr)
+      {
+         return {};
+      }
+      char buffer[40] {};
+      std::strftime(buffer, sizeof buffer, "%Y-%m-%dT%H:%M:%S%z", parts);
+      std::string stamp { buffer };
+      // The offset is the trailing +hhmm or -hhmm, so the sign sits five
+      // characters from the end.
+      if (stamp.size() >= 5 &&
+          (stamp[stamp.size() - 5] == '+' || stamp[stamp.size() - 5] == '-'))
+      {
+         stamp.insert(stamp.size() - 2, ":");
+      }
+      return stamp;
+   }
+
+   struct Options
+   {
+         std::filesystem::path first {};
+         std::filesystem::path second {};
+         fdf::Format format { fdf::Format::Tsv };
+         bool null_terminated { false };
+         bool suppress_symlink_report { false };
+         bool help { false };
+   };
+
+   void print_usage(std::ostream& out)
+   {
+      out << std::format(
+         "Usage: {} [options] <directory-A> <directory-B>\n"
+         "\n"
+         "Lists content that exists in BOTH directories, each side named. "
+         "Nothing is copied,\n"
+         "deleted, renamed or moved: the report is for a human to decide "
+         "with.\n"
+         "\n"
+         "Options:\n"
+         "  --json                     JSON output; the lossless format (§8)\n"
+         "  --null                     NUL-terminated records, paths unescaped "
+         "(find -print0 style)\n"
+         "  --suppress-symlink-report  do not list symlinks (§10 allows only "
+         "an explicit flag)\n"
+         "  -h, --help                 this text\n"
+         "  --version                  the version\n"
+         "\n"
+         "Output goes to stdout; progress and diagnostics to stderr. Exit "
+         "codes: 0 success,\n"
+         "1 usage error, 2 input unreadable, 5 unexpected failure.\n",
+         kTool);
+   }
+
+   /// Parse the command line. Returns false with `error` set for anything wrong
+   /// with the arguments.
+   bool
+   parse_arguments(int argc, char* argv[], Options& options, std::string& error)
+   {
+      for (int index = 1; index < argc; ++index)
+      {
+         const std::string_view argument { argv[index] };
+         if (argument == "-h" || argument == "--help")
+         {
+            options.help = true;
+         }
+         else if (argument == "--version")
+         {
+            std::cout << std::format("{} {}\n", kTool, kVersion);
+            return false;
+         }
+         else if (argument == "--json")
+         {
+            options.format = fdf::Format::Json;
+         }
+         else if (argument == "--null")
+         {
+            options.null_terminated = true;
+         }
+         else if (argument == "--suppress-symlink-report")
+         {
+            options.suppress_symlink_report = true;
+         }
+         else if (!argument.empty() && argument.front() == '-')
+         {
+            error = std::format("unknown option '{}'", argument);
+            return false;
+         }
+         else if (options.first.empty())
+         {
+            options.first = argument;
+         }
+         else if (options.second.empty())
+         {
+            options.second = argument;
+         }
+         else
+         {
+            error =
+               std::format("{} takes exactly two directories; '{}' is extra",
+                           kTool,
+                           argument);
+            return false;
+         }
+      }
+      if (!options.help && (options.first.empty() || options.second.empty()))
+      {
+         error = options.first.empty() ? "no first directory given" :
+                                         "no second directory given";
+         return false;
+      }
+      return true;
+   }
+} // namespace
+
+/**
+ * @brief Entry point: parse, scan both roots, report what they share.
+ *
+ * @param argc Argument count, as handed over by the platform.
+ * @param argv Argument vector, as handed over by the platform.
+ * @return The exit code of §9: 0 on success, 1 for a usage error, 2 for an
+ * unreadable input.
+ */
+int main(int argc, char* argv[])
+{
+   Options options {};
+   std::string error {};
+   const bool parsed = parse_arguments(argc, argv, options, error);
+   if (!parsed)
+   {
+      if (error.empty())
+      {
+         return kExitSuccess; // --version, which has already written its line
+      }
+      std::cerr << std::format("{}: {}\n", kTool, error);
+      print_usage(std::cerr);
+      return kExitUsage;
+   }
+   if (options.help)
+   {
+      print_usage(std::cout);
+      return kExitSuccess;
+   }
+
+   // §9 reserves 5 for an unexpected failure. Catching here means it is
+   // reported and counted rather than aborting, which would leave the shell
+   // with 134 and a partial report that looks complete.
+   try
+   {
+      fdf::ScanOptions scan_options {};
+      scan_options.walk.suppress_symlink_report =
+         options.suppress_symlink_report;
+      const auto scanned =
+         fdf::scan({ options.first, options.second }, scan_options);
+
+      if (!scanned.ok())
+      {
+         std::cerr << std::format("{}: cannot walk '{}' or '{}'\n",
+                                  kTool,
+                                  options.first.string(),
+                                  options.second.string());
+         return kExitInput;
+      }
+
+      // §2: the answer is the classes touching both roots, not every class that
+      // has a duplicate.
+      const fdf::ClassifyReport all = scanned.classified();
+      fdf::ClassifyReport shared {};
+      shared.hashed = all.hashed;
+      shared.unreadable = all.unreadable;
+      shared.bytes_read = all.bytes_read;
+      shared.empty_files = all.empty_files;
+      shared.candidates_in = all.candidates_in;
+      shared.duplicates = fdf::groups_spanning_roots(all);
+
+      std::cerr << std::format(
+         "{}: scanned {} entries across 2 roots; {} classes touch both\n",
+         kTool,
+         scanned.walked().entries.size(),
+         shared.duplicates.size());
+
+      fdf::RenderOptions render_options {};
+      render_options.format = options.format;
+      render_options.null_terminated = options.null_terminated;
+      render_options.tool = std::string { kTool };
+      render_options.version = std::string { kVersion };
+      render_options.as_of = as_of_stamp();
+      render_options.roots = { fdf::RootLabel { "A", options.first.string() },
+                               fdf::RootLabel { "B",
+                                                options.second.string() } };
+
+      std::cout << fdf::render(shared, render_options);
+      return kExitSuccess;
+   }
+   catch (const std::exception& failure)
+   {
+      std::cerr << std::format(
+         "{}: unexpected failure: {}\n", kTool, failure.what());
+      return kExitUnexpected;
+   }
+}

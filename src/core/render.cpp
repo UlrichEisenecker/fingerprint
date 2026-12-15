@@ -172,6 +172,20 @@ namespace
          out += ",\n  \"stopped_at\": ";
          append_json_string(out, options.stopped_at);
       }
+      if (!options.roots.empty())
+      {
+         out += ",\n  \"roots\": [";
+         for (std::size_t i = 0; i < options.roots.size(); ++i)
+         {
+            out += i == 0 ? "\n    " : ",\n    ";
+            out += "{ \"name\": ";
+            append_json_string(out, options.roots[i].name);
+            out += ", \"path\": ";
+            append_json_string(out, options.roots[i].path);
+            out += " }";
+         }
+         out += "\n  ]";
+      }
       out += ",\n  \"empty_files\": ";
       out += std::to_string(report.empty_files);
       out += ",\n  \"groups\": [";
@@ -193,7 +207,25 @@ namespace
          for (std::size_t i = 0; i < group.members.size(); ++i)
          {
             out += i == 0 ? "\n      " : ",\n      ";
-            append_json_string(out, group.members[i]->path.string());
+            if (options.roots.empty())
+            {
+               append_json_string(out, group.members[i]->path.string());
+            }
+            else
+            {
+               // Which side of the comparison each file is on is the answer, so
+               // JSON carries it too rather than leaving the reader to infer it
+               // from the path.
+               out += "{ \"root\": ";
+               append_json_string(
+                  out,
+                  group.members[i]->root < options.roots.size() ?
+                     options.roots[group.members[i]->root].name :
+                     std::string { "?" });
+               out += ", \"path\": ";
+               append_json_string(out, group.members[i]->path.string());
+               out += " }";
+            }
          }
          out += group.members.empty() ? "]\n    }" : "\n      ]\n    }";
       };
@@ -264,8 +296,24 @@ namespace fdf
          out += std::format("# stopped_at={}\n",
                             escape_tsv_field(options.stopped_at));
       }
+      for (const auto& root : options.roots)
+      {
+         out += std::format(
+            "# root={} path={}\n", root.name, escape_tsv_field(root.path));
+      }
       out += std::format("# empty_files={}\n", report.empty_files);
-      out += "category\tdigest\tsize\tpath\n";
+      out += options.roots.empty() ? "category\tdigest\tsize\tpath\n" :
+                                     "category\tdigest\tsize\troot\tpath\n";
+
+      const auto root_name = [&options](std::size_t index) -> std::string
+      {
+         if (index >= options.roots.size())
+         {
+            return "?"; // an entry whose root is not labelled: reported rather
+                        // than guessed at
+         }
+         return options.roots[index].name;
+      };
 
       const auto emit = [&](const Group& group, std::string_view category)
       {
@@ -273,6 +321,10 @@ namespace fdf
          {
             out += std::format(
                "{}\t{}\t{}\t", category, to_hex(group.digest), member->size);
+            if (!options.roots.empty())
+            {
+               out += root_name(member->root) + "\t";
+            }
             out += options.null_terminated ?
                       member->path.string() :
                       escape_tsv_field(member->path.string());
