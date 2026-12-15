@@ -54,12 +54,8 @@ namespace
       }
       return true;
    }
-} // namespace
-
-namespace fdf
-{
-   std::optional<HeadProbe> head_digest(const std::filesystem::path& path,
-                                        std::size_t head_bytes)
+   std::optional<fdf::HashResult>
+   hash_limited(const std::filesystem::path& path, std::size_t head_bytes)
    {
       std::ifstream in { path, std::ios::binary };
       if (!in.is_open())
@@ -85,16 +81,33 @@ namespace fdf
       unsigned char raw[EVP_MAX_MD_SIZE] {};
       unsigned int length = 0;
       if (EVP_DigestFinal_ex(ctx.get(), raw, &length) != 1 ||
-          length != kDigestSize)
+          length != fdf::kDigestSize)
       {
          return std::nullopt;
       }
 
-      Digest digest {};
-      for (std::size_t i = 0; i < kDigestSize; ++i)
+      fdf::Digest digest {};
+      for (std::size_t i = 0; i < fdf::kDigestSize; ++i)
       {
          digest[i] = static_cast<std::byte>(raw[i]);
       }
-      return HeadProbe { .digest = digest, .bytes_read = read };
+      return fdf::HashResult { .digest = digest, .bytes_read = read };
+   }
+} // namespace
+
+namespace fdf
+{
+   std::optional<HashResult> head_digest(const std::filesystem::path& path,
+                                         std::size_t head_bytes)
+   {
+      return hash_limited(path, head_bytes);
+   }
+
+   std::optional<HashResult> full_digest(const std::filesystem::path& path)
+   {
+      // Largest representable limit: the loop stops at end of file, so this
+      // reads the whole file and costs exactly what reading the whole file
+      // costs.
+      return hash_limited(path, static_cast<std::size_t>(-1));
    }
 } // namespace fdf

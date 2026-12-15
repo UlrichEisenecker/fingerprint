@@ -27,8 +27,12 @@ namespace fdf
    /// Length of a digest in bytes.
    inline constexpr std::size_t kDigestSize { 32 };
 
-   /// What one head probe produced: the digest, and what it cost to obtain.
-   struct HeadProbe
+   /// The result of hashing a file: its digest, and what it cost to obtain.
+   ///
+   /// Shared by the head probe and the full hash so that the two cannot be
+   /// reported differently — the cost of a run is only comparable if both
+   /// stages count bytes the same way.
+   struct HashResult
    {
          Digest digest {};                ///< SHA-256 of the bytes read.
          std::uintmax_t bytes_read { 0 }; ///< Actually read, not requested.
@@ -53,8 +57,22 @@ namespace fdf
     * built from file sizes would disagree with it on every short and unreadable
     * file.
     */
-   [[nodiscard]] std::optional<HeadProbe>
+   [[nodiscard]] std::optional<HashResult>
    head_digest(const std::filesystem::path& path, std::size_t head_bytes);
+
+   /**
+    * @brief Hash an entire file.
+    *
+    * §5 reserves this for what survives the funnel, and the reason is
+    * arithmetic rather than architecture: reading every file whole is the cost
+    * the rest of the design exists to avoid.
+    *
+    * @param path File to read in full.
+    * @return The digest and the bytes it cost, or nothing if the file could not
+    * be read.
+    */
+   [[nodiscard]] std::optional<HashResult>
+   full_digest(const std::filesystem::path& path);
 } // namespace fdf
 
 #endif // FDF_DIGEST_HPP
