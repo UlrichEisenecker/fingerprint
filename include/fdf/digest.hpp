@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0
+// Provenance: created by locally executed LLMs, instructed and orchestrated by
+// Ulrich Eisenecker.
+/**
+ * @file digest.hpp
+ * @brief The core's hash interface: a fixed-size identity, and how to obtain
+ * one (§6).
+ *
+ * `Digest` is the key everything else is grouped by. Hex strings are never used
+ * as keys — they are a rendering of a digest, three times the size, and
+ * comparing them would put formatting decisions in the middle of the algorithm.
+ */
+#ifndef FDF_DIGEST_HPP
+#define FDF_DIGEST_HPP
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+
+namespace fdf
+{
+   /// SHA-256 result, as the 32 bytes it is.
+   using Digest = std::array<std::byte, 32>;
+
+   /// Length of a digest in bytes.
+   inline constexpr std::size_t kDigestSize { 32 };
+
+   /**
+    * @brief Hash the first `head_bytes` of a file, reading no further.
+    *
+    * This is the head probe of §5: its job is to discard files that cannot be
+    * duplicates *cheaply*, so a file larger than the probe is never read whole
+    * here. Two files that share a prefix share this digest whether or not they
+    * are equal — which is precisely why §5 follows up with a full hash for
+    * whatever survives, rather than trusting the probe to decide.
+    *
+    * @param path File to read.
+    * @param head_bytes How much of it to read; zero reads nothing.
+    * @return The digest of what was read, or nothing if the file could not be
+    * read at all.
+    */
+   [[nodiscard]] std::optional<Digest>
+   head_digest(const std::filesystem::path& path, std::size_t head_bytes);
+} // namespace fdf
+
+#endif // FDF_DIGEST_HPP

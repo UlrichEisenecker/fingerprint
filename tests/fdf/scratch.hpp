@@ -48,15 +48,25 @@ namespace fdf
                return path_;
             }
 
-            /// Create a file of the given size under `relative`; content is
-            /// irrelevant to the core.
-            void write(const std::string& relative, std::size_t bytes) const
+            /// Create a file of the given size under `relative`, filled with
+            /// `fill`.
+            void write(const std::string& relative,
+                       std::size_t bytes,
+                       char fill = 'x') const
+            {
+               write_bytes(relative, std::string(bytes, fill));
+            }
+
+            /// Create a file with exactly this content — for tests where the
+            /// bytes are the subject.
+            void write_bytes(const std::string& relative,
+                             const std::string& content) const
             {
                const auto target = path_ / std::filesystem::path(relative);
                std::filesystem::create_directories(target.parent_path());
                std::ofstream out(target, std::ios::binary);
-               out.write(std::string(bytes, 'x').data(),
-                         static_cast<std::streamsize>(bytes));
+               out.write(content.data(),
+                         static_cast<std::streamsize>(content.size()));
             }
 
          private:

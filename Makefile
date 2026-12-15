@@ -97,7 +97,7 @@ $(CORE_LIB): $(CORE_OBJS)
 # The suite's tests link the core but not `fp`'s objects: the core must stand on its own, or a
 # refactor that changes the CLI cannot be shown to have left it alone.
 $(FDF_TEST_BIN): $(FDF_TEST_OBJS) $(CORE_LIB)
-	$(CXX) $(CXXFLAGS) $(FDF_TEST_OBJS) $(CORE_LIB) -o $@ $(CATCH_LIBS)
+	$(CXX) $(CXXFLAGS) $(FDF_TEST_OBJS) $(CORE_LIB) -o $@ $(OPENSSL_LIBS) $(CATCH_LIBS)
 
 # `test` builds the product under test as well: the integration tests drive
 # ./build/fp as a subprocess, so on a clean tree `make test` alone must not fail
