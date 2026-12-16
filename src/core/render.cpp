@@ -247,11 +247,14 @@ namespace
    std::string header_prefix(const fdf::RenderOptions& options)
    {
       std::string out {};
-      out += std::format("# tool={} version={} as_of={} incomplete={}\n",
+      out += std::format("# tool={} version={} as_of={} incomplete={}{}\n",
                          options.tool,
                          options.version,
                          options.as_of,
-                         options.incomplete ? "true" : "false");
+                         options.incomplete ? "true" : "false",
+                         options.head_probe.empty() ?
+                            std::string {} :
+                            " head_probe=" + options.head_probe);
       if (options.incomplete)
       {
          out += std::format("# stopped_at={}\n",

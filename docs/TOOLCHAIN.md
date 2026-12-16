@@ -163,3 +163,33 @@ Two verification gotchas worth remembering:
   the two plausible causes there — a glibc declaration problem and a failing assertion — needed very
   different fixes, and the real one was neither.
 
+
+## Measured on real data — 2.2 TiB archive, 649,974 entries (2026-12-16)
+
+`fdf-dupes` over a 2.2 TiB archive on local APFS, twice, differing only in the head-probe window:
+
+| Head-probe window | Wall time | Probe bytes | Files hashed in full |
+|---|---|---|---|
+| 4 MiB (the default) | 518 s | 473 GiB | 232,179 |
+| 512 KiB | 428 s | 356 GiB | 232,323 |
+
+Both runs produced **identical reports**; the window changes cost, never conclusions, which is now
+tested rather than asserted. The archive held 232,146 duplicate files across 86,776 distinct contents,
+of which 166.7 GiB was reclaimable keeping one copy of each.
+
+Two conclusions, and the first contradicts an obvious guess:
+
+- **The tool is I/O-bound, not CPU-bound.** A sanitizer build, which costs two to three times the CPU,
+  took 592 s against 518 s — twelve percent. Aggregate throughput was the same ~1.5 GiB/s in both
+  runs, so wall time tracks bytes read and nothing else. Traversal is not the cost either: `du -sh`
+  over the whole tree took under eight seconds.
+- **The probe cap is a modest lever, not the big one.** Cutting it eightfold reduced probe bytes by
+  only a quarter, because most probed files are *smaller* than the cap and `min(size, window)` reads
+  them whole either way. It bought 90 s and cost 144 extra files at the full hash — the window trades
+  discrimination against bytes, and on this data both sides of that trade are small.
+
+What is **not** established: the storage's ceiling. A `dd` of a 1.7 GiB file reported 6.7 GB/s, but
+that file had been read moments earlier, so the figure measures the page cache rather than the disk.
+Settling it needs a cold-cache benchmark, which on macOS means purging the cache — an action needing
+elevated privileges this project does not use. Until that is measured, whether 1.5 GiB/s is the disk's
+limit or the read pattern's limit is open, and threading should not be justified by it either way.

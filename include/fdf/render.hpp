@@ -62,6 +62,11 @@ namespace fdf
          /// Last path processed when `incomplete` is true — the owner asked for
          /// the location.
          std::string stopped_at {};
+         /// The head-probe window the run used, in bytes. Empty omits it.
+         ///
+         /// Recorded because the window is a cost knob: two runs with different
+         /// windows are not comparable unless each says which one it used.
+         std::string head_probe {};
          /// The scanned roots, named for the output. Empty — the default —
          /// means single-root output with no root column, which is what
          /// `fdf-dupes` produces. §2's two-root tools fill this in, and §8's

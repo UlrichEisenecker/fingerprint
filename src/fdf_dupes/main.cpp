@@ -11,7 +11,9 @@
  * duplicates core logic would be a second opinion about what a duplicate is,
  * and the whole design rests on there being exactly one.
  */
+#include <fdf/byte_size.hpp>
 #include <fdf/render.hpp>
+#include <fdf/funnel.hpp>
 #include <fdf/scan.hpp>
 
 #include <chrono>
@@ -68,6 +70,8 @@ namespace
          fdf::Format format { fdf::Format::Tsv };
          bool null_terminated { false };
          bool suppress_symlink_report { false };
+         /// Head-probe window, from --head-probe or the funnel's default.
+         std::size_t head_probe { fdf::kHeadProbeBytes };
          bool help { false };
    };
 
@@ -90,10 +94,17 @@ namespace
          "  -h, --help                 this text\n"
          "  --version                  the version\n"
          "\n"
+         "  --head-probe=<bytes>        read at most this much of each "
+         "candidate\n"
+         "                              before hashing it; K/M/G suffixes "
+         "allowed\n"
+         "                              (default {} bytes)\n"
+         "\n"
          "Output goes to stdout; progress and diagnostics to stderr. Exit "
          "codes: 0 success,\n"
          "1 usage error, 2 input unreadable, 5 unexpected failure.\n",
-         kTool);
+         kTool,
+         fdf::kHeadProbeBytes);
    }
 
    /// Parse the command line. Returns false with `error` set for anything wrong
@@ -120,6 +131,35 @@ namespace
          else if (argument == "--null")
          {
             options.null_terminated = true;
+         }
+         else if (argument.starts_with("--head-probe="))
+         {
+            const auto value = fdf::parse_byte_size(
+               argument.substr(std::string_view("--head-probe=").size()));
+            if (!value.has_value())
+            {
+               error = std::format("--head-probe: '{}' is not a byte count",
+                                   argument.substr(14));
+               return false;
+            }
+            options.head_probe = *value;
+         }
+         else if (argument == "--head-probe")
+         {
+            if (index + 1 >= argc)
+            {
+               error = "--head-probe needs a value";
+               return false;
+            }
+            ++index;
+            const auto value = fdf::parse_byte_size(argv[index]);
+            if (!value.has_value())
+            {
+               error = std::format("--head-probe: '{}' is not a byte count",
+                                   std::string_view(argv[index]));
+               return false;
+            }
+            options.head_probe = *value;
          }
          else if (argument == "--suppress-symlink-report")
          {
@@ -189,6 +229,7 @@ int main(int argc, char* argv[])
       fdf::ScanOptions scan_options {};
       scan_options.walk.suppress_symlink_report =
          options.suppress_symlink_report;
+      scan_options.funnel.head_bytes = options.head_probe;
       const auto scanned = fdf::scan({ options.root }, scan_options);
 
       if (!scanned.ok())
@@ -228,6 +269,7 @@ int main(int argc, char* argv[])
       render_options.tool = std::string { kTool };
       render_options.version = std::string { kVersion };
       render_options.as_of = as_of_stamp();
+      render_options.head_probe = std::to_string(options.head_probe);
 
       std::cout << fdf::render(scanned.classified(), render_options);
       return kExitSuccess;
