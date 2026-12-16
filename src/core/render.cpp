@@ -9,6 +9,7 @@
  */
 #include <fdf/render.hpp>
 
+#include <algorithm>
 #include <format>
 #include <string_view>
 
@@ -229,13 +230,53 @@ namespace
          }
          out += group.members.empty() ? "]\n    }" : "\n      ]\n    }";
       };
+      // Same order as the table gets, so a program reading JSON and a person
+      // reading TSV are not shown two different "first" answers.
+      struct Entry_
+      {
+            const fdf::Group* group { nullptr };
+            std::string_view category {};
+      };
+      std::vector<Entry_> ordered {};
       for (const auto& group : report.duplicates)
       {
-         emit(group, "duplicate");
+         ordered.push_back(Entry_ { .group = &group, .category = "duplicate" });
       }
       for (const auto& group : report.hard_link_groups)
       {
-         emit(group, "hard-link");
+         ordered.push_back(Entry_ { .group = &group, .category = "hard-link" });
+      }
+      if (options.sort != fdf::SortOrder::None)
+      {
+         const auto reclaimable = [](const fdf::Group& group)
+         {
+            const std::size_t extra =
+               group.members.size() > 1 ? group.members.size() - 1 : 0;
+            return static_cast<std::uintmax_t>(extra) * group.size;
+         };
+         std::stable_sort(ordered.begin(),
+                          ordered.end(),
+                          [&](const Entry_& a, const Entry_& b)
+                          {
+                             if (options.sort == fdf::SortOrder::GroupSize)
+                             {
+                                const auto first = reclaimable(*a.group);
+                                const auto second = reclaimable(*b.group);
+                                if (first != second)
+                                {
+                                   return first > second;
+                                }
+                             }
+                             else if (a.group->size != b.group->size)
+                             {
+                                return a.group->size > b.group->size;
+                             }
+                             return a.group->digest < b.group->digest;
+                          });
+      }
+      for (const auto& item : ordered)
+      {
+         emit(*item.group, item.category);
       }
       out += any ? "\n  ]\n}\n" : "]\n}\n";
       return out;
@@ -336,29 +377,82 @@ namespace fdf
          return options.roots[index].name;
       };
 
-      const auto emit = [&](const Group& group, std::string_view category)
+      // Rows are materialised before being written so that an order can be
+      // applied to them. Keeping a group's rows together matters: a report that
+      // scatters one content's copies across thousands of lines is harder to
+      // act on than an unsorted one.
+      struct Row
       {
-         for (const Entry* member : group.members)
+            std::string_view category {};
+            const Group* group { nullptr };
+            const Entry* member { nullptr };
+      };
+      std::vector<Row> rows {};
+      const auto collect =
+         [&rows](const std::vector<Group>& groups, std::string_view category)
+      {
+         for (const auto& group : groups)
          {
-            out += std::format(
-               "{}\t{}\t{}\t", category, to_hex(group.digest), member->size);
-            if (!options.roots.empty())
+            for (const Entry* member : group.members)
             {
-               out += root_name(member->root) + "\t";
+               rows.push_back(Row {
+                  .category = category, .group = &group, .member = member });
             }
-            out += options.null_terminated ?
-                      member->path.string() :
-                      escape_tsv_field(member->path.string());
-            out.push_back(terminator);
          }
       };
-      for (const auto& group : report.duplicates)
+      collect(report.duplicates, "duplicate");
+      collect(report.hard_link_groups, "hard-link");
+
+      if (options.sort != SortOrder::None)
       {
-         emit(group, "duplicate");
+         const auto reclaimable = [](const Group& group)
+         {
+            const std::size_t extra =
+               group.members.size() > 1 ? group.members.size() - 1 : 0;
+            return static_cast<std::uintmax_t>(extra) * group.size;
+         };
+         std::stable_sort(rows.begin(),
+                          rows.end(),
+                          [&](const Row& a, const Row& b)
+                          {
+                             if (options.sort == SortOrder::GroupSize)
+                             {
+                                const auto first = reclaimable(*a.group);
+                                const auto second = reclaimable(*b.group);
+                                if (first != second)
+                                {
+                                   return first > second;
+                                }
+                             }
+                             else if (a.member->size != b.member->size)
+                             {
+                                return a.member->size > b.member->size;
+                             }
+                             // Equal keys: keep one content's copies adjacent,
+                             // and make the rest of the order a function of the
+                             // data rather than of the map's iteration order.
+                             if (a.group->digest != b.group->digest)
+                             {
+                                return a.group->digest < b.group->digest;
+                             }
+                             return a.member->path < b.member->path;
+                          });
       }
-      for (const auto& group : report.hard_link_groups)
+
+      for (const auto& row : rows)
       {
-         emit(group, "hard-link");
+         out += std::format("{}\t{}\t{}\t",
+                            row.category,
+                            to_hex(row.group->digest),
+                            row.member->size);
+         if (!options.roots.empty())
+         {
+            out += root_name(row.member->root) + "\t";
+         }
+         out += options.null_terminated ?
+                   row.member->path.string() :
+                   escape_tsv_field(row.member->path.string());
+         out.push_back(terminator);
       }
       return out;
    }

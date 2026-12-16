@@ -68,6 +68,8 @@ namespace
          bool suppress_symlink_report { false };
          /// Head-probe window, from --head-probe or the funnel's default.
          std::size_t head_probe { fdf::kHeadProbeBytes };
+         /// Row order, from --sort or the renderer's default.
+         fdf::SortOrder sort { fdf::SortOrder::None };
          bool help { false };
    };
 
@@ -97,6 +99,8 @@ namespace
          "(find -print0 style)\n"
          "  --suppress-symlink-report  do not list symlinks (§10 allows only "
          "an explicit flag)\n"
+         "  --sort=groupsize|filesize     order rows: most reclaimable first, "
+         "or largest files first\n"
          "  --head-probe=<bytes>       read at most this much of each "
          "candidate before hashing it;\n"
          "                             K/M/G suffixes allowed (default {} "
@@ -133,6 +137,37 @@ namespace
          else if (argument == "--null")
          {
             options.null_terminated = true;
+         }
+         else if (argument.starts_with("--sort="))
+         {
+            const auto value = fdf::parse_sort_order(
+               argument.substr(std::string_view("--sort=").size()));
+            if (!value.has_value())
+            {
+               error = std::format(
+                  "--sort: '{}' is not one of groupsize, filesize",
+                  argument.substr(std::string_view("--sort=").size()));
+               return false;
+            }
+            options.sort = *value;
+         }
+         else if (argument == "--sort")
+         {
+            if (index + 1 >= argc)
+            {
+               error = "--sort needs a value";
+               return false;
+            }
+            ++index;
+            const auto value = fdf::parse_sort_order(argv[index]);
+            if (!value.has_value())
+            {
+               error =
+                  std::format("--sort: '{}' is not one of groupsize, filesize",
+                              std::string_view(argv[index]));
+               return false;
+            }
+            options.sort = *value;
          }
          else if (argument.starts_with("--head-probe="))
          {
@@ -288,6 +323,7 @@ int main(int argc, char* argv[])
       render_options.version = std::string { kVersion };
       render_options.as_of = as_of_stamp();
       render_options.head_probe = std::to_string(options.head_probe);
+      render_options.sort = options.sort;
       render_options.roots = { fdf::RootLabel { "A", options.first.string() },
                                fdf::RootLabel { "B",
                                                 options.second.string() } };

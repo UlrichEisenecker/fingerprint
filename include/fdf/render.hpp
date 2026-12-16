@@ -20,6 +20,7 @@
 
 #include <fdf/classify.hpp>
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,6 +33,38 @@ namespace fdf
       Tsv, ///< Tab-separated, escaped — the default.
       Json ///< Hand-written, lossless, for programs.
    };
+
+   /// How a report's rows are ordered. §8 prescribes the columns but not the
+   /// order, so the default is the historical one and any other order is an
+   /// explicit request.
+   enum class SortOrder
+   {
+      None, ///< Grouped by content, members by path: byte-identical to earlier
+            ///< versions.
+      GroupSize, ///< Most reclaimable first — what deleting would actually
+                 ///< save.
+      FileSize   ///< Largest files first.
+   };
+
+   /**
+    * @brief Parse the value of `--sort`.
+    *
+    * @param text `groupsize`, `filesize` or nothing else.
+    * @return The order, or nothing when the word is not one of the two.
+    */
+   [[nodiscard]] inline std::optional<SortOrder>
+   parse_sort_order(std::string_view text)
+   {
+      if (text == "groupsize")
+      {
+         return SortOrder::GroupSize;
+      }
+      if (text == "filesize")
+      {
+         return SortOrder::FileSize;
+      }
+      return std::nullopt;
+   }
 
    /// One scanned root, named for the output (§8's `root` column).
    struct RootLabel
@@ -62,6 +95,8 @@ namespace fdf
          /// Last path processed when `incomplete` is true — the owner asked for
          /// the location.
          std::string stopped_at {};
+         /// How the rows are ordered.
+         SortOrder sort { SortOrder::None };
          /// The head-probe window the run used, in bytes. Empty omits it.
          ///
          /// Recorded because the window is a cost knob: two runs with different
