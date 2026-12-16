@@ -59,6 +59,27 @@ TEST_CASE("a missing directory is a usage error, and says so")
    CHECK(result.err.find("Usage: fdf-dupes") != std::string::npos);
 }
 
+TEST_CASE("a missing argument names the fix instead of printing the manual")
+{
+   const fdf::testing::Scratch scratch { "cli-error-shape" };
+   const auto result = run(scratch, "");
+
+   CHECK(result.status == 1);
+   // An error is diagnostics, and diagnostics go to stderr: stdout stays empty
+   // so a pipeline receives nothing it could mistake for a report.
+   CHECK(result.out.empty());
+   CHECK(result.err.find("no directory given") != std::string::npos);
+   CHECK(result.err.find("Usage: fdf-dupes") != std::string::npos);
+   CHECK(result.err.find("--help") != std::string::npos);
+   // The owner's point: one directory is all that is missing, so say so rather
+   // than making the reader find it on line twenty of a manual they never asked
+   // for.
+   CHECK(result.err.find("current directory") != std::string::npos);
+   // And the manual stays out of it.
+   CHECK(result.err.find("--json") == std::string::npos);
+   CHECK(result.err.find("Exit codes") == std::string::npos);
+}
+
 TEST_CASE("an unknown option is a usage error, not a silent success")
 {
    const fdf::testing::Scratch scratch { "cli-badopt" };

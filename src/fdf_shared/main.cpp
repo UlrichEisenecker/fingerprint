@@ -71,7 +71,16 @@ namespace
          bool help { false };
    };
 
-   void print_usage(std::ostream& out)
+   /// The synopsis, printed after an error so the reader can act without
+   /// reading the manual.
+   void print_synopsis(std::ostream& out)
+   {
+      out << std::format("Usage: {} [options] <directory-A> <directory-B>\n",
+                         kTool);
+   }
+
+   /// The manual, which belongs to --help and not to a missing argument.
+   void print_help(std::ostream& out)
    {
       out << std::format(
          "Usage: {} [options] <directory-A> <directory-B>\n"
@@ -87,14 +96,12 @@ namespace
          "(find -print0 style)\n"
          "  --suppress-symlink-report  do not list symlinks (§10 allows only "
          "an explicit flag)\n"
+         "  --head-probe=<bytes>       read at most this much of each "
+         "candidate before hashing it;\n"
+         "                             K/M/G suffixes allowed (default {} "
+         "bytes)\n"
          "  -h, --help                 this text\n"
          "  --version                  the version\n"
-         "\n"
-         "  --head-probe=<bytes>        read at most this much of each "
-         "candidate\n"
-         "                              before hashing it; K/M/G suffixes "
-         "allowed\n"
-         "                              (default {} bytes)\n"
          "\n"
          "Output goes to stdout; progress and diagnostics to stderr. Exit "
          "codes: 0 success,\n"
@@ -212,13 +219,18 @@ int main(int argc, char* argv[])
       {
          return kExitSuccess; // --version, which has already written its line
       }
+      // A missing argument is not an invitation to read the manual: say what
+      // was wrong, show the one line needed to fix it, and point at --help.
+      // `fp` has done this since the beginning.
       std::cerr << std::format("{}: {}\n", kTool, error);
-      print_usage(std::cerr);
+      print_synopsis(std::cerr);
+      std::cerr << std::format("Try '{} --help' for more information.\n",
+                               kTool);
       return kExitUsage;
    }
    if (options.help)
    {
-      print_usage(std::cout);
+      print_help(std::cout);
       return kExitSuccess;
    }
 

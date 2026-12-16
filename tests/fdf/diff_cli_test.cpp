@@ -189,3 +189,20 @@ TEST_CASE("fdf-diff: neither tree is changed")
    CHECK(fdf::testing::snapshot_of(first.root()) == before_first);
    CHECK(fdf::testing::snapshot_of(second.root()) == before_second);
 }
+
+TEST_CASE(
+   "fdf-diff: a missing argument gives the synopsis and a hint, not the manual")
+{
+   const Scratch first { "diff-error-a" };
+   const auto tool = fdf::testing::tool_path("FDF_DIFF_BIN", "build/fdf-diff");
+   const auto result = fdf::testing::run_tool(
+      tool, first.root(), "", fdf::testing::captures_for(first));
+
+   CHECK(result.status == 1);
+   CHECK(result.out.empty());
+   CHECK(result.err.find("no first directory given") != std::string::npos);
+   CHECK(result.err.find("Usage: fdf-diff") != std::string::npos);
+   CHECK(result.err.find("--help") != std::string::npos);
+   CHECK(result.err.find("--json") == std::string::npos);
+   CHECK(result.err.find("Exit codes") == std::string::npos);
+}

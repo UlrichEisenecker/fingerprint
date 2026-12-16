@@ -165,3 +165,21 @@ TEST_CASE("nothing on either side is changed")
    CHECK(snapshot(first.root()) == before_first);
    CHECK(snapshot(second.root()) == before_second);
 }
+
+TEST_CASE("fdf-shared: a missing argument gives the synopsis and a hint, not "
+          "the manual")
+{
+   const Scratch first { "shared-error-a" };
+   const auto tool =
+      fdf::testing::tool_path("FDF_SHARED_BIN", "build/fdf-shared");
+   const auto result = fdf::testing::run_tool(
+      tool, first.root(), "", fdf::testing::captures_for(first));
+
+   CHECK(result.status == 1);
+   CHECK(result.out.empty());
+   CHECK(result.err.find("no first directory given") != std::string::npos);
+   CHECK(result.err.find("Usage: fdf-shared") != std::string::npos);
+   CHECK(result.err.find("--help") != std::string::npos);
+   CHECK(result.err.find("--json") == std::string::npos);
+   CHECK(result.err.find("Exit codes") == std::string::npos);
+}
