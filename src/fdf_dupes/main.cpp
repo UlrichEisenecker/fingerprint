@@ -74,6 +74,8 @@ namespace
          std::size_t head_probe { fdf::kHeadProbeBytes };
          /// Row order, from --sort or the renderer's default.
          fdf::SortOrder sort { fdf::SortOrder::None };
+         /// Totals only, from --summary.
+         bool summary { false };
          bool help { false };
    };
 
@@ -101,6 +103,8 @@ namespace
          "(find -print0 style)\n"
          "  --suppress-symlink-report  do not list symlinks (§10 allows only "
          "an explicit flag)\n"
+         "  --summary                    totals only; no duplicate files are "
+         "listed\n"
          "  --sort=groupsize|filesize     order rows: most reclaimable first, "
          "or largest files first\n"
          "  --head-probe=<bytes>       read at most this much of each "
@@ -201,6 +205,10 @@ namespace
                return false;
             }
             options.head_probe = *value;
+         }
+         else if (argument == "--summary")
+         {
+            options.summary = true;
          }
          else if (argument == "--suppress-symlink-report")
          {
@@ -318,6 +326,7 @@ int main(int argc, char* argv[])
       render_options.as_of = as_of_stamp();
       render_options.head_probe = std::to_string(options.head_probe);
       render_options.sort = options.sort;
+      render_options.summary = options.summary;
 
       std::cout << fdf::render(scanned.classified(), render_options);
       return kExitSuccess;

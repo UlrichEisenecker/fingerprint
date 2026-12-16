@@ -97,6 +97,10 @@ namespace fdf
          std::string stopped_at {};
          /// How the rows are ordered.
          SortOrder sort { SortOrder::None };
+         /// Totals only, no rows. The report says so explicitly, because a
+         /// summary that looked like a complete report would be worse than no
+         /// summary at all.
+         bool summary { false };
          /// The head-probe window the run used, in bytes. Empty omits it.
          ///
          /// Recorded because the window is a cost knob: two runs with different
