@@ -259,6 +259,15 @@ not clang-format input, so its examples keep the layout they were written with.
    over rewriting, see D15). Record any reply and its outcome under D15 — and only there. A non-reply or a
    partial purge is **not** licence to rewrite history: that remains owner-initiated work.
 
+9. **When `bionic/fdf-suite` merges into `main`: align `fp`'s help hint** (owner decision,
+   2026-12-16). `fp`'s usage error says `Try 'fp -help' for more information.` while the suite's tools
+   say `--help`. Measured rather than assumed: `fp` already **accepts** all four spellings — `-?`,
+   `-help`, `-h` and `--help` — so no part of the interface has to change, only the wording of the
+   message. The blueprint says it "handles -? and -help immediately", so dropping `-help` would
+   contradict a published requirements document; changing the hint does not. The owner accepted making
+   this retroactively on a released CLI and chose the merge as the moment, so it is deferred rather than
+   dropped — and until then `fp` and the suite legitimately differ here.
+
 Numbers are deliberately **not** renumbered, so references made before the 2026-12-14 split still
 resolve. Items 3, 5, 7 and 8 are closed; their outcomes live with their subjects rather than here — the
 naming ruling in `docs/DECISIONS.md` (D9), the Pages publication in `docs/CI_AND_PAGES.md`, and the
