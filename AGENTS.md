@@ -16,6 +16,7 @@ sits in one file per subject, listed next.
 | File | What it holds | Read it when |
 |---|---|---|
 | **this file** | hard constraints, invariants, commands, definition of done, open tasks | always — it is the entry point |
+| `AGENTS.local.md` | machine-specific notes for the host this checkout lives on — **untracked**, reconstituted from [`AGENTS.local.md.example`](AGENTS.local.md.example) | read it after this file, if it exists |
 | [`docs/PROJECT.md`](docs/PROJECT.md) | the GitHub About text, rules for the published transcript, release and tag conventions | you are publishing, releasing or quoting provenance |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | the decision log, D1 onward, plus the formatting-pass history | you are about to change something a decision already covers |
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | fresh-machine setup, environment gotchas, measured tool-version findings | your build behaves differently from CI's, or you are setting up |
@@ -33,6 +34,14 @@ sits in one file per subject, listed next.
 places, delete one and link to the other. That rule is what stops this set from becoming the single
 948-line file it was split out of — which is exactly how AGENTS.md accumulated a decision log, a
 toolchain study and a CI manual in one blob.
+
+**The platform file.** `AGENTS.local.md` may exist at the repository root; it is deliberately
+*untracked* (via `.git/info/exclude`) because it describes one machine, not the project. It holds
+environmental facts only — toolchain locations, local paths, what is broken here — and it **never
+overrides this file**: the constraints above are absolute, and an untracked file must not be able to
+weaken them. Where the two disagree, this file wins and the disagreement is reported to the owner.
+A fresh clone reconstitutes it from the tracked `AGENTS.local.md.example`, which also states what may
+and may not go into it.
 
 ## Hard constraints (non-negotiable)
 

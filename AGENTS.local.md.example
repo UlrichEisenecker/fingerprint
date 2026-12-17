@@ -1,0 +1,44 @@
+<!-- Provenance: created by locally executed LLMs, instructed and orchestrated by
+     Ulrich Eisenecker. -->
+
+# AGENTS.local.md — machine-specific agent notes (template)
+
+`AGENTS.local.md` is **untracked on purpose**: it describes one machine, not the project, and must
+never travel between clones. This template shows what belongs in it. To use it on a fresh machine:
+
+1. Copy this file to `AGENTS.local.md` in the repository root.
+2. Keep it out of git: add the line `AGENTS.local.md` to `.git/info/exclude` (a local exclude —
+   editing the tracked `.gitignore` would publish the decision to every clone, which is fine to
+   decide once but not to decide per machine).
+3. Fill in only what is true of *this* machine.
+
+## What may go in it
+
+- Toolchain locations and versions actually installed here (compiler, CMake, package managers).
+- Local paths that differ from the conventions in `AGENTS.md` and the docs.
+- Local workarounds for machine quirks — with the date and the reason they were introduced.
+- Which build entry point applies here (e.g. "no `make` on this host — use `CMakeLists.txt`").
+
+## What must NEVER go in it
+
+- **Anything that overrides `AGENTS.md`.** The hard constraints, invariants and the definition of
+  done are absolute; an untracked file must not be able to weaken them. If this file and
+  `AGENTS.md` disagree, `AGENTS.md` wins — and the disagreement itself should be reported to the
+  owner, not resolved silently.
+- **Hostnames, IP addresses, usernames, or anything else that would identify the machine or the
+  owner's network** — the file is one `git clean` away from being committed by accident.
+- Credentials, key material, tokens — ever.
+- Project knowledge. Facts about the project belong in the doc set (`AGENTS.md` and `docs/`),
+  where they are reviewed; this file is for the ephemeral truth of one installation.
+
+## Example entries (a Windows host, anonymised)
+
+```text
+- No `make` and no `pkg-config` on this host: build with CMake (root `CMakeLists.txt`) and Ninja.
+- Compiler: MinGW-w64 GCC 14.2.0 at C:\mingw\bin (checked 2026-12-17); above the CI floor.
+- OpenSSL full install is MSVC-shaped; CMake needs an initial-cache file presetting
+  LIB_EAY/SSL_EAY to the import libraries under lib\VC\x64\MD (see docs/TOOLCHAIN.md, Windows
+  section). The cache file lives outside the repository.
+- git-over-SSH stalls on bulk transfers on this network; use the HTTPS remote for fetch/pull.
+- Shell is PowerShell 5.1: no `&&`; `>` writes UTF-16 unless told otherwise.
+```
