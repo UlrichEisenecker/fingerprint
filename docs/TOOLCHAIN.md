@@ -5,7 +5,7 @@
      into another repository. Adapt before use: the clone URL and owner handle under "Start here", every
      tool version quoted below, and each dated measurement — those are observations about a particular
      machine at a particular moment, not laws. Re-verify before trusting any of them.
-     Last verified: 2026-12-14. -->
+     Last verified: 2026-12-17 (Windows section added). -->
 
 Documentation set introduced by [`AGENTS.md`](../AGENTS.md); that file is the index. Moved here from
 `AGENTS.md` on 2026-12-14.
@@ -163,6 +163,35 @@ Two verification gotchas worth remembering:
   the two plausible causes there — a glibc declaration problem and a failing assertion — needed very
   different fixes, and the real one was neither.
 
+
+## Windows (owner's PC; first measured 2026-12-17)
+
+Windows 11 Pro; MinGW-w64 GCC **14.2.0** (ucrt-posix-seh) and clang **19.1.7**; CMake **3.31.5**,
+Ninja **1.12.1**; no `make`, no `pkg-config`. Catch2 **3.8.0** ships as a CMake package; OpenSSL
+**4.1.1** full (Dev) install. Both compilers are above the CI floor (GCC 13 / clang 18), so no
+toolchain update was needed.
+
+- **Build with CMake, not Make.** `CMakeLists.txt` at the repository root is the Windows path
+  (route-3 decision: `fdfcore` + `fdf-dupes` only, no tests/docs gate). `make` remains the canonical
+  build on Unix; the CMake file must stay generic — machine-specific paths belong outside the repo.
+- **The OpenSSL full install is MSVC-shaped**: import libraries in `lib\VC\x64\MD\` (`libcrypto.lib`,
+  `libssl.lib`), runtime DLLs (`libcrypto-4-x64.dll`) in `bin\`. CMake's FindOpenSSL MinGW branch
+  searches only `lib/MinGW`, `lib` and `lib64` — and *overwrites* a preset `OPENSSL_CRYPTO_LIBRARY`
+  hint with its own (empty) result. The working recipe is an initial-cache file (`cmake -C …`) that
+  presets `LIB_EAY`/`SSL_EAY` to those import libraries; GNU ld links MSVC COFF import libs fine.
+  Keep such a file outside the repository (it holds machine paths).
+- **`lstat` does not exist on MinGW-w64** although `<sys/stat.h>` does — finding F8 in
+  [`CPP23-COMPATIBILITY.md`](CPP23-COMPATIBILITY.md). That is the documented exception to the
+  "`__has_include` over platform macros" rule above: the header probe alone lies about the symbol.
+- **git-over-SSH stalls on bulk transfers on this network.** Authentication, `ssh -T` and small
+  responses (`ls-remote`) complete; pack transfers (fetch/push) hang without transferring. The HTTPS
+  path clones and fetches the whole repository in seconds. Use the HTTPS remote on Windows; pushing
+  over HTTPS needs stored credentials — an owner decision, not an agent one.
+- **PowerShell 5.1 traps** that cost real debugging time here: no `&&` (use `;`); `>` and
+  `Set-Content` write UTF-16 unless told otherwise (`-Encoding ascii`); `Start-Process
+  -RedirectStandardInput NUL` is rejected; a command killed on timeout leaves orphan `ssh`/`git`
+  processes that hold locks and make the *next* attempt fail — after any timeout, check
+  `Get-Process git,ssh`, kill the orphans, and retry before believing a hang is real.
 
 ## Measured on real data — 2.2 TiB archive, 649,974 entries (2026-12-16)
 
