@@ -10,6 +10,10 @@
  * `__has_include` rather than assumed from a platform macro — the walker's
  * tests were once disabled by a macro that one of the two toolchains does not
  * define, and a guard that silently removes a test is worse than no guard.
+ * One deliberate exception: MinGW-w64 ships <sys/stat.h> without the `lstat`
+ * symbol, so there the header probe alone would lie, and `_WIN32` is excluded
+ * explicitly. `identity_of` then answers "unknown" — the design's honest
+ * answer — and classification counts every member as a distinct file.
  *
  * Where neither is available, every function answers "unknown". That is the
  * whole design: a caller can always act on an answer, and can never mistake an
@@ -19,7 +23,7 @@
 
 #include <string>
 
-#if __has_include(<sys/stat.h>)
+#if __has_include(<sys/stat.h>) && !defined(_WIN32)
 #include <sys/stat.h>
 #define FDF_HAVE_LSTAT 1
 #endif
@@ -80,6 +84,7 @@ namespace fdf
                                   static_cast<std::uintmax_t>(info.st_ino) };
       }
 #endif
+      (void)path; // unused where lstat is unavailable (e.g. MinGW-w64)
       return FileIdentity {};
    }
 
