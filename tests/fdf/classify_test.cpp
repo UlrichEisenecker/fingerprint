@@ -37,13 +37,6 @@ namespace
       scan_options.classify = options;
       return fdf::scan({ scratch.root() }, scan_options);
    }
-
-   void copy_over(const std::filesystem::path& from,
-                  const std::filesystem::path& to)
-   {
-      std::filesystem::copy_file(
-         from, to, std::filesystem::copy_options::overwrite_existing);
-   }
 } // namespace
 
 TEST_CASE("identical files are confirmed duplicates")
