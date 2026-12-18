@@ -185,13 +185,22 @@ toolchain update was needed.
   "`__has_include` over platform macros" rule above: the header probe alone lies about the symbol.
 - **git-over-SSH stalls on bulk transfers on this network.** Authentication, `ssh -T` and small
   responses (`ls-remote`) complete; pack transfers (fetch/push) hang without transferring. The HTTPS
-  path clones and fetches the whole repository in seconds. Use the HTTPS remote on Windows; pushing
-  over HTTPS needs stored credentials — an owner decision, not an agent one.
+  path clones and fetches the whole repository in seconds. Use the HTTPS remote on Windows;
+  pushing over HTTPS works with the owner-supplied fine-grained token described below.
 - **PowerShell 5.1 traps** that cost real debugging time here: no `&&` (use `;`); `>` and
   `Set-Content` write UTF-16 unless told otherwise (`-Encoding ascii`); `Start-Process
-  -RedirectStandardInput NUL` is rejected; a command killed on timeout leaves orphan `ssh`/`git`
-  processes that hold locks and make the *next* attempt fail — after any timeout, check
-  `Get-Process git,ssh`, kill the orphans, and retry before believing a hang is real.
+  -RedirectStandardInput NUL` is rejected; empty-string native arguments are silently dropped;
+  a command killed on timeout leaves orphan `ssh`/`git` processes that hold locks and make the
+  *next* attempt fail — after any timeout, check `Get-Process git,ssh`, kill the orphans, and
+  retry before believing a hang is real.
+- **`git credential-store` parses only LF-terminated credential files.** Measured 2026-12-18 on
+  Git 2.56.1.windows.2: a credentials file whose line ends CRLF matches *nothing, silently*;
+  the identical line with LF matches. Push credentials for the owner's machine therefore live in
+  `~/.git-credentials` (LF-only), reached through a repo-local `credential.helper store`; the
+  GCM vault (`wincredman`) cannot be written from sshd-spawned sessions — the same logon-session
+  limitation that hides the ssh-agent from service-spawned processes. The stored token is
+  fine-grained and scoped to this repository alone (owner-supplied, 2026-12-18); push was verified
+  with a throwaway branch that was deleted afterwards.
 
 ## Measured on real data — 2.2 TiB archive, 649,974 entries (2026-12-16)
 
