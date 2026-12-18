@@ -183,10 +183,15 @@ toolchain update was needed.
 - **`lstat` does not exist on MinGW-w64** although `<sys/stat.h>` does — finding F8 in
   [`CPP23-COMPATIBILITY.md`](CPP23-COMPATIBILITY.md). That is the documented exception to the
   "`__has_include` over platform macros" rule above: the header probe alone lies about the symbol.
-- **git-over-SSH stalls on bulk transfers on this network.** Authentication, `ssh -T` and small
-  responses (`ls-remote`) complete; pack transfers (fetch/push) hang without transferring. The HTTPS
-  path clones and fetches the whole repository in seconds. Use the HTTPS remote on Windows;
-  pushing over HTTPS works with the owner-supplied fine-grained token described below.
+- **git-over-SSH stalls on bulk transfers on this network — the port is not the cause.**
+  Authentication, `ssh -T` and small responses (`ls-remote`) complete; pack transfers (fetch and
+  push, both directions) hang without transferring. GitHub's SSH-over-443 endpoint
+  (`ssh.github.com:443`) was tested on 2026-12-18 and stalls identically, which rules out a port
+  22 middlebox and points at the SSH protocol or the transport itself; the mechanism was never
+  pinned down. An unencrypted key would not help either: auth already succeeds from these
+  sessions, so the stall is after it. The HTTPS path clones and fetches the whole repository in
+  seconds. Use the HTTPS remote on Windows; pushing over HTTPS works with the owner-supplied
+  fine-grained token described below.
 - **PowerShell 5.1 traps** that cost real debugging time here: no `&&` (use `;`); `>` and
   `Set-Content` write UTF-16 unless told otherwise (`-Encoding ascii`); `Start-Process
   -RedirectStandardInput NUL` is rejected; empty-string native arguments are silently dropped;
