@@ -183,29 +183,43 @@ toolchain update was needed.
 - **`lstat` does not exist on MinGW-w64** although `<sys/stat.h>` does — finding F8 in
   [`CPP23-COMPATIBILITY.md`](CPP23-COMPATIBILITY.md). That is the documented exception to the
   "`__has_include` over platform macros" rule above: the header probe alone lies about the symbol.
-- **git-over-SSH stalls on bulk transfers on this network — the port is not the cause.**
-  Authentication, `ssh -T` and small responses (`ls-remote`) complete; pack transfers (fetch and
-  push, both directions) hang without transferring. GitHub's SSH-over-443 endpoint
-  (`ssh.github.com:443`) was tested on 2026-12-18 and stalls identically, which rules out a port
-  22 middlebox and points at the SSH protocol or the transport itself; the mechanism was never
-  pinned down. An unencrypted key would not help either: auth already succeeds from these
-  sessions, so the stall is after it. The HTTPS path clones and fetches the whole repository in
-  seconds. Use the HTTPS remote on Windows; pushing over HTTPS works with the owner-supplied
-  fine-grained token described below.
+- **git-over-SSH on Windows depends on the session context, not on the network.** Measured
+  2026-12-17/18 across three contexts on the same machine, same key, same repository:
+
+  | Context | Authentication | Bulk transfer (fetch/push) |
+  |---|---|---|
+  | local desktop session (`powershell ← Bionic.exe ← explorer.exe`) | ok | **ok** — fetch 2.9 s, push 3.7 s |
+  | sshd-spawned shell (remote control from another machine) | ok | **stalls** — hangs after `Server accepts key` |
+  | macOS side | ok | ok |
+
+  The stall is therefore a property of the sshd-spawned session, not of the network, the key or
+  the git installation. Two theories were tested and rejected: a port-22 middlebox (GitHub's
+  SSH-over-443 endpoint, `ssh.github.com:443`, stalls identically) and key/agent scope
+  (`ssh-add -l` lists the key and `Server accepts key` appears in the failing context too, so
+  authentication completes and the stall is after it). An unencrypted key would not help for the
+  same reason. **Consequence:** on Windows, run git from a local session — the agent working on
+  that machine does so natively. Do not drive git-over-SSH there through an sshd-spawned shell;
+  use the local agent, or fetch over HTTPS if a remote shell genuinely must.
 - **PowerShell 5.1 traps** that cost real debugging time here: no `&&` (use `;`); `>` and
   `Set-Content` write UTF-16 unless told otherwise (`-Encoding ascii`); `Start-Process
   -RedirectStandardInput NUL` is rejected; empty-string native arguments are silently dropped;
   a command killed on timeout leaves orphan `ssh`/`git` processes that hold locks and make the
   *next* attempt fail — after any timeout, check `Get-Process git,ssh`, kill the orphans, and
   retry before believing a hang is real.
-- **`git credential-store` parses only LF-terminated credential files.** Measured 2026-12-18 on
-  Git 2.56.1.windows.2: a credentials file whose line ends CRLF matches *nothing, silently*;
-  the identical line with LF matches. Push credentials for the owner's machine therefore live in
-  `~/.git-credentials` (LF-only), reached through a repo-local `credential.helper store`; the
-  GCM vault (`wincredman`) cannot be written from sshd-spawned sessions — the same logon-session
-  limitation that hides the ssh-agent from service-spawned processes. The stored token is
-  fine-grained and scoped to this repository alone (owner-supplied, 2026-12-18); push was verified
-  with a throwaway branch that was deleted afterwards.
+- **Two credential-store traps, measured 2026-12-18 on Git 2.56.1.windows.2** — kept because they
+  will bite again whoever next needs headless HTTPS auth on Windows:
+  1. `git credential-store` parses **only LF-terminated** credential files. A line ending CRLF
+     matches *nothing, silently*; the identical line with LF matches. Half a debugging cycle went
+     into a file that looked correct and simply was not read.
+  2. The GCM vault (`wincredman`) **cannot be written from sshd-spawned sessions** — the same
+     logon-session limitation that hides the ssh-agent from service-spawned processes. `cmdkey`
+     reports it as "cannot store credentials from this logon session". The headless workaround is
+     a repo-local `credential.helper store` pointing at an LF-only file.
+
+  A fine-grained token scoped to this repository was stored this way on 2026-12-18 to prove the
+  write path (verified with a throwaway branch, since deleted). It was **revoked the same day**
+  once the session-context finding above removed the need for it; the credential file and the
+  helper configuration were removed with it. Nothing credential-bearing is left on that machine.
 
 ## Measured on real data — 2.2 TiB archive, 649,974 entries (2026-12-16)
 
