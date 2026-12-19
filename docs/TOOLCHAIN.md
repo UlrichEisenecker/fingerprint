@@ -221,6 +221,31 @@ toolchain update was needed.
   once the session-context finding above removed the need for it; the credential file and the
   helper configuration were removed with it. Nothing credential-bearing is left on that machine.
 
+## Remote desktop into the owner's Windows PC (settled 2026-12-19)
+
+Two findings from that evening, both machine-independent enough to travel:
+
+- **A Windows account whose `PrincipalSource` is `MicrosoftAccount` cannot be trusted for RDP
+  from a non-Windows client.** Measured on 2026-12-18/19: with NLA on (CredSSP) the client's
+  `MicrosoftAccount\<e-mail>` identity was refused in a loop despite a reachable login endpoint
+  and the Windows-Hello-only toggle being off; with NLA off (NTLM) the local name was refused
+  because the SAM hash was stale. Converting the account to a **local** account
+  (Settings → Accounts → *Sign in with a local account instead*) made it work immediately, with
+  NLA left **on**. A dedicated local standard-user account is a sound fallback and costs nothing.
+- **When an account's source changes, the client's cached identity must be purged.** The Mac's
+  Windows App kept offering the old `MicrosoftAccount\…` username long after the server-side
+  conversion, and reported its own `0x1f07` ("credentials were not provided in time") for what
+  was really a stale identity. Deleting the *PC* entry is not enough — the **user** entries are
+  stored separately; delete all of them and quit the app completely (Cmd-Q) so the staged
+  credential is released.
+
+Diagnosis method worth reusing: read the server's `Security` log for event **4625** (failed
+logon) and look at the `Konto` field — it names the identity the client actually sent. That one
+line separated "the path is broken", "the credential is wrong" and "the client is sending the
+wrong identity", which no amount of client-side guessing could. `Microsoft-Windows-
+TerminalServices-RemoteConnectionManager/Operational` event 261 likewise proves arrival when a
+client claims it never connected.
+
 ## Measured on real data — 2.2 TiB archive, 649,974 entries (2026-12-16)
 
 `fdf-dupes` over a 2.2 TiB archive on local APFS, twice, differing only in the head-probe window:
