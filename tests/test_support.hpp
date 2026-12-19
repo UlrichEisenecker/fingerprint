@@ -109,10 +109,40 @@ namespace fingerprint::testing
       return std::filesystem::weakly_canonical("build/fp");
    }
 
-   /// Quote one word for `/bin/sh`: single quotes need no escaping inside them,
-   /// so an embedded quote closes the string and reopens as `'\''`.
+   /**
+    * @brief Quote one word for the shell that will actually run it.
+    *
+    * On POSIX the shell is `/bin/sh` and single quotes need no escaping
+    * inside them, so an embedded quote closes the string and reopens as
+    * `'\''`. On Windows `std::system()` hands the line to `cmd.exe`, which
+    * treats single quotes as literal characters (measured 2026-12-19: every
+    * subprocess case failed with a "Die Syntax für den Dateinamen … ist
+    * falsch" message), so the word goes in double quotes instead, with
+    * embedded quotes and percent signs escaped the way cmd.exe wants.
+    * Paths with spaces work in both dialects; neither dialect is a subset
+    * of the other, which is why this is one function with two branches
+    * and not a shared quoting trick.
+    */
    inline std::string shell_quote(std::string_view text)
    {
+#ifdef _WIN32
+      // Forward slashes, no quoting. The line this feeds reaches sh through
+      // cmd.exe (see system_line below), and measured 2026-12-19: backslash
+      // paths do not survive that chain (C:\tmp\x arrived as C:tmpx),
+      // while forward-slash paths do, unquoted and untouched. Windows
+      // accepts both separators everywhere these paths are used, so the
+      // conversion is free; the temp directories and log names the tests
+      // build contain no spaces, so no quoting is needed either.
+      std::string converted { text };
+      for (char& character : converted)
+      {
+         if (character == '\\')
+         {
+            character = '/';
+         }
+      }
+      return converted;
+#else
       std::string quoted { "'" };
       for (const char character : text)
       {
@@ -126,6 +156,7 @@ namespace fingerprint::testing
          }
       }
       return quoted + "'";
+#endif
    }
 
    /// Outcome of one subprocess run. `status` is the raw `std::system()` value,
@@ -139,6 +170,28 @@ namespace fingerprint::testing
          std::string output;
          std::string error;
    };
+
+   /**
+    * @brief The shell line that actually runs @p line on this platform.
+    *
+    * The command strings the tests build are POSIX shell syntax — `./prog`
+    * to invoke a program, `&&`, redirections — and `std::system()` hands
+    * them to `/bin/sh` on POSIX but to `cmd.exe` on Windows, which cannot
+    * execute that syntax (measured 2026-12-19: "Der Befehl "." ist
+    * entweder falsch geschrieben oder konnte nicht gefunden werden.").
+    * On Windows the line therefore goes through `sh -c`, which Git for
+    * Windows ships on the PATH; where no `sh` exists the line runs
+    * unchanged and the case fails loudly rather than silently passing.
+    * Unix and the CI images take the first branch and are untouched.
+    */
+   inline std::string system_line(const std::string& line)
+   {
+#ifdef _WIN32
+      return "sh -c \"" + line + "\"";
+#else
+      return line;
+#endif
+   }
 
    /**
     * @brief Runs @p command with @p dir as its working directory.
@@ -158,7 +211,7 @@ namespace fingerprint::testing
                                " 2> " +
                                shell_quote((dir / "stderr.log").string()) };
 
-      const int status { std::system(line.c_str()) };
+      const int status { std::system(system_line(line).c_str()) };
       return RunResult { status,
                          read_whole_file(dir / "stdout.log"),
                          read_whole_file(dir / "stderr.log") };

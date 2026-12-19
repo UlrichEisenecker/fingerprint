@@ -29,6 +29,12 @@
 #include <string_view>
 #include <vector>
 
+#if defined(_WIN32)
+// _setmode/_fileno/_O_BINARY: the byte-exactness fix in main().
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 namespace
 {
    constexpr std::string_view kTool { "fdf-diff" };
@@ -252,6 +258,16 @@ namespace
  */
 int main(int argc, char* argv[])
 {
+   // §8's output contract is byte-exact, and text-mode stdout on Windows
+   // translates '\n' into "\r\n" — measured 2026-12-19, every line of a
+   // redirected report arrived with a carriage return. The C runtime's
+   // binary mode switches the translation off; on POSIX there is no such
+   // mode and no translation, so both platforms keep the same bytes. The
+   // same fix and reasoning live in fp's main.cpp.
+#if defined(_WIN32)
+   _setmode(_fileno(stdout), _O_BINARY);
+#endif
+
    Options options {};
    std::string error {};
    const bool parsed = parse_arguments(argc, argv, options, error);

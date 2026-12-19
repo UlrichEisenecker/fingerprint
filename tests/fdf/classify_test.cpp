@@ -17,7 +17,10 @@
 #include <string>
 #include <vector>
 
-#if __has_include(<sys/stat.h>) && __has_include(<unistd.h>)
+// MinGW-w64 ships both headers, and its chmod exists but cannot revoke read
+// access the way a POSIX mode bit does — the same header-probe trap as the
+// lstat exception in src/core/identity.cpp, so _WIN32 is excluded here too.
+#if !defined(_WIN32) && __has_include(<sys/stat.h>) && __has_include(<unistd.h>)
 #define FDF_TESTS_HAVE_POSIX_PERMISSIONS 1
 #include <sys/stat.h>
 #include <unistd.h>

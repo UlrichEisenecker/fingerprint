@@ -19,6 +19,12 @@
 #include <utility>
 #include <vector>
 
+#if defined(_WIN32)
+// _setmode/_fileno/_O_BINARY: the console byte-exactness fix in main().
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 #include "fingerprint/cli.hpp"
 #include "fingerprint/crypto.hpp"
 #include "fingerprint/io.hpp"
@@ -249,6 +255,17 @@ namespace
  */
 int main(int argc, char* argv[])
 {
+   // The console contract is byte-exact (invariant 2: 64 hex characters plus
+   // one trailing newline), and text-mode stdout on Windows translates '\n'
+   // into "\r\n" — measured 2026-12-19, the console digest arrived with a
+   // carriage return the file form did not have. The C runtime's binary mode
+   // switches the translation off; on POSIX there is no such mode and no
+   // translation, so both platforms keep the same bytes. Same pattern as the
+   // platform branch in src/core/identity.cpp.
+#if defined(_WIN32)
+   _setmode(_fileno(stdout), _O_BINARY);
+#endif
+
    // Resolved before the work starts: an error can be raised during parsing,
    // when no CommandContext exists yet, and the hint must still name the
    // command the user ran.

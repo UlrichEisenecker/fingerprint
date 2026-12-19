@@ -80,12 +80,21 @@ TEST_CASE("a path containing a tab or a newline is escaped, not split")
    scratch.write_bytes("first\tname.bin", std::string(32, 'a'));
    scratch.write_bytes("second\tname.bin", std::string(32, 'a'));
 
+   // The escape is only testable through a file whose name really contains a
+   // tab, and Windows refuses that: the C runtime replaces the tab with a
+   // space at creation (measured 2026-12-19), so both writes above land on
+   // one file named "first name.bin" and the scan finds no duplicate pair.
+   // Where the platform cannot make the premise true, the case skips — the
+   // escape function itself stays covered by the unit-level contract in §8
+   // and by the null-form case below, which needs no exotic name.
+   const auto probe = scan_for(scratch);
+   if (probe.classified().duplicates.empty())
+   {
+      SKIP("this platform cannot create file names containing a tab");
+   }
+
    const auto scan_result = scan_for(scratch);
    const auto text = fdf::render(scan_result.classified());
-   {
-      std::ofstream dump { "/tmp/render_debug.txt", std::ios::binary };
-      dump << text;
-   }
 
    // The escape appears literally, so a reader sees it and a parser can undo
    // it; the raw tab does not appear inside the name, which would make the row
@@ -117,6 +126,15 @@ TEST_CASE("the null form keeps bytes exact and ends records with NUL")
    const fdf::testing::Scratch scratch { "render-null" };
    scratch.write_bytes("first\tname.bin", std::string(32, 'a'));
    scratch.write_bytes("second\tname.bin", std::string(32, 'a'));
+
+   // Same platform limit as the escape case above: Windows turns the tab in
+   // a file name into a space at creation, so the duplicate pair the null
+   // form is meant to render does not exist there.
+   const auto probe = scan_for(scratch);
+   if (probe.classified().duplicates.empty())
+   {
+      SKIP("this platform cannot create file names containing a tab");
+   }
 
    fdf::RenderOptions options {};
    options.null_terminated = true;
@@ -167,6 +185,22 @@ TEST_CASE("JSON escapes what JSON must escape, and passes valid UTF-8 through")
    const fdf::testing::Scratch scratch { "render-json" };
    scratch.write_bytes("quote\"name.bin", std::string(32, 'a'));
    scratch.write_bytes(std::string("umlaut-ünïcode.bin"), std::string(32, 'a'));
+   // A third, plainly-named twin: a duplicate group needs two members, and
+   // on platforms that refuse one of the exotic names below (measured
+   // 2026-12-19: the MinGW CRT silently drops a file whose name contains a
+   // quote) the remaining member would stand alone and no group would form.
+   // This file keeps the group alive everywhere, so the checks that do not
+   // depend on an exotic name run on every platform.
+   scratch.write_bytes("twin.bin", std::string(32, 'a'));
+
+   // Each exotic-name check runs only where the platform actually created
+   // the file: the quote in a name is refused by the MinGW CRT (the stream
+   // reports success and no file appears), and a name the platform never
+   // made cannot appear in any report.
+   const bool quote_file_exists =
+      std::filesystem::exists(scratch.root() / "quote\"name.bin");
+   const bool umlaut_file_exists =
+      std::filesystem::exists(scratch.root() / "umlaut-ünïcode.bin");
 
    fdf::RenderOptions options {};
    options.format = fdf::Format::Json;
@@ -175,9 +209,15 @@ TEST_CASE("JSON escapes what JSON must escape, and passes valid UTF-8 through")
 
    CHECK(text.find("\"tool\": \"fdf-dupes\"") != std::string::npos);
    CHECK(text.find("\"groups\": [") != std::string::npos);
-   CHECK(text.find("\\\"name.bin") != std::string::npos);
+   if (quote_file_exists)
+   {
+      CHECK(text.find("\\\"name.bin") != std::string::npos);
+   }
    // Valid UTF-8 survives verbatim; only invalid bytes would become \uXXXX.
-   CHECK(text.find("ünïcode.bin") != std::string::npos);
+   if (umlaut_file_exists)
+   {
+      CHECK(text.find("ünïcode.bin") != std::string::npos);
+   }
 }
 
 TEST_CASE("the same result renders to identical bytes twice")

@@ -28,10 +28,32 @@ namespace fdf
 {
    namespace testing
    {
-      /// Quote one word for `/bin/sh`: single quotes need no escaping inside
-      /// them.
+      /// Quote one word for the shell that will actually run it: `/bin/sh`
+      /// on POSIX, `cmd.exe` under `std::system()` on Windows — where single
+      /// quotes are literal characters, so the word goes in double quotes
+      /// instead. The `fingerprint::testing::shell_quote` in
+      /// tests/test_support.hpp carries the same two branches and the full
+      /// rationale; the two headers cannot share one definition without one
+      /// depending on the other's namespace, and a third copy would drift.
       inline std::string shell_quote(std::string_view word)
       {
+#ifdef _WIN32
+         // Forward slashes, no quoting: the line reaches sh through cmd.exe,
+         // and measured 2026-12-19 backslash paths do not survive that
+         // chain (C:\tmp\x arrived as C:tmpx) while forward-slash paths do,
+         // unquoted and untouched. Windows accepts both separators here, so
+         // the conversion is free. The full rationale lives in
+         // fingerprint::testing::shell_quote in tests/test_support.hpp.
+         std::string converted { word };
+         for (char& character : converted)
+         {
+            if (character == '\\')
+            {
+               character = '/';
+            }
+         }
+         return converted;
+#else
          std::string out { "'" };
          for (const char character : word)
          {
@@ -46,6 +68,7 @@ namespace fdf
          }
          out += "'";
          return out;
+#endif
       }
 
       /// Locate a tool, preferring an explicit override so a relocated build
@@ -98,6 +121,22 @@ namespace fdf
       /// Run `tool` with `arguments` in `work_dir`, capturing all three streams
       /// in `captures`.
       ///
+      /// The command strings are POSIX shell syntax, and `std::system()`
+      /// hands them to `cmd.exe` on Windows, which cannot execute that
+      /// syntax — so there the line goes through `sh -c`, which Git for
+      /// Windows ships on the PATH. The same reasoning and the measured
+      /// failure live in `fingerprint::testing::system_line` in
+      /// tests/test_support.hpp; the two headers cannot share one
+      /// definition without one depending on the other's namespace.
+      inline std::string system_line(const std::string& line)
+      {
+#ifdef _WIN32
+         return "sh -c \"" + line + "\"";
+#else
+         return line;
+#endif
+      }
+
       /// The exit code comes back through a file rather than the wait status,
       /// so the test does not depend on how that status is encoded.
       inline RunResult run_tool(const std::filesystem::path& tool,
@@ -115,7 +154,7 @@ namespace fdf
             shell_quote((captures / "stdout.log").string()) + " 2> " +
             shell_quote((captures / "stderr.log").string()) + "; echo $? > " +
             shell_quote((captures / "status.log").string());
-         std::system(command.c_str());
+         std::system(system_line(command).c_str());
 
          const auto read = [](const std::filesystem::path& name)
          {

@@ -172,8 +172,26 @@ Ninja **1.12.1**; no `make`, no `pkg-config`. Catch2 **3.8.0** ships as a CMake 
 toolchain update was needed.
 
 - **Build with CMake, not Make.** `CMakeLists.txt` at the repository root is the Windows path
-  (route-3 decision: `fdfcore` + `fdf-dupes` only, no tests/docs gate). `make` remains the canonical
+  (route-3 decision: `fdfcore` + the three suite tools by default; the released `fp` CLI and both
+  Catch2 test binaries join with `-DFINGERPRINT_BUILD_FULL=ON`, because Catch2 is a Windows-side
+  dependency a plain suite build should not be forced to find). `make` remains the canonical
   build on Unix; the CMake file must stay generic — machine-specific paths belong outside the repo.
+  The full recipe that works here, measured 2026-12-19:
+
+  ```console
+  cmake -G Ninja -S . -B build-win \
+    -DCMAKE_CXX_COMPILER=C:/mingw64/bin/g++.exe -DCMAKE_BUILD_TYPE=Release \
+    -DFINGERPRINT_BUILD_FULL=ON \
+    -DCMAKE_PREFIX_PATH="C:/Program Files (x86)/Catch2" \
+    -C C:/Repositories/openssl_init.cmake
+  cmake --build build-win
+  ctest --test-dir build-win
+  ```
+
+  `ctest` sets the tool-path environment overrides (`FDF_DUPES_BIN` and friends) from the
+  generator expressions in `CMakeLists.txt`, so the CLI integration tests find the binaries this
+  build produced; running the test executables directly needs those variables set by hand, or the
+  harness falls back to the Makefile's `build/` layout and fails.
 - **The OpenSSL full install is MSVC-shaped**: import libraries in `lib\VC\x64\MD\` (`libcrypto.lib`,
   `libssl.lib`), runtime DLLs (`libcrypto-4-x64.dll`) in `bin\`. CMake's FindOpenSSL MinGW branch
   searches only `lib/MinGW`, `lib` and `lib64` — and *overwrites* a preset `OPENSSL_CRYPTO_LIBRARY`
@@ -183,6 +201,31 @@ toolchain update was needed.
 - **`lstat` does not exist on MinGW-w64** although `<sys/stat.h>` does — finding F8 in
   [`CPP23-COMPATIBILITY.md`](CPP23-COMPATIBILITY.md). That is the documented exception to the
   "`__has_include` over platform macros" rule above: the header probe alone lies about the symbol.
+  The test suite now probes identity support and skips where it is absent, so the identity cases
+  run on POSIX and skip here rather than failing for an environment reason.
+- **Text-mode stdout translates `\n` into `\r\n` on Windows — and the byte-exactness contracts
+  forbid it.** Measured 2026-12-19: `fp`'s console digest and every line of a redirected `fdf-*`
+  report arrived with a carriage return, breaking the §8/invariant-2 byte contracts and the tests
+  that compare them. The fix is `_setmode(_fileno(stdout), _O_BINARY)` at the top of each `main()`
+  (fp and all three suite tools), guarded by `_WIN32`; on POSIX it changes nothing. Any new tool
+  that writes the byte-exact output must carry the same line.
+- **`std::system()` runs `cmd.exe` on Windows, not `/bin/sh`** — so the test harnesses' POSIX
+  command strings (`./prog`, single-quoted words, `&&`) do not survive it: single quotes are
+  literal characters to cmd.exe, and `./prog` is not an executable form there. The harnesses now
+  route the line through `sh -c` on Windows (Git for Windows ships `sh` on the PATH) and convert
+  path separators to forward slashes, because measured: backslash paths do not survive the
+  cmd.exe→sh chain (`C:\tmp\x` arrived as `C:tmpx`) while forward-slash paths do, unquoted and
+  untouched. Unix and the CI images are unaffected — the branches are `_WIN32`-only.
+- **The MinGW CRT silently mangles or refuses exotic file names.** Measured 2026-12-19: a tab in
+  a file name becomes a space at creation (so two "tab-named" files collapse into one and the
+  duplicate pair never forms); a quote in a name is refused outright — the stream reports success
+  and no file appears. Tests whose premise needs such a name probe for it and skip or degrade,
+  never fail. Related: `copy_file` with `overwrite_existing` reports "File exists" and copies
+  nothing (the `Scratch::overwrite_copy` helper removes the destination first instead).
+- **Symlink creation needs developer mode or admin** on Windows ("Function not implemented"
+  without it). The walk/funnel/identity/output tests that need one probe with the `error_code`
+  overload and `SKIP` where the platform refuses — the same capability pattern as the hard-link
+  identity cases, and an environment fact rather than a regression (TESTING.md).
 - **git-over-SSH on Windows depends on the session context, not on the network.** Measured
   2026-12-17/18 across three contexts on the same machine, same key, same repository:
 

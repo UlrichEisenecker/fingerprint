@@ -108,10 +108,17 @@ TEST_CASE(
    copy_program(scratch, "fpLink");
    write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
 
+   // Creating a symlink needs a privilege this process may not have
+   // (Windows: developer mode or admin, measured 2026-12-19); where the
+   // platform refuses, the case skips instead of failing — the same probe
+   // pattern as the hard-link and symlink cases in the suite's tests.
    std::error_code ignored;
    std::filesystem::create_symlink(
       "nowhere", scratch.file("ghost.sha256"), ignored);
-   REQUIRE_FALSE(ignored);
+   if (ignored)
+   {
+      SKIP("this platform refuses to create symlinks for this process");
+   }
 
    // Writing through it would create a file the user never named, so "nothing
    // here" must not be decided by following the link.

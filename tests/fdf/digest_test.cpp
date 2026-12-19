@@ -23,11 +23,10 @@ TEST_CASE("identical content produces an identical digest, and different "
    scratch.write_bytes("c.txt", std::string(64, 'c'));
    // Overwrite b with a's bytes so the two really are identical; c stays
    // different, which is the half of the assertion that would pass even if the
-   // digest were constant.
-   std::filesystem::copy_file(
-      scratch.root() / "a.txt",
-      scratch.root() / "b.txt",
-      std::filesystem::copy_options::overwrite_existing);
+   // digest were constant. overwrite_copy, not copy_file: MinGW-w64's
+   // overwrite_existing reports "File exists" and copies nothing (see the
+   // helper's comment in scratch.hpp).
+   scratch.overwrite_copy("a.txt", "b.txt");
 
    const auto a = fdf::head_digest(scratch.root() / "a.txt", 4096);
    const auto b = fdf::head_digest(scratch.root() / "b.txt", 4096);
@@ -45,10 +44,10 @@ TEST_CASE("the probe reads only what it was told to")
    const fdf::testing::Scratch scratch { "digest-prefix" };
    scratch.write("one.bin", 8192);
    scratch.write("two.bin", 8192);
-   std::filesystem::copy_file(
-      scratch.root() / "one.bin",
-      scratch.root() / "two.bin",
-      std::filesystem::copy_options::overwrite_existing);
+   // overwrite_copy, not copy_file: MinGW-w64's overwrite_existing reports
+   // "File exists" and copies nothing (see the helper's comment in
+   // scratch.hpp).
+   scratch.overwrite_copy("one.bin", "two.bin");
 
    // Truncate the second file's tail: identical heads, different files. This is
    // exactly the case the probe cannot settle, and why §5 continues with a full

@@ -21,8 +21,11 @@
 // on this machine — the test would have been skipped locally and run on the
 // Linux CI image, so the two would silently disagree about whether this
 // behaviour is covered. `__has_include` asks the toolchain the only question
-// that matters.
-#if __has_include(<sys/stat.h>) && __has_include(<unistd.h>)
+// that matters — with one amendment measured on 2026-12-19: the headers alone
+// still lie on MinGW-w64, which ships both of them and a chmod that cannot
+// revoke read access, so _WIN32 is excluded as well (the same trap as the
+// lstat exception in src/core/identity.cpp).
+#if !defined(_WIN32) && __has_include(<sys/stat.h>) && __has_include(<unistd.h>)
 #define FDF_TESTS_HAVE_POSIX_PERMISSIONS 1
 #include <sys/stat.h>
 #include <unistd.h>
@@ -138,12 +141,22 @@ TEST_CASE(
                       { return e.path.filename() == "inside.txt"; }));
 }
 
+// Creating a symlink needs a privilege this process may not have (Windows:
+// developer mode or admin, measured 2026-12-19 — "Function not
+// implemented" without it). The capability is probed, never assumed, the
+// same way the hard-link identity is probed in classify_test.cpp: where the
+// platform cannot make one, the case skips instead of failing.
 TEST_CASE("a symlink is reported as a link, never followed")
 {
    const fdf::testing::Scratch scratch { "links" };
    scratch.write("target.txt", 7);
-   std::filesystem::create_symlink(scratch.root() / "target.txt",
-                                   scratch.root() / "link.txt");
+   std::error_code ec;
+   std::filesystem::create_symlink(
+      scratch.root() / "target.txt", scratch.root() / "link.txt", ec);
+   if (ec)
+   {
+      SKIP("this platform refuses to create symlinks for this process");
+   }
 
    const auto report = fdf::walk(scratch.root());
    CHECK(count_kind(report, fdf::EntryKind::Symlink) == 1);
@@ -156,8 +169,13 @@ TEST_CASE("a symlinked directory is an entry and never a door")
    const fdf::testing::Scratch scratch { "loop" };
    scratch.write("inner/a.txt", 1);
    std::filesystem::create_directory(scratch.root() / "inner");
-   std::filesystem::create_symlink(scratch.root(),
-                                   scratch.root() / "inner" / "up");
+   std::error_code ec;
+   std::filesystem::create_symlink(
+      scratch.root(), scratch.root() / "inner" / "up", ec);
+   if (ec)
+   {
+      SKIP("this platform refuses to create symlinks for this process");
+   }
 
    const auto report = fdf::walk(scratch.root());
 
@@ -170,8 +188,13 @@ TEST_CASE("a symlinked directory is an entry and never a door")
 TEST_CASE("a broken symlink is its own category")
 {
    const fdf::testing::Scratch scratch { "broken" };
-   std::filesystem::create_symlink(scratch.root() / "nowhere.txt",
-                                   scratch.root() / "dangling");
+   std::error_code ec;
+   std::filesystem::create_symlink(
+      scratch.root() / "nowhere.txt", scratch.root() / "dangling", ec);
+   if (ec)
+   {
+      SKIP("this platform refuses to create symlinks for this process");
+   }
 
    const auto report = fdf::walk(scratch.root());
    CHECK(count_kind(report, fdf::EntryKind::BrokenSymlink) == 1);
@@ -182,10 +205,19 @@ TEST_CASE("symlink reporting can only be suppressed explicitly")
 {
    const fdf::testing::Scratch scratch { "suppress" };
    scratch.write("target.txt", 1);
-   std::filesystem::create_symlink(scratch.root() / "target.txt",
-                                   scratch.root() / "link.txt");
-   std::filesystem::create_symlink(scratch.root() / "nowhere",
-                                   scratch.root() / "dangling");
+   std::error_code ec;
+   std::filesystem::create_symlink(
+      scratch.root() / "target.txt", scratch.root() / "link.txt", ec);
+   if (ec)
+   {
+      SKIP("this platform refuses to create symlinks for this process");
+   }
+   std::filesystem::create_symlink(
+      scratch.root() / "nowhere", scratch.root() / "dangling", ec);
+   if (ec)
+   {
+      SKIP("this platform refuses to create symlinks for this process");
+   }
 
    fdf::WalkOptions options {};
    options.suppress_symlink_report = true;

@@ -69,6 +69,24 @@ namespace fdf
                          static_cast<std::streamsize>(content.size()));
             }
 
+            /// Copy `from` over `to`, whatever `to` already is.
+            ///
+            /// Not `copy_file` with `overwrite_existing`: MinGW-w64's
+            /// implementation of that option reports "File exists" and
+            /// copies nothing (measured 2026-12-19, GCC 14.2.0), which
+            /// would fail tests for an environment reason. Removing the
+            /// destination first is the portable spelling; a missing
+            /// destination is simply copied.
+            void overwrite_copy(const std::string& from,
+                                const std::string& to) const
+            {
+               const auto source = path_ / std::filesystem::path(from);
+               const auto target = path_ / std::filesystem::path(to);
+               std::error_code ec;
+               std::filesystem::remove(target, ec);
+               std::filesystem::copy_file(source, target);
+            }
+
          private:
             std::filesystem::path path_;
       };

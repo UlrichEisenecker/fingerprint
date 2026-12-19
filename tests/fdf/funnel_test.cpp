@@ -18,7 +18,10 @@
 #include <string>
 #include <vector>
 
-#if __has_include(<sys/stat.h>) && __has_include(<unistd.h>)
+// MinGW-w64 ships both headers, and its chmod exists but cannot revoke read
+// access the way a POSIX mode bit does — the same header-probe trap as the
+// lstat exception in src/core/identity.cpp, so _WIN32 is excluded here too.
+#if !defined(_WIN32) && __has_include(<sys/stat.h>) && __has_include(<unistd.h>)
 #define FDF_TESTS_HAVE_POSIX_PERMISSIONS 1
 #include <sys/stat.h>
 #include <unistd.h>
@@ -140,8 +143,16 @@ TEST_CASE("a symlink is never a candidate")
    const fdf::testing::Scratch scratch { "funnel-symlink" };
    scratch.write_bytes("target.txt", std::string(64, 't'));
    scratch.write_bytes("twin.txt", std::string(64, 't'));
-   std::filesystem::create_symlink(scratch.root() / "target.txt",
-                                   scratch.root() / "link.txt");
+   // Symlink creation needs a privilege this process may not have (Windows:
+   // developer mode or admin); where the platform refuses, the case skips —
+   // the same probe pattern as the hard-link cases in classify_test.cpp.
+   std::error_code ec;
+   std::filesystem::create_symlink(
+      scratch.root() / "target.txt", scratch.root() / "link.txt", ec);
+   if (ec)
+   {
+      SKIP("this platform refuses to create symlinks for this process");
+   }
 
    const auto scan_report = scan_for(scratch);
    const auto& report = scan_report.funnelled();
