@@ -108,6 +108,16 @@ breaking one, stop and ask — never proceed on an assumption.**
      If the newest row is more than a couple of minutes old it may belong to a different session: ask the
      owner — Bionic's interface shows the active model — rather than publishing an identifier you cannot
      attribute.
+   - **Two amendments by the owner, 2026-12-20, to how the trailer is spelled — they refine the source,
+     they do not weaken the duty to attribute.** (a) The store's `indexedModelIdentifier` embeds a long
+     hexadecimal hash that identifies nothing a reader can use; the owner ruled it redundant — omit it and
+     write the identifier without it (for example `local-lmstudio:qwen/qwen4-35b-a3b` rather than the
+     full `local-lmstudio:<hash>:qwen/qwen4-35b-a3b`). (b) The store's `inferenceConfig.reasoningLevel`
+     field is **not trustworthy**: it has been measured reporting `low` for sessions Bionic's own
+     interface displays as `high` (found by the Mac-side agent earlier, re-confirmed by the owner on
+     2026-12-20). LEVEL therefore comes from what Bionic's interface displays — ask the owner when the
+     agent cannot see it — never from that field. The store remains the source for *which* model the
+     session runs; it is no longer the source for the reasoning level.
    - **Retroactive attribution is impossible and was declined.** No per-turn model record exists, so
      commits written before this convention cannot be labelled honestly afterwards; they stay generic and
      must not be amended to name a model.
