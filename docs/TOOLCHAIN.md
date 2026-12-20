@@ -266,21 +266,29 @@ toolchain update was needed.
 
 ## Remote desktop into the owner's Windows PC (settled 2026-12-19)
 
-Two findings from that evening, both machine-independent enough to travel:
+Findings from that evening; **corrected 2026-12-20 at the owner's account** — the second one
+was recorded as a cause and never measured as one:
 
 - **A Windows account whose `PrincipalSource` is `MicrosoftAccount` cannot be trusted for RDP
   from a non-Windows client.** Measured on 2026-12-18/19: with NLA on (CredSSP) the client's
   `MicrosoftAccount\<e-mail>` identity was refused in a loop despite a reachable login endpoint
   and the Windows-Hello-only toggle being off; with NLA off (NTLM) the local name was refused
   because the SAM hash was stale. Converting the account to a **local** account
-  (Settings → Accounts → *Sign in with a local account instead*) made it work immediately, with
-  NLA left **on**. A dedicated local standard-user account is a sound fallback and costs nothing.
-- **When an account's source changes, the client's cached identity must be purged.** The Mac's
-  Windows App kept offering the old `MicrosoftAccount\…` username long after the server-side
-  conversion, and reported its own `0x1f07` ("credentials were not provided in time") for what
-  was really a stale identity. Deleting the *PC* entry is not enough — the **user** entries are
-  stored separately; delete all of them and quit the app completely (Cmd-Q) so the staged
-  credential is released.
+  (Settings → Accounts → *Sign in with a local account instead*) made it work, with NLA left
+  **on**. This is the verified fix and the only one: it is the change after which the
+  connection succeeded. A dedicated local standard-user account is a sound fallback and costs
+  nothing.
+- **(Unverified, recorded 2026-12-19, downgraded 2026-12-20.)** The Mac's Windows App kept
+  offering the old `MicrosoftAccount\…` username during the troubleshooting and reported its
+  own `0x1f07` ("credentials were not provided in time") for what the server log showed was a
+  wrong identity. A client-side purge of the staged user entries (delete every user entry, quit
+  the app completely so the cache is released) was tried **alongside** the server-side
+  conversion and was never isolated as a variable: the owner's account is that the caching
+  problem disappeared with the conversion and was never reproduced afterwards, so whether the
+  purge was necessary, sufficient, or irrelevant is **unknown**. It remains a cheap first step
+  if a client ever keeps offering a stale identity after the server's account changed — but do
+  not quote the 2026-12-19 wording ("must be purged") as a measured finding; it was an
+  inference from two changes landing in the same window.
 
 Diagnosis method worth reusing: read the server's `Security` log for event **4625** (failed
 logon) and look at the `Konto` field — it names the identity the client actually sent. That one
