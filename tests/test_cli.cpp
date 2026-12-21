@@ -235,6 +235,8 @@ TEST_CASE("usage errors are typed, and each names the offending input")
       { { "fp", "-o", "a", "-o", "b", "input.txt" },
         "only one output file may be specified" },
       { { "fp", "-o", "-x", "input.txt" }, "must not begin with '-'" },
+      // T116: the extra-operand message names the quoting cause.
+      { { "fp", "one.txt", "two.txt" }, "shell needs it quoted" },
    };
 
    for (const Case& item : cases)

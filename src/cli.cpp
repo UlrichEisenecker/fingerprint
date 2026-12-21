@@ -238,7 +238,13 @@ namespace fingerprint
 
          if (!context.input_path.empty())
          {
-            throw_usage("unexpected extra operand '" + argument + "'");
+            // T116: the shell splits an unquoted name containing spaces into
+            // two operands, and the second one lands here. Naming the quoting
+            // cause helps; fp cannot enforce quoting itself — the shell strips
+            // the quotes before fp ever sees the argument (D20).
+            throw_usage("unexpected extra operand '" + argument +
+                        "'; if a file name contains spaces, the shell needs "
+                        "it quoted");
          }
          context.input_path = argument;
       }

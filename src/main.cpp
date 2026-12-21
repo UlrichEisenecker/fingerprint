@@ -205,6 +205,18 @@ namespace
          }
       }
 
+      // T055: a missing output directory gets its own message instead of the
+      // generic write failure that would follow from opening the file — the
+      // cause the user can fix is the cause the message should name.
+      const std::filesystem::path parent { output_resolved.parent_path() };
+      if (!parent.empty() && !std::filesystem::exists(parent))
+      {
+         throw FingerprintError(ErrorStage::Output,
+                                ExitCode::OutputError,
+                                "output directory '" + parent.string() +
+                                   "' does not exist");
+      }
+
       // Check 3: never replace an existing file silently. A digest sidecar is
       // written next to data the user cares about, and `-o` pointing at the
       // wrong name used to destroy that file with no warning (measured: exit 0,
@@ -264,6 +276,17 @@ namespace
       if (context.output_path.has_value())
       {
          validate_destination(context, argv[0]);
+      }
+
+      // T114: a directory as input is refused with its own message; without
+      // the pre-check the failure would surface as an unreadable-input error
+      // whose wording hides what the input actually was.
+      if (std::filesystem::is_directory(context.input_path))
+      {
+         throw FingerprintError(ErrorStage::Input,
+                                ExitCode::InputError,
+                                "input '" + context.input_path +
+                                   "' is a directory");
       }
 
       std::ifstream input { read_input_file(context.input_path) };

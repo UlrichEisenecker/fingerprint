@@ -191,6 +191,39 @@ TEST_CASE(
               Catch::Matchers::ContainsSubstring("symbolic link"));
 }
 
+TEST_CASE("a missing output directory is named as such")
+{
+   // T055: the fixable cause gets its own message instead of the generic
+   // write failure that would follow from opening the file.
+   const TempDir scratch("missing-outdir");
+   copy_program(scratch, "fpNoDir");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpNoDir -hex -o nodir/out in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("does not exist"));
+}
+
+TEST_CASE("a directory as input is refused by name")
+{
+   // T114: without the pre-check the failure surfaces as a generic
+   // unreadable-input error whose wording hides what the input was.
+   const TempDir scratch("dir-as-input");
+   copy_program(scratch, "fpDirIn");
+   std::filesystem::create_directory(scratch.file("subdir"));
+
+   const RunResult result { run_in(scratch.path(), "./fpDirIn subdir") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("is a directory"));
+}
+
 TEST_CASE("console output is unaffected by the suffix and overwrite rules")
 {
    const TempDir scratch("suffix-console-untouched");
