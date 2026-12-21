@@ -166,11 +166,21 @@ namespace
       if (std::filesystem::weakly_canonical(context.input_path) ==
           output_resolved)
       {
-         throw FingerprintError(ErrorStage::ArgumentParsing,
-                                ExitCode::UsageError,
-                                "input and output paths must be different: '" +
-                                   context.input_path + "' and '" +
-                                   context.output_path.value() + "'");
+         // D23 (matrix T095): when a symbolic link is what made two different
+         // spellings land on one file, the message says so — "must be
+         // different" alone reads like a false alarm when the names visibly
+         // are not.
+         const std::string via_link {
+            (std::filesystem::is_symlink(context.input_path) ||
+             std::filesystem::is_symlink(context.output_path.value())) ?
+               " (one of the paths is a symbolic link)" :
+               ""
+         };
+         throw FingerprintError(
+            ErrorStage::ArgumentParsing,
+            ExitCode::UsageError,
+            "input and output paths must be different: '" + context.input_path +
+               "' and '" + context.output_path.value() + "'" + via_link);
       }
 
       // Check 2: the digest must not replace this program. Bare invocations are
@@ -208,9 +218,27 @@ namespace
       // Residual race: another process could create this name between the check
       // and the write. Closing that needs O_EXCL at open time — a platform
       // call, deliberately not taken on for a single-user CLI.
+      //
+      // D23 (matrix T075/T076) splits the refusal in two. A symbolic link —
+      // dangling or not — is refused even with -f: -f replaces a regular file,
+      // an explicit replacement request, but writing THROUGH a link lands bytes
+      // at a location the user never named. A regular file or directory keeps
+      // the classic rule: refused without -f, replaced with it.
+      const std::filesystem::file_status destination {
+         std::filesystem::symlink_status(output_resolved)
+      };
+      if (destination.type() == std::filesystem::file_type::symlink)
+      {
+         throw FingerprintError(ErrorStage::Output,
+                                ExitCode::OutputError,
+                                "the destination '" +
+                                   context.output_path.value() +
+                                   "' is a symbolic link; refusing to write "
+                                   "through it (with or without -f); remove "
+                                   "the link or choose another name");
+      }
       if (!context.allow_overwrite &&
-          std::filesystem::symlink_status(output_resolved).type() !=
-             std::filesystem::file_type::not_found)
+          destination.type() != std::filesystem::file_type::not_found)
       {
          throw FingerprintError(ErrorStage::Output,
                                 ExitCode::OutputError,

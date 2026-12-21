@@ -179,14 +179,16 @@ TEST_CASE(
    }
 
    // Writing through it would create a file the user never named, so "nothing
-   // here" must not be decided by following the link.
+   // here" must not be decided by following the link. Since D23 (matrix T075)
+   // the message also names the destination as a symbolic link, so the check
+   // pins that wording rather than the older "refusing to overwrite".
    const RunResult result { run_in(scratch.path(),
                                    "./fpLink -hex -o ghost in.txt") };
 
    INFO("stderr: " << result.error);
    CHECK(result.status != 0);
    CHECK_THAT(result.error,
-              Catch::Matchers::ContainsSubstring("refusing to overwrite"));
+              Catch::Matchers::ContainsSubstring("symbolic link"));
 }
 
 TEST_CASE("console output is unaffected by the suffix and overwrite rules")

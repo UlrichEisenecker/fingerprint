@@ -338,6 +338,16 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     a warning" — a warning during a sweep is a warning nobody reads, and the damage is done by then.
     Explicitly *not* refused: dotfiles the user spelled out on purpose (`.hidden` → `.hidden.sha256`);
     the ruling targets results the suffix rule itself makes hidden.
+- **D23 — `-f` replaces regular files but never writes through a symbolic link** (owner ruling,
+    2026-12-20; test matrix rows T075, T076 and T095 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). The
+    existing guard already refused an existing destination — a dangling link included — without `-f`;
+    the ruling closes the half that remained open: with `-f`, a dangling link used to be opened
+    *through*, creating a file at a location the user never named (plain POSIX behaviour, measured).
+    Now a symlink destination — dangling or live — is refused with or without `-f`, and the message
+    names it as a link. The same day's messaging rulings travel with it: an exists-refusal and the
+    identity refusal say when a symbolic link is the reason, because "must be different" or "exists"
+    alone reads like a false alarm when the paths look unrelated. The distinction `-f` keeps: a
+    regular file is an explicit replacement request; a link is a redirection the user did not type.
 
 
 ---
