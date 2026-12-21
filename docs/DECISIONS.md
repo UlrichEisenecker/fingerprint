@@ -310,6 +310,15 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     expectations the tool never satisfies. The owner's original term was "semantic diff for directories",
     and `fdf-diff` follows their vocabulary. The caveat survives in both documents: it partitions two trees
     by content identity and never compares file contents line by line.
+- **D20 — `-o` appears exactly once, and never as a dash-initial value** (owner ruling, 2026-12-20;
+    test matrix rows T038 and T039 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). A second `-o` is a usage
+    error naming both paths, not a silent "last one wins": two destinations can only mean one was
+    meant and quietly lost, and the file that never appears is the one the user will look for.
+    A `-o` value starting with `-` is likewise refused, because the parser cannot distinguish it from
+    an option; the message offers the workaround that works, `./-x`. Quoting is deliberately **not**
+    proposed in the message: the shell strips quotes before `fp` sees the argument, so `-o "-x"` and
+    `-o -x` are indistinguishable to the program, and suggesting quotes would promise a mechanism
+    `fp` cannot honour or check. The quoting fact belongs in the documentation, not the error text.
 
 
 ---

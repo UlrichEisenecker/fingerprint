@@ -104,6 +104,26 @@ namespace fingerprint
                throw_usage("option '" + argument +
                            "' requires a non-empty file path");
             }
+            // D20 (matrix T038): a second -o is an error, not a silent
+            // "last one wins" — two destinations can only mean one was
+            // meant and quietly lost.
+            if (context.output_path.has_value())
+            {
+               throw_usage("only one output file may be specified: '" +
+                           context.output_path.value() + "' and '" + path +
+                           "'");
+            }
+            // D20 (matrix T039): a value starting with '-' is refused, because
+            // the parser cannot tell it apart from an option. The message
+            // offers the workaround that works; quoting is deliberately not
+            // suggested — the shell strips quotes before fp ever sees them.
+            if (path.front() == '-')
+            {
+               throw_usage(
+                  "the value of '" + argument +
+                  "' must not begin with '-'; name such a file as './" +
+                  path.substr(1) + "'");
+            }
             context.output_path = path;
             ++index;
             continue;

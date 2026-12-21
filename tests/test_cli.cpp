@@ -230,6 +230,11 @@ TEST_CASE("usage errors are typed, and each names the offending input")
       { { "fp", "one.txt", "two.txt" }, "unexpected extra operand 'two.txt'" },
       { { "fp", "-b", "-hex", "input.txt" }, "mutually exclusive" },
       { { "fp", "-" }, "standard input is not supported" },
+      // D20 / matrix T038+T039: a second -o and a dash-initial -o value are
+      // both usage errors — see docs/TEST-MATRIX.md.
+      { { "fp", "-o", "a", "-o", "b", "input.txt" },
+        "only one output file may be specified" },
+      { { "fp", "-o", "-x", "input.txt" }, "must not begin with '-'" },
    };
 
    for (const Case& item : cases)
