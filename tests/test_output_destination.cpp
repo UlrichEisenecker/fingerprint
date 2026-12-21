@@ -86,6 +86,44 @@ TEST_CASE("a suffix spelled in other case is recognised, with a note")
               Catch::Matchers::ContainsSubstring("treating '.SHA256'"));
 }
 
+TEST_CASE("a bare .sha256 output name is refused, not doubled")
+{
+   // D22 / matrix T053: the result would be the hidden file
+   // ".sha256.sha256"; an error beats a hidden pile-on (owner's wording).
+   const TempDir scratch("suffix-hidden");
+   copy_program(scratch, "fpHidden");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpHidden -hex -o .sha256 in.txt") };
+
+   INFO("stderr: " << result.error);
+   // run_in yields the raw std::system() status by design (test_support.hpp),
+   // so the check is "refused", not "refused with code 1"; the matrix suite
+   // pins the exact code separately.
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error, Catch::Matchers::ContainsSubstring("hidden file"));
+   CHECK_FALSE(std::filesystem::exists(scratch.file(".sha256.sha256")));
+}
+
+TEST_CASE("an -o path ending in a separator is refused")
+{
+   // D22 / matrix T054: same reasoning as the bare-suffix case — the digest
+   // would land in a hidden file inside the directory.
+   const TempDir scratch("suffix-separator");
+   copy_program(scratch, "fpSep");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+   std::filesystem::create_directory(scratch.path() / "sub");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpSep -hex -o sub/ in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error, Catch::Matchers::ContainsSubstring("separator"));
+   CHECK_FALSE(std::filesystem::exists(scratch.path() / "sub" / ".sha256"));
+}
+
 TEST_CASE("an existing destination file is refused and left untouched")
 {
    const TempDir scratch("clobber-refused");

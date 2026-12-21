@@ -329,6 +329,15 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     guess that is wrong somewhere; and silently rewriting the user's chosen name would substitute one
     surprise for another. The comparison direction the owner accepted keeps the user's name intact on
     every filesystem and makes the recognition audible instead of silent.
+- **D22 — Outcomes that would be hidden files are refused, not created** (owner ruling, 2026-12-20;
+    test matrix rows T053 and T054 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). Two spellings produced them:
+    an output name that is exactly the suffix (`.sha256`, in any case) — doubled to `.sha256.sha256` —
+    and a path ending in a separator (`-o somedir/`), which lands in `somedir/.sha256`. Both are usage
+    errors now. The owner's reasoning, recorded because it decided a warning-versus-error debate: a sweep
+    of many files with `-o .sha256` would pile every digest onto one invisible file, so "an error beats
+    a warning" — a warning during a sweep is a warning nobody reads, and the damage is done by then.
+    Explicitly *not* refused: dotfiles the user spelled out on purpose (`.hidden` → `.hidden.sha256`);
+    the ruling targets results the suffix rule itself makes hidden.
 
 
 ---

@@ -64,13 +64,38 @@ namespace fingerprint
        * is what makes `-o xyz xyz.txt` land on `xyz.sha256` without the user
        * having to remember whether they already typed the suffix.
        *
-       * Two edges worth knowing: a name whose final component starts with a dot
-       * has no extension in `std::filesystem`, so `-o .sha256` becomes
-       * `.sha256.sha256`; and `-o` takes a file name, not a directory — `-o
-       * somedir/` yields the hidden file `somedir/.sha256`.
+       * Two edges the owner ruled on (D22) are refused rather than performed:
+       * a name that is exactly the suffix — in any case — and a path ending in
+       * a separator. Both would silently create a hidden file (`.sha256.sha256`
+       * or `somedir/.sha256`), and a sweep of many files would pile onto one
+       * invisible target.
        */
       std::string with_digest_suffix(const std::string& path)
       {
+         // D22 (matrix T054): a trailing separator would land the digest in a
+         // hidden file inside a directory.
+         if (!path.empty() && (path.back() == '/' || path.back() == '\\'))
+         {
+            throw_usage("refusing '" + path +
+                        "': a path ending in a "
+                        "separator would create the hidden file '" +
+                        path + std::string(kDigestFileSuffix) +
+                        "'; name the file, not the directory");
+         }
+         // D22 (matrix T053): the whole name being the suffix (in any case)
+         // means the result is hidden and doubled; the suffix-aware helper is
+         // reused because the test is the same apart from case.
+         const std::string name {
+            std::filesystem::path(path).filename().string()
+         };
+         if (is_digest_suffix_ignoring_case(name))
+         {
+            throw_usage("refusing '" + path +
+                        "': the output name would "
+                        "create the hidden file '" +
+                        name + std::string(kDigestFileSuffix) +
+                        "'; choose a different name");
+         }
          const std::string extension {
             std::filesystem::path(path).extension().string()
          };
