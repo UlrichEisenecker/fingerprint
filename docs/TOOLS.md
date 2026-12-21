@@ -2,7 +2,7 @@
 
 <!-- Provenance: created by locally executed LLMs, instructed and orchestrated by Ulrich Eisenecker.
      Reusable: YES in principle. "Automate what you repeat, but validate what you automate" holds in any
-     repository; the catalogue below is specific to this project. Last verified: 2026-12-14. -->
+     repository; the catalogue below is specific to this project. Last verified: 2026-12-21. -->
 
 Documentation set introduced by [`AGENTS.md`](../AGENTS.md); that file is the index.
 
@@ -38,20 +38,25 @@ caused real errors — and `shellcheck`.
 |---|---|---|
 | `scripts/setup-dev.sh` | installs dependencies and verifies the toolchain; pins Doxygen 1.18.0 on Linux. Its `-y` flag is valid **only** on an ephemeral runner — on a real machine an agent must ask first | setting up a machine or a CI job |
 | `scripts/probe-cxx23.sh` | compiles minimal snippets per toolchain; `--all` for a report, `--markdown` for CI rows; exits non-zero if a `required` feature is missing | adopting a C++23 facility, or explaining a compiler difference |
+| `scripts/gates.sh` (= `make gates`) | the definition-of-done sequence | every commit; encodes the two traps — `make clean` between toolchains, and the libstdc++ gate compiling but not linking the test binaries |
+| `scripts/gcc-mirror-test.sh` | the GCC-behaviour reproduction on a machine that cannot link Catch2 with libstdc++ | every red Linux job: builds the products with GCC, the tests with clang, runs the suites against the GCC binaries via `FINGERPRINT_BIN`/`FDF_*_BIN` (validated 2026-12-21 by reproducing T091 deterministically) |
+| `scripts/probe-stdlib.sh` | compile-probes that cannot see RUNTIME behaviour differences | suspecting a standard-library behaviour divergence (the D25 class): compiles one probe with two toolchains, runs both, diffs; `--strict` for a red signal |
+| `scripts/matrix-row.sh` | the grep chain from a red T-number to a runnable repro | every single-row matrix failure; prints the row from both source documents and the Catch2 case to run |
+| `scripts/model-id.sh` | reading the session store for the commit trailer | every commit; enforces the freshness rule, strips the hash component, refuses to invent a reasoning level |
+| `scripts/ci-status.sh` | unauthenticated CI polling | every green/red check; since `57390c5` it also prints the failing step's public `::error::` annotations |
 
-Make targets: `all`, `test`, `docs`, `format`, `format-check`, `run`, `help`, `clean`.
+Make targets: `all`, `test`, `docs`, `format`, `format-check`, `gates`, `run`, `help`, `clean`.
 
 ## Planned, and deliberately not written yet
 
 Recorded so the reasoning survives, and so nobody assumes these exist. Counts are repetitions observed
-during a single working session on 2026-12-14.
+during a single working session on 2026-12-14; the 2026-12-21 session promoted `make gates`,
+`ci-status.sh` and `model-id.sh` from this table to "What exists today" and added four more tools
+above (the owner commissioned them from a retrospective of repeated manual work).
 
 | Candidate | Would replace | Why it pays |
 |---|---|---|
-| `make gates` | the definition-of-done sequence | ~8 manual runs in one day; exit codes after pipelines were misread repeatedly |
 | `scripts/sweep.sh` | forbidden-string searches | ~4 runs; prevents the case-sensitivity/`-q` bug described in rule 1 |
-| `scripts/ci-status.sh` | unauthenticated CI polling | ~6 runs; annotation extraction is fiddly and currently documented by hand |
-| `scripts/model-id.sh` | reading the session store for the commit trailer | ~3 runs; removes the chance of quoting a stale identifier |
 | `scripts/dx-warnings.sh` | Doxygen one-shot warning enumeration | ~3 runs; encodes the `WARN_AS_ERROR = NO` trick |
 
 ## Gate

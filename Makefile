@@ -79,7 +79,7 @@ FDF_DIFF      := $(BUILD)/fdf-diff
 FDF_DIFF_SRCS := $(wildcard src/fdf_diff/*.cpp)
 FDF_DIFF_OBJS := $(patsubst src/%.cpp,$(BUILD)/%.o,$(FDF_DIFF_SRCS))
 
-.PHONY: all test fdf-test sanitize docs format format-check run clean help
+.PHONY: all test fdf-test sanitize docs format format-check gates run clean help
 
 all: $(BIN) $(CORE_LIB) $(FDF_DUPES) $(FDF_SHARED) $(FDF_DIFF)
 
@@ -194,12 +194,18 @@ format-check:
 	@echo "format-check: clang-format $$(clang-format --version | head -1)"
 	clang-format --dry-run --Werror --style=file $(FORMAT_SRCS)
 
+# The Definition of Done as one command: scripts/gates.sh encodes the sequence AND its two
+# traps (clean between toolchains; the libstdc++ gate compiles but does not link the test
+# binaries). Reading it here would restate the script — the script is the single source.
+gates:
+	./scripts/gates.sh
+
 # Usage: make run FILE=path/to/file
 run: $(BIN)
 	./$(BIN) $(FILE)
 
 help:
-	@printf '%s\n' "targets: all | test | docs | format | format-check | run FILE=<path> | clean"
+	@printf '%s\n' "targets: all | test | docs | format | format-check | gates | run FILE=<path> | clean"
 
 clean:
 	rm -rf $(BUILD) $(BUILD)-sanitize doc html
