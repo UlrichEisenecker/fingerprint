@@ -60,6 +60,29 @@ namespace
    }
 
    /**
+    * @brief Resolve @p p for an identity comparison ("is this the same file?").
+    * @param p The path to resolve; relative or absolute, existing or not.
+    * @return The fully resolved path, absolute on every standard library.
+    *
+    * Every "same file?" check in this file must compare two results of this
+    * function, never two bare `weakly_canonical()` calls. Measured
+    * 2026-12-21 (GCC 16 vs Apple clang, same source): for a *missing* path
+    * with no directory component, libstdc++'s `weakly_canonical()` returns
+    * the relative name untouched (`"in.sha256"`) while libc++ prepends the
+    * working directory — so under libstdc++ the input `in.sha256` and the
+    * destination `./in.sha256` compared unequal and matrix row T091 went red
+    * on Linux CI. `absolute()` first puts both operands into the resolution
+    * from the same starting point; `weakly_canonical()` then does what its
+    * name says on either library. This keeps D11's requirement intact: the
+    * comparison still sees resolved, post-suffix names — `absolute()` alone
+    * was the version that never fired.
+    */
+   std::filesystem::path resolved_identity(const std::filesystem::path& p)
+   {
+      return std::filesystem::weakly_canonical(std::filesystem::absolute(p));
+   }
+
+   /**
     * @brief Every path that @p argv_zero could denote as the running image.
     *
     * A name containing a slash denotes one specific file, so resolving it
@@ -92,7 +115,7 @@ namespace
       if (invoked.has_filename() && invoked != invoked.filename())
       {
          // Contains a directory separator: one unambiguous candidate.
-         return { std::filesystem::weakly_canonical(invoked) };
+         return { resolved_identity(invoked) };
       }
 
       std::vector<std::filesystem::path> candidates;
@@ -111,13 +134,12 @@ namespace
             };
             if (directory.empty())
             {
-               candidates.push_back(std::filesystem::weakly_canonical(invoked));
+               candidates.push_back(resolved_identity(invoked));
             }
             else if (std::filesystem::symlink_status(directory / invoked)
                         .type() != std::filesystem::file_type::not_found)
             {
-               candidates.push_back(
-                  std::filesystem::weakly_canonical(directory / invoked));
+               candidates.push_back(resolved_identity(directory / invoked));
             }
             if (separator == std::string_view::npos)
             {
@@ -131,7 +153,7 @@ namespace
       // check at all, so a stripped environment cannot disable the guard.
       if (candidates.empty())
       {
-         candidates.push_back(std::filesystem::weakly_canonical(invoked));
+         candidates.push_back(resolved_identity(invoked));
       }
       return candidates;
    }
@@ -146,7 +168,10 @@ namespace
     * `weakly_canonical()` normalises the path and resolves its existing prefix,
     * which is what makes these checks fire in practice — an earlier version
     * that compared `absolute()` results never fired at all, and a run could
-    * replace its own input or its own binary.
+    * replace its own input or its own binary. Both sides go through
+    * resolved_identity() (absolute + weakly_canonical) because bare
+    * `weakly_canonical()` alone is standard-library-dependent for missing
+    * relative paths — see its note for the measurement that settled it.
     *
     * For check 2 a bare @p argv_zero is expanded across `PATH` first, since
     * such a name was not found in the working directory — see
@@ -158,13 +183,11 @@ namespace
     */
    void validate_destination(const CommandContext& context, char* argv_zero)
    {
-      const std::filesystem::path output_resolved {
-         std::filesystem::weakly_canonical(context.output_path.value())
-      };
+      const std::filesystem::path output_resolved { resolved_identity(
+         context.output_path.value()) };
 
       // Check 1: the digest must not replace the file it was computed from.
-      if (std::filesystem::weakly_canonical(context.input_path) ==
-          output_resolved)
+      if (resolved_identity(context.input_path) == output_resolved)
       {
          // D23 (matrix T095): when a symbolic link is what made two different
          // spellings land on one file, the message says so — "must be
