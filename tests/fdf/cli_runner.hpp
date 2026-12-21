@@ -122,17 +122,26 @@ namespace fdf
       /// in `captures`.
       ///
       /// The command strings are POSIX shell syntax, and `std::system()`
-      /// hands them to `cmd.exe` on Windows, which cannot execute that
-      /// syntax — so there the line goes through `sh -c`, which Git for
-      /// Windows ships on the PATH. The same reasoning and the measured
-      /// failure live in `fingerprint::testing::system_line` in
-      /// tests/test_support.hpp; the two headers cannot share one
-      /// definition without one depending on the other's namespace.
-      inline std::string system_line(const std::string& line)
+      /// hands them to `cmd.exe` on Windows — where even an `sh -c "…"`
+      /// wrapper is not enough, because cmd.exe parses the quotes before
+      /// sh sees them. There the line is written to a script file and
+      /// invoked as `sh <script>`, so sh parses exactly what the test
+      /// wrote. The full reasoning and the measured failure live in
+      /// `fingerprint::testing::system_line` in tests/test_support.hpp;
+      /// the two headers cannot share one definition without one depending
+      /// on the other's namespace.
+      inline std::string system_line(const std::string& line,
+                                     const std::filesystem::path& script_path)
       {
 #ifdef _WIN32
-         return "sh -c \"" + line + "\"";
+         {
+            std::ofstream script { script_path,
+                                   std::ios::binary | std::ios::trunc };
+            script << line << '\n';
+         }
+         return "sh " + script_path.string();
 #else
+         (void)script_path;
          return line;
 #endif
       }
@@ -154,7 +163,9 @@ namespace fdf
             shell_quote((captures / "stdout.log").string()) + " 2> " +
             shell_quote((captures / "stderr.log").string()) + "; echo $? > " +
             shell_quote((captures / "status.log").string());
-         std::system(system_line(command).c_str());
+         const std::string invocation { system_line(
+            command, captures / "run-script.sh") };
+         std::system(invocation.c_str());
 
          const auto read = [](const std::filesystem::path& name)
          {

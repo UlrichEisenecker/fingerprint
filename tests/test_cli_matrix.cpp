@@ -606,7 +606,21 @@ namespace
       const std::string::size_type at { command.find(placeholder) };
       if (at != std::string::npos)
       {
-         command.replace(at, placeholder.size(), scratch.path().string());
+         std::string substituted { scratch.path().string() };
+#ifdef _WIN32
+         // Forward slashes: the substituted text lands in a POSIX shell
+         // command line, and sh treats backslashes as escapes (measured
+         // 2026-12-21: the scratch path arrived with its separators eaten).
+         // Windows accepts both separators, so the conversion is free.
+         for (char& character : substituted)
+         {
+            if (character == '\\')
+            {
+               character = '/';
+            }
+         }
+#endif
+         command.replace(at, placeholder.size(), substituted);
       }
 
       const RunResult result { run_in(scratch.path(), "./fpM " + command) };
