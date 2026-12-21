@@ -270,7 +270,37 @@ namespace
       {
          std::cout << usage_string(context.program_name);
          std::cout.flush();
+         // D24 (matrix T005-T007): the arguments that accompanied the help
+         // request were ignored; printing usage in silence would teach users
+         // the options did something, so the note names them.
+         std::string ignored;
+         for (int index { 1 }; index < argc; ++index)
+         {
+            if (argv[index] == nullptr ||
+                is_help_flag(std::string_view(argv[index])))
+            {
+               continue;
+            }
+            if (!ignored.empty())
+            {
+               ignored += ", ";
+            }
+            ignored += "'" + std::string(argv[index]) + "'";
+         }
+         if (!ignored.empty())
+         {
+            std::cerr << "note: ignored " << ignored << " - help takes "
+                      << "precedence\n";
+         }
          return std::to_underlying(ExitCode::Success);
+      }
+
+      // D24 (matrix T078): -f with console output is accepted but means
+      // nothing; saying so beats a flag that appears to have done something.
+      if (context.destination == OutputDestination::Console &&
+          context.allow_overwrite)
+      {
+         std::cerr << "note: '-f' ignored: output goes to the console\n";
       }
 
       if (context.output_path.has_value())

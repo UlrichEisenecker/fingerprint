@@ -348,6 +348,17 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     identity refusal say when a symbolic link is the reason, because "must be different" or "exists"
     alone reads like a false alarm when the paths look unrelated. The distinction `-f` keeps: a
     regular file is an explicit replacement request; a link is a redirection the user did not type.
+- **D24 — Help wins wherever it appears, and ignored options are named** (owner ruling, 2026-12-20;
+    test matrix rows T005–T007 and T078 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). Two parts. *Precedence*:
+    the parser prescans for a help flag, so `fp input.txt -hex -b --help` prints usage instead of dying
+    on the `-hex`/`-b` collision — "help wins immediately" (blueprint §3B) becomes literally true rather
+    than true only when help happens to come first. A known consequence, recorded so nobody re-discovers
+    it as a bug: `-o --help` is a help request, not an output file named `--help`. *Diagnostics*: anything
+    on the line that a help request caused to be ignored is listed on stderr ("note: ignored '…' - help
+    takes precedence"), and `-f` with console output prints its own "ignored" note. The owner's reason
+    for the notes, in the review's words: without them, users form the belief that the superfluous options
+    helped for something. Exit codes and stdout are untouched — the notes go to stderr only, so scripts
+    parsing usage output see no change.
 
 
 ---

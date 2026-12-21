@@ -155,6 +155,18 @@ namespace fingerprint
    [[nodiscard]] CommandContext parse_arguments(int argc, char* argv[]);
 
    /**
+    * @brief True for any of the four help spellings: `-?`, `-h`, `-help`,
+    * `--help`.
+    * @param argument One command-line argument.
+    * @return true when @p argument requests help; false otherwise.
+    *
+    * Public since D24: help wins wherever it appears on the line, and the
+    * note `main()` prints about the arguments a help request caused to be
+    * ignored must recognise the help spellings to leave them out of it.
+    */
+   [[nodiscard]] bool is_help_flag(std::string_view argument);
+
+   /**
     * @brief Builds the usage/help text describing flags, routing and exit
     * codes.
     * @param program_name Program name to show in the synopsis (usually

@@ -253,6 +253,27 @@ TEST_CASE("usage errors are typed, and each names the offending input")
    }
 }
 
+TEST_CASE("the help flag wins wherever it appears and ignores the rest")
+{
+   // D24 / matrix T005-T007: a help request is not pre-empted by a colliding
+   // pair (-hex -b) that a normal parse would throw on — the prescan sees the
+   // help flag first. The stderr note naming the ignored arguments is asserted
+   // by the matrix suite, which drives the real executable.
+   const ParseResult binary_then_help { attempt({ "fp", "-b", "--help" }) };
+   REQUIRE_FALSE(binary_then_help.threw);
+   CHECK(binary_then_help.context.action == Action::ShowHelp);
+
+   const ParseResult output_then_help { attempt(
+      { "fp", "-b", "-o", "existing.bin", "--help" }) };
+   REQUIRE_FALSE(output_then_help.threw);
+   CHECK(output_then_help.context.action == Action::ShowHelp);
+
+   const ParseResult colliding_pair_then_help { attempt(
+      { "fp", "input.txt", "-hex", "-b", "--help" }) };
+   REQUIRE_FALSE(colliding_pair_then_help.threw);
+   CHECK(colliding_pair_then_help.context.action == Action::ShowHelp);
+}
+
 TEST_CASE("usage_string documents the flags and the routing matrix")
 {
    const std::string usage { usage_string("fp") };

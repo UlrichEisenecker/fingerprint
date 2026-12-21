@@ -26,12 +26,6 @@ namespace fingerprint
             ErrorStage::ArgumentParsing, ExitCode::UsageError, message);
       }
 
-      bool is_help_flag(std::string_view argument)
-      {
-         return argument == "-?" || argument == "-h" || argument == "-help" ||
-                argument == "--help";
-      }
-
       /// True when @p extension is @ref kDigestFileSuffix apart from case.
       /// D21 (matrix T052): a plain loop rather than std::equal with a
       /// predicate — the four-iterator overload arrived late in C++23 and the
@@ -119,6 +113,12 @@ namespace fingerprint
 
    } // namespace
 
+   bool is_help_flag(std::string_view argument)
+   {
+      return argument == "-?" || argument == "-h" || argument == "-help" ||
+             argument == "--help";
+   }
+
    std::string program_name(char* argv_zero)
    {
       if (argv_zero == nullptr || std::string_view(argv_zero).empty())
@@ -143,17 +143,27 @@ namespace fingerprint
       bool format_requested { false };
       bool binary_requested { false };
 
+      // D24: help wins wherever it appears. The prescan makes "immediately"
+      // literal — a usage error later on the line (say a -b/-hex collision)
+      // no longer pre-empts the help request. Everything else on the line is
+      // ignored, and run() says so on stderr, because silence would teach
+      // users the options did something. One consequence worth knowing: `-o
+      // --help` is a help request, not an output file named "--help".
+      for (int index { 1 }; index < argc; ++index)
+      {
+         if (argv[index] != nullptr &&
+             is_help_flag(std::string_view(argv[index])))
+         {
+            context.action = Action::ShowHelp;
+            return context;
+         }
+      }
+
       for (int index { 1 }; index < argc; ++index)
       {
          const std::string argument { (argv[index] == nullptr) ?
                                          std::string() :
                                          std::string(argv[index]) };
-
-         if (is_help_flag(argument))
-         {
-            context.action = Action::ShowHelp;
-            return context; // Help wins immediately, per blueprint §3B.
-         }
 
          if (argument == "-o" || argument == "--output")
          {
@@ -249,10 +259,6 @@ namespace fingerprint
          context.input_path = argument;
       }
 
-      if (context.action == Action::ShowHelp)
-      {
-         return context;
-      }
       if (context.input_path.empty())
       {
          throw_usage("no input file given");
