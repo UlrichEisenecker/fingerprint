@@ -122,10 +122,23 @@ namespace
       const char* from_environment { std::getenv("PATH") };
       if (from_environment != nullptr)
       {
+         // The separator is POSIX's ':' and Windows's ';'. Hard-coding ':'
+         // there would split every drive-letter entry at its colon ("C:"
+         // becomes a directory named "C") and the whole scan would degrade
+         // to no candidates — a guard that silently stops checking. Found
+         // by reading the Windows build of the matrix suite (2026-12-21);
+         // no test fires it yet, because every invocation in the suite
+         // carries a separator — the fix keeps the guard honest for bare
+         // names on the platform that now runs the suite.
+#ifdef _WIN32
+         constexpr char kPathSeparator { ';' };
+#else
+         constexpr char kPathSeparator { ':' };
+#endif
          std::string_view remaining { from_environment };
          while (not remaining.empty())
          {
-            const auto separator { remaining.find(':') };
+            const auto separator { remaining.find(kPathSeparator) };
             // POSIX: an empty entry means the current directory.
             const std::filesystem::path directory {
                separator == std::string_view::npos ?
