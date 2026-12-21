@@ -93,36 +93,37 @@ namespace
    }
 
    /// The manual, which belongs to --help and not to a missing argument.
+   /// Owner review, 2026-12-21, sets three rules this text lives by: every
+   /// line fits 80 columns and the whole text a 24-line terminal; no
+   /// internal references (spec section numbers, tool jargon such as
+   /// "find -print0 style") — a reader who did not write the spec gains
+   /// nothing from them; and no exit-code or stream recital (that contract
+   /// lives in docs/SUITE-SPEC.md and in the tests, not in the manual).
    void print_help(std::ostream& out)
    {
       out << std::format(
          "Usage: {} [options] <directory>\n"
          "\n"
-         "Lists files with identical content inside one directory tree, "
+         "Lists files with identical content inside one directory tree,\n"
          "grouped by content.\n"
-         "Nothing is deleted, renamed or moved: the report is for a human to "
-         "decide with.\n"
+         "Read-only: nothing is deleted, renamed or moved.\n"
          "\n"
          "Options:\n"
-         "  --json                     JSON output; the lossless format (§8)\n"
-         "  --null                     NUL-terminated records, paths unescaped "
-         "(find -print0 style)\n"
-         "  --suppress-symlink-report  do not list symlinks (§10 allows only "
-         "an explicit flag)\n"
-         "  --summary                    totals only; no duplicate files are "
-         "listed\n"
-         "  --sort=groupsize|filesize     order rows: most reclaimable first, "
-         "or largest files first\n"
-         "  --head-probe=<bytes>       read at most this much of each "
-         "candidate before hashing it;\n"
-         "                             K/M/G suffixes allowed (default {} "
-         "bytes)\n"
+         "  --json                     JSON output (the full record,\n"
+         "                             machine-readable)\n"
+         "  --null                     records end in NUL bytes instead of\n"
+         "                             newlines; file names unchanged\n"
+         "  --suppress-symlink-report  do not list symbolic links\n"
+         "  --summary                  totals only; no individual files\n"
+         "  --sort=groupsize|filesize  order rows: most reclaimable space\n"
+         "                             first, or largest files first\n"
+         "  --head-probe=<bytes>       read at most this much of each\n"
+         "                             candidate before hashing it; size\n"
+         "                             suffixes K, M, G allowed (K = 1024,\n"
+         "                             M = 1024 K, G = 1024 M bytes;\n"
+         "                             default {} bytes)\n"
          "  -h, --help                 this text\n"
-         "  --version                  the version\n"
-         "\n"
-         "Output goes to stdout; progress and diagnostics to stderr. Exit "
-         "codes: 0 success,\n"
-         "1 usage error, 2 input unreadable, 5 unexpected failure.\n",
+         "  --version                  the version\n",
          kTool,
          fdf::kHeadProbeBytes);
    }
