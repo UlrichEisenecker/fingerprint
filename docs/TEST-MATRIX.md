@@ -109,7 +109,7 @@ that motivated D13 and must stay un-regressed.
 | T074 | `-f -o out input.txt` | readable | absent | 0 | `-f` with nothing to overwrite simply creates it | code |
 | T075 | `-o out input.txt` | readable | dangling symlink | 3 | refused; the message names the destination as a symbolic link — `symlink_status` counts a dangling link as "something is there" | D11 + **ruling** |
 | T076 | `-f -o out input.txt` | readable | dangling symlink | 3 | refused even with `-f`; the message informs that the destination is a symbolic link. `-f` replaces regular files (T073) but never writes *through* a link — live or dangling — because the bytes could land where the user never named | **ruling** (code change required) |
-| T077 | `-o out input.txt` | readable | dir (a real directory sits at `out.sha256`) | 3 | refused — writing to a directory fails | invariant 3 |
+| T077 | `-o out input.txt` | readable | dir (a real directory sits at `out.sha256`) | 3 | refused by the *exists* guard — something is there; the open-failure path is never reached | invariant 3 |
 | T078 | `-f input.txt` | readable | — | 0 | accepted; stderr note that `-f` was ignored because the output goes to the console; digest printed | **ruling** |
 | T079 | `-f -b input.txt` | readable | — | 1 | the D3 rejection still fires — `-f` does not unlock binary-to-console | D3 |
 
@@ -117,13 +117,13 @@ that motivated D13 and must stay un-regressed.
 
 | ID | Invocation | Input | Dest | Exit | Effect | Basis |
 |----|-----------|-------|------|------|--------|-------|
-| T090 | `-o input.txt input.txt` | readable | — | 1 | "input and output paths must be different"; refused before reading | D11 |
-| T091 | `-o ./input.txt input.txt` | readable | — | 1 | same file, different spelling — `weakly_canonical` sees through it | D11 |
+| T090 | `-o in in.sha256` (input already carries the suffix) | `in.sha256` readable | — | 1 | "input and output paths must be different"; refused before reading. Corrected from the draft, whose `-o in.txt input.txt` could never collide — the suffix rule turns the destination into `in.txt.sha256` first |
+| T091 | `-o ./in in.sha256` | `in.sha256` readable | — | 1 | same file, different spelling — `weakly_canonical` sees through it | D11 |
 | T092 | `-o digest digest.sha256` | `digest.sha256` readable | — | 1 | input already carries the suffix; `-o digest` resolves onto the input itself — rejected, **not** silently "re-created" | D11 + D13 |
 | T093 | `-o out input.txt` | readable | absent | 0 | control case: near-miss names are not refused (see T056) | D11 |
 | T094 | output resolves to the running executable | readable | — | 1 | "…is the executable itself" — triggered in the suite via the established mechanism (argv[0] handling); kept here for completeness | D11 |
 | T095 | `-o in.txt input.txt` where `in.txt` is a symlink to `input.txt` | readable | — | 1 | refused; the message states that the paths resolve to the same file via a symbolic link | D11 + **ruling** |
-| T096 | `input.txt input.txt` (no `-o`) | readable | — | 0 | hashing the input to console is always fine — guards are about *writing* | D11 |
+| T096 | `in.txt in.txt` (no `-o`) | readable | — | 1 | the second operand is a usage error ("unexpected extra operand") — the write guards never fire without `-o`, but the line is still rejected as malformed. Corrected from the draft, which wrongly expected success | D11 + code |
 | T097 | `-o out out.sha256` — the input **is** the would-be output | `out.sha256` readable | exists (it is the input) | 1 | guard order: the identity guard fires before the exists-guard, so the exit is 1, not 3, even though `out.sha256` both exists and equals the input; the message names both resolved paths. (The owner's scenario — plain `input.txt` plus an existing `out.sha256` without `-f` — is T071: exit 3, refused) | D11 + code |
 
 ## G. Input states
@@ -135,7 +135,7 @@ that motivated D13 and must stay un-regressed.
 | T112 | `empty.bin` | readable, empty | — | 0 | prints the known empty-content SHA-256 `e3b0c442…` + newline | NIST-adjacent |
 | T113 | `-o out empty.bin` | readable, empty | absent | 0 | `out.sha256` gets the 32 raw bytes of the empty digest | D13 |
 | T114 | `somedir` (a directory) | dir | — | 2 | refused with an explicit message: "input 'somedir' is a directory" — a dedicated pre-check, not a read failure | **ruling** (code change required) |
-| T115 | `wird gelesen.txt` (test harness passes the name as ONE argv element, as any correct caller does) | readable, name with spaces/UTF-8 | absent | 0 | paths are byte sequences end-to-end; `wird gelesen.txt.sha256` created | SUITE-SPEC §8 spirit |
+| T115 | `-hex -o "wird gelesen" "wird gelesen.txt"` (the harness passes each quoted name as ONE argv element, as any correct caller does) | readable, name with spaces/UTF-8 | absent | 0 | paths are byte sequences end-to-end; `wird gelesen.sha256` created (the `-o` value gains the suffix; the input's `.txt` stays). Corrected from the draft, which expected `wird gelesen.txt.sha256` | SUITE-SPEC §8 spirit |
 | T116 | the same name typed unquoted in a shell, so it arrives as two operands | — | — | 1 | "unexpected extra operand" — with an improved message adding the hint that the *shell* needs the name quoted. `fp` cannot enforce quoting (the shell strips it before `fp` runs); nothing is processed or discarded — this is a refusal, not a silent drop | **ruling** (message change) |
 
 ## H. Selected multi-option combinations (coverage, not explosion)
@@ -149,11 +149,11 @@ these are the combinations where two or more rules interact.
 | T131 | `-b -f -o out input.txt` | readable | exists | 0 | binary form (32 bytes) replaces it | D13 + inv. 8 |
 | T132 | `-hex -b -o out input.txt` | readable | absent | 1 | mutual exclusion beats everything, with or without `-o` | code |
 | T133 | `--output out --force --hex input.txt` | readable | exists | 0 | all long forms ≡ T130 | code |
-| T134 | `-f -o out missing.txt` | missing | exists | 3 | exists-guard (3) fires before the input error (2) would | D11 |
-| T135 | `-o out -f input.txt` | readable | exists | 0 | flag order is irrelevant — `-f` may follow `-o` | code |
+| T134 | `-f -o out missing.txt` | missing | exists | 2 | `-f` satisfies the exists-guard, so parsing proceeds and the *input* error surfaces as 2; the no-`-f` ordering (guard before any read, exit 3) is T072. Corrected from the draft, which forgot that `-f` was on the line | D11 + code |
+| T135 | `-hex -o out -f input.txt` | readable | exists | 0 | flag order is irrelevant — `-f` may follow `-o` (the `-hex` makes the written form assertable; `-o` alone writes binary). Invocation corrected from the draft | code |
 | T136 | `-hex -o out input.txt extra` | readable | absent | 1 | the extra operand is a usage error even with valid output options | code |
 | T137 | `-o out.sha256 -hex input.txt` where `out.sha256` exists | readable | exists | 3 | suffix rule + exists-guard: resolved name already suffixed, still refused without `-f` | D13 + inv. 8 |
-| T138 | `-b -o out` | missing | absent | 2 | D3 satisfied (has `-o`), so parsing succeeds; the *input* error then surfaces as 2 | inv. 3 |
+| T138 | `-b -o out missing.txt` | missing | absent | 2 | D3 satisfied (has `-o`) and an operand is present, so parsing succeeds; the *input-file* error then surfaces as 2. Corrected from the draft, whose `-b -o out` had no operand at all — that is a usage error (1), not an I/O error | inv. 3 |
 | T139 | `-o out input.txt` run twice, second with `-f` | readable | exists (from run 1) | 0 | the natural user workflow: create, then refresh | D13 |
 
 ## Rulings of 2026-12-20 (all **?** rows settled)
