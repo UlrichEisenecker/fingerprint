@@ -176,10 +176,14 @@ docs: Doxyfile
 
 # Formatting follows FORMATTING_GUIDELINES.md §11.3; .clang-format is the single source of truth.
 #
-# Version matters, so both targets print it — same reason `docs` prints Doxygen's version. This profile
-# was verified on clang-format 23.1.5; ubuntu-24.04 runners ship only 16.0.6/17.0.6/18.1.3 and macos-15
-# ships neither, so `format-check` is deliberately NOT wired into CI until the version is pinned like
-# DOXYGEN_PIN — otherwise CI and local would disagree about what "formatted" means (finding F7 again).
+# Version matters, so both targets print it — same reason `docs` prints Doxygen's version. Verified on
+# clang-format 23.1.5; since 2026-12-21 this tracks the current Homebrew clang-format (23.1.8) by owner
+# decision — keep up with the tools, no downgrades — and the tree was reformatted with it in a dedicated
+# commit. One visible layout change came with the upgrade: struct members carrying trailing `///<`
+# comments indent deeper than the plain 3-space step. ubuntu-24.04 runners ship only 16.0.6/17.0.6/18.1.3
+# and macos-15 ships neither, so `format-check` is deliberately NOT wired into CI until the version is
+# pinned like DOXYGEN_PIN — otherwise CI and local would disagree about what "formatted" means (finding
+# F7 again).
 FORMAT_SRCS := $(shell git ls-files '*.cpp' '*.hpp')
 
 format:
