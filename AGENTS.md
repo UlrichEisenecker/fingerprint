@@ -22,6 +22,7 @@ sits in one file per subject, listed next.
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | fresh-machine setup, environment gotchas, measured tool-version findings | your build behaves differently from CI's, or you are setting up |
 | [`docs/CI_AND_PAGES.md`](docs/CI_AND_PAGES.md) | the CI matrix, GitHub Pages publishing, reading build results without a token | a run is red, or you want to know what is publicly readable |
 | [`docs/TESTING.md`](docs/TESTING.md) | Catch2 conventions and the shared fixtures | you are adding or changing tests |
+| [`docs/TEST-MATRIX.md`](docs/TEST-MATRIX.md) | the numbered option-behaviour matrix for `fp` — every CLI contract with its owner ruling; the source of `tests/test_cli_matrix.cpp` | you are touching CLI parsing, usage text, or their tests |
 | [`docs/FORMATTING_GUIDELINES.md`](https://github.com/UlrichEisenecker/fingerprint/blob/main/docs/FORMATTING_GUIDELINES.md) | the owner's style profile — absolute URL, it is outside the doc set | the formatter cannot tell you whether a rule holds |
 | [`docs/CPP23-COMPATIBILITY.md`](docs/CPP23-COMPATIBILITY.md) | which C++23 feature works on which compiler, dated | you want to adopt a new standard-library facility |
 | [`docs/TOOLS.md`](docs/TOOLS.md) | the helper scripts and make targets, and when to reach for one | before you type by hand something that is already automated |

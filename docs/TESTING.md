@@ -10,6 +10,11 @@
 Documentation set introduced by [`AGENTS.md`](../AGENTS.md); that file is the index. Moved here from
 `AGENTS.md` on 2026-12-14.
 
+For `fp`'s option behaviour, the contract is the numbered matrix in
+[`TEST-MATRIX.md`](TEST-MATRIX.md): every row is one case of
+`tests/test_cli_matrix.cpp`, and rows carry the owner's ruling that produced
+them.
+
 
 - String matchers: include `catch2/matchers/catch_matchers_string.hpp` with angle brackets, then call
   `Catch::Matchers::ContainsSubstring(...)` — plain `Catch::Contains` no longer exists in v3.
