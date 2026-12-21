@@ -319,6 +319,16 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     proposed in the message: the shell strips quotes before `fp` sees the argument, so `-o "-x"` and
     `-o -x` are indistinguishable to the program, and suggesting quotes would promise a mechanism
     `fp` cannot honour or check. The quoting fact belongs in the documentation, not the error text.
+- **D21 — The "already suffixed?" comparison is case-insensitive, and says so** (owner ruling,
+    2026-12-20; test matrix row T052 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). `digest.SHA256` is
+    recognised as already carrying the suffix and written under exactly the chosen name, with a
+    stderr note naming what was recognised. The owner's first proposal — probe the target filesystem
+    for case sensitivity, rewrite the name to lowercase when it is not — was discussed and set aside:
+    no portable API answers that question (APFS is case-insensitive by default but case-sensitive
+    volumes exist; NTFS is case-preserving and case-insensitive), so any probe would be a platform
+    guess that is wrong somewhere; and silently rewriting the user's chosen name would substitute one
+    surprise for another. The comparison direction the owner accepted keeps the user's name intact on
+    every filesystem and makes the recognition audible instead of silent.
 
 
 ---

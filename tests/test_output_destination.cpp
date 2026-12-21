@@ -66,6 +66,26 @@ TEST_CASE("an -o name that already ends in .sha256 is not doubled")
    CHECK_FALSE(std::filesystem::exists(scratch.file("digest.sha256.sha256")));
 }
 
+TEST_CASE("a suffix spelled in other case is recognised, with a note")
+{
+   // D21 / matrix T052: the "already suffixed?" comparison is
+   // case-insensitive, the chosen name is written as-is, and the stderr
+   // note keeps the recognition from being silent.
+   const TempDir scratch("suffix-case");
+   copy_program(scratch, "fpCase");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpCase -hex -o digest.SHA256 in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status == 0);
+   CHECK(std::filesystem::exists(scratch.file("digest.SHA256")));
+   CHECK_FALSE(std::filesystem::exists(scratch.file("digest.SHA256.sha256")));
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("treating '.SHA256'"));
+}
+
 TEST_CASE("an existing destination file is refused and left untouched")
 {
    const TempDir scratch("clobber-refused");

@@ -7,6 +7,8 @@
  */
 #include "fingerprint/cli.hpp"
 
+#include <cctype>
+#include <cstddef>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -30,6 +32,30 @@ namespace fingerprint
                 argument == "--help";
       }
 
+      /// True when @p extension is @ref kDigestFileSuffix apart from case.
+      /// D21 (matrix T052): a plain loop rather than std::equal with a
+      /// predicate — the four-iterator overload arrived late in C++23 and the
+      /// project's minimum toolchains (GCC 13, clang 18) do not all have it.
+      bool is_digest_suffix_ignoring_case(std::string_view extension)
+      {
+         if (extension.size() != kDigestFileSuffix.size())
+         {
+            return false;
+         }
+         for (std::size_t index { 0 }; index < extension.size(); ++index)
+         {
+            const unsigned char a { static_cast<unsigned char>(
+               extension[index]) };
+            const unsigned char b { static_cast<unsigned char>(
+               kDigestFileSuffix[index]) };
+            if (std::tolower(a) != std::tolower(b))
+            {
+               return false;
+            }
+         }
+         return true;
+      }
+
       /**
        * @brief Appends @ref kDigestFileSuffix unless the name already ends with
        * it.
@@ -45,8 +71,22 @@ namespace fingerprint
        */
       std::string with_digest_suffix(const std::string& path)
       {
-         if (std::filesystem::path(path).extension() == kDigestFileSuffix)
+         const std::string extension {
+            std::filesystem::path(path).extension().string()
+         };
+         // D21 (matrix T052): the "already suffixed?" comparison is
+         // case-insensitive, so `digest.SHA256` is recognised and written
+         // under exactly the name the user chose. There is deliberately no
+         // filesystem case-sensitivity probe — no portable API exists for
+         // one — and the user's name is never rewritten; a stderr note says
+         // what was recognised, so the behaviour is never silent.
+         if (is_digest_suffix_ignoring_case(extension))
          {
+            if (extension != kDigestFileSuffix)
+            {
+               std::cerr << "note: treating '" << extension << "' as an "
+                         << "existing '" << kDigestFileSuffix << "' suffix\n";
+            }
             return path; // Spelled in full already — do not double it.
          }
          return path + std::string(kDigestFileSuffix);
