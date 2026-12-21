@@ -359,6 +359,28 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     for the notes, in the review's words: without them, users form the belief that the superfluous options
     helped for something. Exit codes and stdout are untouched — the notes go to stderr only, so scripts
     parsing usage output see no change.
+- **D25 — Path identity is standard-library-dependent; compare through `resolved_identity()` and split
+  `PATH` on the platform separator** (found and closed 2026-12-21, before any release carried it).
+  The guards of D11/D14/D16 compare `std::filesystem::weakly_canonical()` results. Measured on two
+  toolchains from identical source (2026-12-21): for a **missing** path with no directory component,
+  libstdc++ (GCC 16) returns the relative name untouched (`"in.sha256"` as typed) while libc++ prepends
+  the working directory — so `in.sha256` and `./in.sha256` compared unequal under GCC and matrix row
+  T091 went red on Linux CI (exit 2 from a failed input open instead of the contracted exit 1 refusal).
+  MinGW-w64 reproduces the libstdc++ behaviour (Win-side agent, same day, independently), which pins the
+  cause to the implementation, not the OS. Two consequences, both now in the code:
+  - **Identity comparisons go through `resolved_identity()` in `src/main.cpp`**: `absolute()` first, then
+    `weakly_canonical()`, so both operands enter resolution from the same starting point on every
+    standard library. This is **not** the `absolute()`-only version D11 records as never firing —
+    `weakly_canonical()` still resolves symlinks and still sees the post-suffix destination name. Any new
+    "same file?" check must compare two `resolved_identity()` results, never two bare `weakly_canonical()`
+    calls; the measurement lives in that function's Doxygen block.
+  - **`PATH` is split on the platform separator** (`;` on Windows, `:` elsewhere — Win-side agent,
+    2026-12-21): a hard-coded `:` cuts every drive-letter entry at its own colon, the candidate scan
+    degrades to no candidates, and D16's self-overwrite guard silently stops checking bare invocations.
+    No test fires that defect today because every suite invocation carries a separator; the guard must
+    not keep working by accident. If a Windows CI runner is ever added, a bare-invocation regression row
+    belongs in [`TEST-MATRIX.md`](TEST-MATRIX.md) with it — until then such a test would run on exactly
+    one machine and nothing would notice it rotting.
 
 
 ---
