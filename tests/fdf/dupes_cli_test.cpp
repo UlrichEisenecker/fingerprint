@@ -48,6 +48,15 @@ TEST_CASE("help exits 0 and describes the tool")
    CHECK(result.status == 0);
    CHECK(result.out.find("Usage: fdf-dupes") != std::string::npos);
    CHECK(result.out.find("--json") != std::string::npos);
+
+   // Owner ruling, 2026-12-22: every help spelling `fp` accepts works here
+   // too, and every spelling prints the identical text.
+   for (const char* flag : { "-?", "-h", "-help" })
+   {
+      const auto alt = run(scratch, flag);
+      CHECK(alt.status == 0);
+      CHECK(alt.out == result.out);
+   }
 }
 
 TEST_CASE("a missing directory is a usage error, and says so")

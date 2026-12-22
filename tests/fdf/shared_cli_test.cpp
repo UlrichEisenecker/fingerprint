@@ -60,6 +60,15 @@ TEST_CASE("help exits 0 and asks for two directories")
    CHECK(result.out.find(
             "Usage: fdf-shared [options] <directory-A> <directory-B>") !=
          std::string::npos);
+
+   // Owner ruling, 2026-12-22: every help spelling `fp` accepts works here
+   // too, and every spelling prints the identical text.
+   for (const char* flag : { "-?", "-h", "-help" })
+   {
+      const auto alt = run_both(first, second, flag);
+      CHECK(alt.status == 0);
+      CHECK(alt.out == result.out);
+   }
 }
 
 TEST_CASE("one directory alone is a usage error")
