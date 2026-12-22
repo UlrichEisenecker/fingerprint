@@ -286,8 +286,7 @@ TEST_CASE("usage_string documents the flags and the routing matrix")
                                  "-f, --force",
                                  "-?, -h, -help",
                                  "rejected: binary output needs a file",
-                                 ".sha256",
-                                 "Exit codes" })
+                                 ".sha256" })
    {
       CHECK_THAT(usage, Catch::Matchers::ContainsSubstring(fragment));
    }

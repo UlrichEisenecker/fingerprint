@@ -330,9 +330,11 @@ namespace fingerprint
          "Refused destinations (exit 1): the same file as the input, or this\n";
       usage += "program itself. An existing destination file is refused with "
                "exit 3\n";
-      usage += "unless -f/--force is given.\n\n";
-      usage += "Exit codes: 0 success, 1 usage, 2 input, 3 output, 4 hashing, "
-               "5 unexpected.\n";
+      usage += "unless -f/--force is given.\n";
+      // No exit-code table here (owner, 2026-12-22): the full table with
+      // per-code meanings lives in README.md "Exit codes", and the suite's
+      // help lost its recital to the same ruling (SUITE-SPEC 8.1). A
+      // compressed duplicate of a documented fact is the copy that drifts.
       return usage;
    }
 
