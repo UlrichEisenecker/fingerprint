@@ -43,7 +43,7 @@ caused real errors — and `shellcheck`.
 | `scripts/probe-stdlib.sh` | compile-probes that cannot see RUNTIME behaviour differences | suspecting a standard-library behaviour divergence (the D25 class): compiles one probe with two toolchains, runs both, diffs; `--strict` for a red signal |
 | `scripts/matrix-row.sh` | the grep chain from a red T-number to a runnable repro | every single-row matrix failure; prints the row from both source documents and the Catch2 case to run |
 | `scripts/model-id.sh` | reading the session store for the commit trailer | every commit; enforces the freshness rule, strips the hash component, refuses to invent a reasoning level |
-| `scripts/ci-status.sh` | unauthenticated CI polling | every green/red check; since `57390c5` it also prints the failing step's public `::error::` annotations |
+| `scripts/ci-status.sh` | unauthenticated CI polling | every green/red check; since `57390c5` it also prints the failing step's public `::error::` annotations. Needs `python3` (JSON parsing); it checks for it up front and fails clearly without it — no grep fallback, by rule 1 (2026-12-22) |
 
 Make targets: `all`, `test`, `docs`, `format`, `format-check`, `gates`, `run`, `help`, `clean`.
 

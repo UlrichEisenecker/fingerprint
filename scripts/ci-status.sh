@@ -15,13 +15,26 @@
 # source of truth that would outlive a rename).
 #
 # Exit status: 0 when no check run has failed (including still-running: read the listing),
-# 1 when at least one failed, 69 when the API cannot be reached or the repo is private
-# (an unauthenticated 404 is indistinguishable from "no such repo" — reported, not guessed
-# at). Parsing uses python3, which the project already assumes for JSON work.
+# 1 when at least one failed, 69 when the API cannot be reached, python3 is missing, or
+# the repo is private (an unauthenticated 404 is indistinguishable from "no such repo" —
+# reported, not guessed at).
+#
+# DEPENDENCY: python3, for JSON parsing only. Deliberate, owner-visible decision
+# (2026-12-22, after the Win-side agent reported the script dying on a machine without
+# Python): a curl+grep fallback would parse JSON by pattern and break silently on the
+# first shape change — the wrong-assumption laundering docs/TOOLS.md rule 1 exists to
+# prevent. This script therefore checks for python3 up front and fails with a clear
+# message instead of letting a stub or a parse error masquerade as a CI result.
 
 set -euo pipefail
 
 REF="${1:-$(git rev-parse HEAD)}"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "ci-status: python3 is required for JSON parsing and was not found" >&2
+  echo "           (docs/TOOLS.md records why there is no grep fallback)" >&2
+  exit 69
+fi
 
 cd "$(dirname "$0")/.."
 URL="$(git remote get-url origin 2>/dev/null || true)"
