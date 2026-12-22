@@ -458,8 +458,19 @@ namespace fdf
       {
          return out + summary_lines(report);
       }
-      out += options.roots.empty() ? "category\tdigest\tsize\tpath\n" :
-                                     "category\tdigest\tsize\troot\tpath\n";
+      // Owner ruling, 2026-12-21, on the human-readable text report:
+      // - no digest column (a 64-character hex string wrapped every line in
+      //   an 80-column terminal; the digest stays in --json, the lossless
+      //   format, untouched);
+      // - every row is prefixed with a group marker, alternating "- " and
+      //   "* " per content group — ASCII only, so every platform's terminal
+      //   renders it identically;
+      // - a blank line separates consecutive groups, so each class is its
+      //   own visual block.
+      // Machine modes are exempt: --null (and --json) keep their exact
+      // formats — a marker or a blank line there breaks parsers.
+      out += options.roots.empty() ? "category\tsize\tpath\n" :
+                                     "category\tsize\troot\tpath\n";
 
       const auto root_name = [&options](std::size_t index) -> std::string
       {
@@ -533,12 +544,28 @@ namespace fdf
                           });
       }
 
+      // The marker alternates with the group, so two ADJACENT groups can
+      // never share a symbol: a symbol change is always a group boundary,
+      // and a repeated symbol always the same group — the two cues the owner
+      // asked for (2026-12-21).
+      const Group* previous_group { nullptr };
+      std::size_t group_index { 0 };
       for (const auto& row : rows)
       {
-         out += std::format("{}\t{}\t{}\t",
-                            row.category,
-                            to_hex(row.group->digest),
-                            row.member->size);
+         if (row.group != previous_group)
+         {
+            previous_group = row.group;
+            if (group_index > 0 && not options.null_terminated)
+            {
+               out += "\n"; // the blank line between blocks
+            }
+            ++group_index;
+         }
+         if (not options.null_terminated)
+         {
+            out += (group_index % 2 == 1) ? "- " : "* ";
+         }
+         out += std::format("{}\t{}\t", row.category, row.member->size);
          if (!options.roots.empty())
          {
             out += root_name(row.member->root) + "\t";
@@ -657,18 +684,20 @@ namespace fdf
 
       const char terminator = options.null_terminated ? '\0' : '\n';
       std::string out { header_prefix(options) };
-      // The digest column is always present, matching the other tools so one
-      // parser serves both, and is empty exactly when the file was never hashed
-      // — see OccurrenceRow::digest.
-      out += options.roots.empty() ? "category\tdigest\tsize\tpath\n" :
-                                     "category\tdigest\tsize\troot\tpath\n";
+      // Owner ruling, 2026-12-21: the digest column is omitted from the text
+      // report here too (the JSON renderer above still emits it — the lossless
+      // format is unchanged). NO group marker and no blank lines in this tool:
+      // rows arrive in walk order, not in content-group order —
+      // occurrences_by_side projects the walk, and this tool "reports files,
+      // not groups" — so a marker that claimed a group boundary would be a lie.
+      // When a grouping order exists for this report, the markers belong with
+      // it.
+      out += options.roots.empty() ? "category\tsize\tpath\n" :
+                                     "category\tsize\troot\tpath\n";
       for (const auto& row : view)
       {
-         out += std::format("{}\t{}\t{}\t",
-                            occurrence_name(row.occurrence),
-                            row.content_verified ? to_hex(row.digest) :
-                                                   std::string {},
-                            row.member->size);
+         out += std::format(
+            "{}\t{}\t", occurrence_name(row.occurrence), row.member->size);
          if (!options.roots.empty())
          {
             out += root_label(options, row.member->root) + "\t";

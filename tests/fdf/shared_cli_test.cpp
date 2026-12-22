@@ -110,8 +110,9 @@ TEST_CASE("each side is labelled, in the header and in the rows")
    const auto result = run_both(first, second);
    CHECK(result.out.find("# root=A path=") != std::string::npos);
    CHECK(result.out.find("# root=B path=") != std::string::npos);
-   CHECK(result.out.find("category\tdigest\tsize\troot\tpath\n") !=
-         std::string::npos);
+   // Owner ruling, 2026-12-21: the text report has no digest column; rows
+   // carry the group marker instead (render_test.cpp pins the markers).
+   CHECK(result.out.find("category\tsize\troot\tpath\n") != std::string::npos);
    CHECK(result.out.find("\tA\t") != std::string::npos);
    CHECK(result.out.find("\tB\t") != std::string::npos);
 }

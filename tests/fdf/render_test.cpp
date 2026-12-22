@@ -43,6 +43,24 @@ namespace
       }
       return n;
    }
+
+   /// True when @p text contains a run of at least @p length characters that
+   /// are all lowercase hexadecimal — the shape a digest has in this
+   /// project's output. Used to prove the text report no longer carries one.
+   bool has_hex_run_of(const std::string& text, std::size_t length)
+   {
+      std::size_t run = 0;
+      for (const char c : text)
+      {
+         const bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+         run = hex ? run + 1 : 0;
+         if (run >= length)
+         {
+            return true;
+         }
+      }
+      return false;
+   }
 } // namespace
 
 TEST_CASE("TSV output carries §8's header and one row per file")
@@ -57,21 +75,62 @@ TEST_CASE("TSV output carries §8's header and one row per file")
    CHECK(text.starts_with(
       "# tool=fdf-dupes version=0.2.0 as_of= incomplete=false\n"));
    CHECK(text.find("# empty_files=0\n") != std::string::npos);
-   CHECK(text.find("category\tdigest\tsize\tpath\n") != std::string::npos);
+   CHECK(text.find("category\tsize\tpath\n") != std::string::npos);
 
-   // One row per file, both in the same digest group, with a 64-character
-   // lowercase hex digest.
+   // One row per file, both in the same group. Owner ruling, 2026-12-21: the
+   // text report carries NO digest column (a 64-character hex string wrapped
+   // every line in an 80-column terminal); each row starts with its group
+   // marker, and the first group's marker is "- ".
    const auto rows = count_lines_having(text, '\n') - 3;
    CHECK(rows == 2);
-   CHECK(text.find("duplicate\t") != std::string::npos);
-   const auto digest_start =
-      text.find("duplicate\t") + std::string("duplicate\t").size();
-   const auto digest_field = text.substr(digest_start, 64);
-   CHECK(digest_field.size() == 64);
-   CHECK(std::all_of(
-      digest_field.begin(),
-      digest_field.end(),
-      [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }));
+   CHECK(text.find("- duplicate\t") != std::string::npos);
+   CHECK(text.find("* ") == std::string::npos); // one group, one marker
+   // No digest anywhere in the text report: no run of 32 or more hex
+   // characters survives (a full digest is 64; paths here are short).
+   CHECK(!has_hex_run_of(text, 32));
+}
+
+TEST_CASE("group markers alternate and a blank line separates groups")
+{
+   const fdf::testing::Scratch scratch { "render-markers" };
+   // Two distinct content groups, two copies each (owner ruling, 2026-12-21):
+   // "- " group, blank line, "* " group.
+   scratch.write_bytes("pair1-a.bin", std::string(64, 'a'));
+   scratch.write_bytes("pair1-b.bin", std::string(64, 'a'));
+   scratch.write_bytes("pair2-a.bin", std::string(64, 'b'));
+   scratch.write_bytes("pair2-b.bin", std::string(64, 'b'));
+
+   const auto scan_result = scan_for(scratch);
+   const auto text = fdf::render(scan_result.classified());
+
+   // First group: its marker directly after the column header, no leading
+   // blank line.
+   CHECK(text.find("path\n- duplicate\t") != std::string::npos);
+   // Second group: preceded by a blank line and marked with the other glyph.
+   CHECK(text.find("\n\n* duplicate\t") != std::string::npos);
+   // The reverse never occurs: a "- " group after the first would mean the
+   // alternation broke.
+   CHECK(text.find("\n\n- duplicate\t") == std::string::npos);
+}
+
+TEST_CASE("the null form carries no markers and no blank lines")
+{
+   const fdf::testing::Scratch scratch { "render-null-plain" };
+   scratch.write_bytes("pair1-a.bin", std::string(64, 'a'));
+   scratch.write_bytes("pair1-b.bin", std::string(64, 'a'));
+   scratch.write_bytes("pair2-a.bin", std::string(64, 'b'));
+   scratch.write_bytes("pair2-b.bin", std::string(64, 'b'));
+
+   fdf::RenderOptions options {};
+   options.null_terminated = true;
+   const auto scan_result = scan_for(scratch);
+   const auto text = fdf::render(scan_result.classified(), options);
+
+   // Machine mode stays machine: no glyph, no blank line, NUL terminator.
+   CHECK(text.find("- ") == std::string::npos);
+   CHECK(text.find("* ") == std::string::npos);
+   CHECK(text.find("\n\n") == std::string::npos);
+   CHECK(text.back() == '\0');
 }
 
 TEST_CASE("a path containing a tab or a newline is escaped, not split")
@@ -107,10 +166,12 @@ TEST_CASE("a path containing a tab or a newline is escaped, not split")
    {
       const auto next = text.find('\n', start + 1);
       const auto line = text.substr(start + 1, next - start - 1);
-      if (line.starts_with("duplicate\t"))
+      if (line.starts_with("- duplicate\t"))
       {
          ++data_lines;
-         CHECK(std::count(line.begin(), line.end(), '\t') == 3);
+         // marker+category, size, path — two tabs; the digest column is gone
+         // (owner ruling, 2026-12-21).
+         CHECK(std::count(line.begin(), line.end(), '\t') == 2);
       }
       if (next == std::string::npos)
       {

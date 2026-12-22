@@ -132,6 +132,28 @@ A path that is not valid UTF-8 passes through TSV and `--null` as raw bytes, and
 text. Filenames are byte sequences on every filesystem this suite targets, so this is met in practice
 rather than in theory, and a consumer that decodes JSON as text should expect to see escapes there.
 
+### 8.1 The human-readable text report *(owner ruling, 2026-12-21)*
+
+After using `fdf-shared` on real data (65 561 entries, 1 490 shared classes), the owner ruled that the
+default text report must be readable in an 80-column terminal. Three changes, all confined to the
+**default text form** — `--json` and `--null` keep their exact formats from §8:
+
+1. **No digest column.** A 64-character hex string wrapped every row; the digest identifies content the
+   reader cannot act on by eye. `--json` remains the lossless format and still carries it. (Columns are
+   now `category  size  [root]  path`.)
+2. **Group markers.** Every row of a content group is prefixed `- ` or `* `, alternating per group in
+   output order. Two adjacent groups can never share a glyph, so a symbol change is always a group
+   boundary and a repeated symbol always the same group. ASCII only, so every platform's terminal renders
+   it identically (an earlier ■/● proposal died on ambiguous-width glyphs).
+3. **Blank lines between groups**, so each class is its own visual block.
+
+Scope: `fdf-shared` and `fdf-dupes`, whose reports are emitted in content-group order. **`fdf-diff` keeps
+digest-free columns but gets no markers and no blank lines** — its rows arrive in walk order and the tool
+"reports files, not groups", so a marker claiming a group boundary would be a lie; markers belong to a
+report that is actually grouped. Consequence, accepted by the owner: the default text form is no longer
+pure TSV (marker prefix, blank lines). It remains one row per file with tab-separated fields; `--null`
+and `--json` are the machine interfaces.
+
 ## 9. Exit codes — one policy for all four tools
 
 Existing meanings stay: 0 success, 1 usage error, 2 input unreadable, 3 output unwritable, 4 hashing
