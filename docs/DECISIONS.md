@@ -381,6 +381,11 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     not keep working by accident. If a Windows CI runner is ever added, a bare-invocation regression row
     belongs in [`TEST-MATRIX.md`](TEST-MATRIX.md) with it — until then such a test would run on exactly
     one machine and nothing would notice it rotting.
+  - **One platform-shaped detail, recorded so nobody relies on it:** MinGW-w64's
+    `absolute()` appears to normalise `./up/..` lexically (measured by the Win-side agent,
+    2026-12-22, probe output in the exchange record), whereas macOS libstdc++/libc++ keep the
+    dot segments — D11's "absolute() never fired" failure mode is therefore platform-shaped.
+    No code here depends on either behaviour; `resolved_identity()` is correct on all three.
 
 
 ---

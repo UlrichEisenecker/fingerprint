@@ -61,6 +61,7 @@ cat > "$WORK/probe.cpp" <<'CPP'
 #include <iostream>
 #include <string>
 
+
 namespace fs = std::filesystem;
 
 static void report(const std::string &key, const fs::path &value,
@@ -77,6 +78,10 @@ static void report(const std::string &key, const fs::path &value,
 
 int main()
 {
+    // Unbuffered, so an unexpected abort cannot swallow the cases already
+    // printed (the 2026-12-22 bug made exactly that failure invisible).
+    std::cout.setf(std::ios::unitbuf);
+
     const fs::path cwd { fs::current_path() };
 
     // An existing file, for the cases that need one.
@@ -128,12 +133,18 @@ int main()
         std::cout << "canonical(missing)=throws\n";
     }
 
-    // Symlink resolution of the EXISTING prefix — the property D11 depends on.
-    // The link may already exist: both toolchains' probes run in the same
-    // working directory, so the second one must not skip the case.
+    // Symlink resolution of the EXISTING prefix — the property D11 depends
+    // on. The link may already exist (both toolchains' probes share one
+    // working directory), and on platforms that refuse link creation the
+    // case must SKIP, not die. Bug fixed 2026-12-22 (found by the Win-side
+    // agent on MinGW): the old test `fs::exists(...) || !ignored` was true
+    // even when the link could not be created, because the exists() check
+    // CLEARED the error code — canonical() then threw on a missing path,
+    // terminate() discarded the buffered stdout, and the script compared
+    // zero rows and called it "identical".
     std::error_code ignored;
     fs::create_symlink("exists.txt", cwd / "link.txt", ignored);
-    if (fs::exists(cwd / "link.txt", ignored) || !ignored)
+    if (fs::exists(cwd / "link.txt"))
     {
         report("canonical(link)", fs::canonical("link.txt"), cwd);
     }
