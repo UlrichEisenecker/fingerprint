@@ -281,12 +281,15 @@ not clang-format input, so its examples keep the layout they were written with.
 
 9. **When `bionic/fdf-suite` merges into `main`: align `fp`'s help hint** (owner decision,
    2026-12-16). `fp`'s usage error says `Try 'fp -help' for more information.` while the suite's tools
-   say `--help`. Measured rather than assumed: `fp` already **accepts** all four spellings — `-?`,
-   `-help`, `-h` and `--help` — so no part of the interface has to change, only the wording of the
-   message. The blueprint says it "handles -? and -help immediately", so dropping `-help` would
-   contradict a published requirements document; changing the hint does not. The owner accepted making
-   this retroactively on a released CLI and chose the merge as the moment, so it is deferred rather than
-   dropped — and until then `fp` and the suite legitimately differ here.
+   say `--help`. Measured rather than assumed: `fp` already **accepts** the spellings `-help`, `-h`
+   and `--help` — so no part of the interface has to change, only the wording of the message.
+   (`-?` used to be a fourth spelling; the owner removed it from every tool on 2026-12-22 —
+   zsh expands it as a glob and refuses to run the command; see D26 in `docs/DECISIONS.md`.)
+   The blueprint says it "handles -? and -help immediately": the `-?` half was overridden by the
+   owner (D26), but dropping `-help` would still contradict a published requirements document;
+   changing the hint does not. The owner accepted making this retroactively on a released CLI and
+   chose the merge as the moment, so it is deferred rather than dropped — and until then `fp` and
+   the suite legitimately differ here.
 
 Numbers are deliberately **not** renumbered, so references made before the 2026-12-14 split still
 resolve. Items 3, 5, 7 and 8 are closed; their outcomes live with their subjects rather than here — the

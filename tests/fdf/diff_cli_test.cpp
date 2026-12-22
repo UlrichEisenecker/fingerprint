@@ -82,12 +82,18 @@ TEST_CASE("fdf-diff: help exits 0 and asks for two directories")
 
    // Owner ruling, 2026-12-22: every help spelling `fp` accepts works here
    // too, and every spelling prints the identical text.
-   for (const char* flag : { "-?", "-h", "-help" })
+   for (const char* flag : { "-h", "-help" })
    {
       const auto alt = run_both(first, second, flag);
       CHECK(alt.status == 0);
       CHECK(alt.out == result.out);
    }
+
+   // The same day's second ruling (D26): "-?" is refused everywhere —
+   // zsh expands it as a glob, so the spelling is untypable in practice.
+   const auto rejected = run_both(first, second, "-?");
+   CHECK(rejected.status == 1);
+   CHECK(rejected.err.find("unknown option") != std::string::npos);
 }
 
 TEST_CASE("fdf-diff: the partition reports all three sides")

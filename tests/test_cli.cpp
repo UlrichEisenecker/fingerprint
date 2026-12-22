@@ -208,7 +208,9 @@ TEST_CASE("long-form options behave like their short counterparts")
 
 TEST_CASE("help flags are honoured immediately and successfully")
 {
-   for (const char* flag : { "-?", "-h", "-help", "--help" })
+   // "-?" removed by owner ruling D26 (2026-12-22): zsh expands it as a
+   // glob and refuses to run the command, so the spelling is untypable.
+   for (const char* flag : { "-h", "-help", "--help" })
    {
       const ParseResult result { attempt({ "fp", flag }) };
       REQUIRE_FALSE(result.threw);
@@ -284,7 +286,7 @@ TEST_CASE("usage_string documents the flags and the routing matrix")
                                  "-hex, --hex",
                                  "-b, --binary",
                                  "-f, --force",
-                                 "-?, -h, -help",
+                                 "-h, -help, --help",
                                  "rejected: binary output needs a file",
                                  ".sha256" })
    {

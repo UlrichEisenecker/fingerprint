@@ -386,6 +386,18 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     2026-12-22, probe output in the exchange record), whereas macOS libstdc++/libc++ keep the
     dot segments — D11's "absolute() never fired" failure mode is therefore platform-shaped.
     No code here depends on either behaviour; `resolved_identity()` is correct on all three.
+- **D26 — `-?` is removed from every tool: zsh makes it untypable** (owner ruling, 2026-12-22;
+    matrix row T002 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). Measured in the owner's terminal,
+    not theorised: the default macOS shell is zsh, and zsh expands `?` as a glob — `./fp -?`
+    dies with `zsh: no matches found: -?` before the program ever runs. (Bash passes an
+    unmatched pattern through, which is why the flag survived every test until it met the
+    owner's shell.) A help spelling nobody can type is worse than none, so the owner removed
+    it from `fp` **and** from the three suite tools, on every platform; `-?` is now an
+    ordinary unknown option (exit 1). The blueprint's §3B wording "handles -? and -help
+    immediately" is therefore half-overridden — the same pattern as D12: the owner's word
+    prevails over the historical requirements document, and the override is recorded here
+    so that no agent "restores" the flag on the strength of the blueprint. `-h`, `-help`
+    and `--help` remain everywhere, and the help texts now list exactly those three.
 
 
 ---

@@ -120,7 +120,7 @@ namespace
          "                             suffixes K, M, G allowed (K = 1024,\n"
          "                             M = 1024 K, G = 1024 M bytes;\n"
          "                             default {} bytes)\n"
-         "  -?, -h, -help, --help      this text\n"
+         "  -h, -help, --help          this text\n"
          "  --version                  the version\n",
          kTool,
          fdf::kHeadProbeBytes);
@@ -133,12 +133,11 @@ namespace
       {
          const std::string_view argument { argv[index] };
          // Owner ruling, 2026-12-22: the suite's tools accept exactly the
-         // help-flag spellings `fp` accepts (-?, -h, -help, --help), so the
-         // repository has one help vocabulary. Removing -help from `fp`
-         // instead was the other direction and is blocked: the blueprint
-         // mandates it (AGENTS.md, open task 9).
-         if (argument == "-?" || argument == "-h" || argument == "-help" ||
-             argument == "--help")
+         // help-flag spellings `fp` accepts (-h, -help, --help), so the
+         // repository has one help vocabulary. "-?" is absent everywhere by
+         // the same day's second ruling (D26): zsh expands it as a glob and
+         // refuses to run the command, so the spelling is untypable.
+         if (argument == "-h" || argument == "-help" || argument == "--help")
          {
             options.help = true;
          }

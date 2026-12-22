@@ -115,7 +115,11 @@ namespace
 
       // ---- A: help wins wherever it appears -------------------------------
       table.push_back(make_row('A', "T001", "--help", 0, "Usage"));
-      table.push_back(make_row('A', "T002", "-?", 0, "Usage"));
+      // T002's contract changed by owner ruling (D26, 2026-12-22): "-?" was
+      // removed from every tool — zsh expands the "?" as a glob and refuses
+      // to run the command, so the spelling cannot be typed unquoted.
+      table.push_back(
+         make_row('A', "T002", "-?", 1, "", "unknown option '-?'"));
       table.push_back(make_row('A', "T003", "-h", 0, "Usage"));
       table.push_back(make_row('A', "T004", "-help", 0, "Usage"));
       table.push_back(

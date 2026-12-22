@@ -38,7 +38,7 @@ the affected rows now cite **ruling** and note where a code change is required.
 | ID | Invocation | Input | Dest | Exit | Effect | Basis |
 |----|-----------|-------|------|------|--------|-------|
 | T001 | `--help` | — | — | 0 | usage text on stdout; no files touched | §3B |
-| T002 | `-?` | — | — | 0 | usage text; identical to T001 | §3B |
+| T002 | `-?` | — | — | 1 | stderr names `'-?'` as an unknown option — the flag was **removed** by owner ruling (D26, 2026-12-22): zsh expands `?` as a glob and refuses to run the command, so the spelling is untypable unquoted; do not restore | ruling |
 | T003 | `-h` | — | — | 0 | usage text | §3B |
 | T004 | `-help` | — | — | 0 | usage text | §3B |
 | T005 | `-b --help` | — | — | 0 | usage text on stdout; stderr note that `-b` was ignored — help returns before the D3 routing check, so `-b` never errors | §3B + **ruling** |

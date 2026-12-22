@@ -115,8 +115,11 @@ namespace fingerprint
 
    bool is_help_flag(std::string_view argument)
    {
-      return argument == "-?" || argument == "-h" || argument == "-help" ||
-             argument == "--help";
+      // "-?" is deliberately absent (owner ruling D26, 2026-12-22): zsh —
+      // the default macOS shell — expands "?" as a glob and refuses to run
+      // the command at all, so the spelling is untypable in practice. Do
+      // not restore it on the strength of the blueprint's wording.
+      return argument == "-h" || argument == "-help" || argument == "--help";
    }
 
    std::string program_name(char* argv_zero)
@@ -317,7 +320,7 @@ namespace fingerprint
       usage +=
          "                        without it an existing file is refused.\n";
       usage +=
-         "  -?, -h, -help         Show this help and exit successfully.\n\n";
+         "  -h, -help, --help     Show this help and exit successfully.\n\n";
       usage += "Output routing (default: hex digest on stdout):\n";
       usage += "  <no flags>            hex   -> console\n";
       usage += "  -hex                  hex   -> console\n";
