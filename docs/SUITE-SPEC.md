@@ -74,6 +74,36 @@ Funnel, in order: stat everything → bucket by size → keep sizes with candida
 → probe the head of each remaining file (a few MiB; about one percent of a large file) → full SHA-256
 only for what survives. Never hash first.
 
+### 5.1 Why `--head-probe` exists, and what its values mean *(owner ruling, 2026-12-23: keep)*
+
+The probe is the funnel's **cost filter**. Two files with different first bytes cannot be duplicates,
+so a candidate whose probed head differs from its same-size peers is discarded *before* any full
+SHA-256 runs; only equal heads pay for the full hash. The option therefore tunes one thing — how
+much of each candidate is read before that decision — and nothing else.
+
+**What the values mean.** `K`, `M`, `G` are unit suffixes, not size categories: each multiplies the
+number written before it, on the 1024 basis (`K` = kibibyte = 1024 bytes, `M` = mebibyte,
+`G` = gibibyte), the same convention as `du -h`, `ls -lh` and `find -size`. A bare number is plain
+bytes. So `512K` reads 524 288 bytes per candidate, `4M` the default 4 194 304 bytes (4 MiB), and
+`--head-probe=1` reads one byte. The default is the owner's decision of 2026-12-15
+(`kHeadProbeBytes` in `include/fdf/funnel.hpp` records it).
+
+**When it pays, and when it does not.** The probe pays when many same-size candidates have
+*different* content: every head mismatch skips a full hash of a possibly large file. It is overhead
+when candidates are smaller than the probe — there the head pass reads the whole file and the full
+hash runs regardless — so trees of small files (books, code) gain little, while trees of large
+files (media, images, archives) gain a lot. Block and cluster alignment is **not** a concern: the
+probe is a single sequential read per file, which the filesystem services in whole blocks whatever
+the requested length; an unaligned value costs at most one extra partial block per file.
+
+**The guarantee, and the evidence rule.** The flag may change what a run *costs*, never what it
+*reports* — that is asserted by `tests/fdf/head_probe_test.cpp`, so a wrong value can only make the
+misuser's own run slower, never wrong. On 2026-12-23 the owner considered dropping the option
+entirely and ruled to keep it, on the grounds recorded here and in that test. The evidence that would
+justify changing the default later is a real run's **discrimination ratio** — how many files the
+probe discarded against how many it passed on — which is why the report counts them instead of only
+returning candidates. Read those counts before retuning or removing anything.
+
 Long runs must print progress to stderr (files scanned, bytes read, classes found — roughly every N
 seconds), stamp output with an **as-of** timestamp and elapsed time, and treat the tree as quiescent
 *(owner)* during a run. Interruption or budget exhaustion produces partial output that is unmistakably
