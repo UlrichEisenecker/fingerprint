@@ -115,15 +115,19 @@ namespace
          "  --summary                  totals only; no individual files\n"
          "  --sort=groupsize|filesize  order rows: most reclaimable space\n"
          "                             first, or largest files first\n"
-         "  --head-probe=<bytes>       read at most this much of each\n"
-         "                             candidate before hashing it; size\n"
-         "                             suffixes K, M, G allowed (K = 1024,\n"
-         "                             M = 1024 K, G = 1024 M bytes;\n"
-         "                             default {} bytes)\n"
-         "  -h, -help, --help          this text\n"
-         "  --version                  the version\n",
+         // Owner review, 2026-12-23: the old chained definition read like
+         // three chosen values and forced arithmetic. K, M, G are UNITS
+         // attached to any number; the only chosen value is the default.
+         // Named in MiB per the owner proposal; both numbers computed
+         // from the constant, so neither can go stale.
+         "  --head-probe=<size>        read at most this much of each\n"
+         "                             candidate before hashing it; K, M, G\n"
+         "                             suffixes are KiB, MiB, GiB; 1024-based\n"
+         "                             examples (512K, 4M); bare numbers are\n"
+         "                             bytes; default {} bytes = {} MiB\n",
          kTool,
-         fdf::kHeadProbeBytes);
+         fdf::kHeadProbeBytes,
+         fdf::kHeadProbeBytes / (1024 * 1024));
    }
 
    bool
