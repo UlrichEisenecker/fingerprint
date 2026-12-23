@@ -332,14 +332,14 @@ namespace fingerprint
       // Owner review, 2026-12-23: the old two-sentence recital said twice
       // what the -o/-f entries above already say, and named exit codes the
       // owner had already ruled out of the help (2026-12-22). One sentence,
-      // his wording. The guards themselves are unchanged — this is the
-      // manual, not the contract (README "Exit codes" and
-      // docs/TEST-MATRIX.md own that). Same reasoning as the exit-code
-      // table's removal: a compressed duplicate of a documented fact is the
-      // copy that drifts.
-      usage += "The program itself or the file to be fingerprinted cannot "
-               "be\n";
-      usage += "specified as output files.\n";
+      // the owner's — with the distributive SINGULAR he asked for the same
+      // day: fp has exactly one output, so "an output file", not "output
+      // files". The guards themselves are unchanged — this is the manual,
+      // not the contract (README "Exit codes" and docs/TEST-MATRIX.md own
+      // that). Same reasoning as the exit-code table's removal: a
+      // compressed duplicate of a documented fact is the copy that drifts.
+      usage += "The program itself or the file to be fingerprinted\n";
+      usage += "cannot be specified as an output file.\n";
       return usage;
    }
 
