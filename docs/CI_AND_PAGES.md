@@ -23,6 +23,15 @@ libstdc++ surfaces a new warning, fix forward rather than relaxing `-Werror`.
 includes project headers, so it cannot see the language gate or anything else in `include/`. Finding F6 is
 exactly that case: all `required` features probed fine on GCC 13 while no translation unit could compile.
 
+**A cancelled macOS job is usually GitHub's arm64 runner capacity, not your code.** Measured 2026-12-22 and
+2026-12-23 (three occurrences in three days): the `macOS / Apple clang + libc++` job never started and was
+cancelled with the public annotations "The job was not acquired by Runner of type hosted even after multiple
+attempts" and "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
+times" — `scripts/ci-status.sh` prints exactly these without a token. The Linux job is unaffected (x64
+runners have capacity). Before treating such a cancellation as a regression: read the annotations, remember
+the local `make gates` already ran the same clang++/`-Werror` gates on this arm64 Mac, and re-run the job
+from the Actions UI. Only investigate the code if the annotations say something else.
+
 **Doxygen on Linux CI is pinned to 1.18.0** by `scripts/setup-dev.sh` (apt's 1.9.8 parses Markdown
 differently — finding F7) and cached under `doxygen-1.18.0-linux-<arch>`, so the ~115 MB archive is fetched
 once per key rather than per run. When bumping it, keep `DOXYGEN_PIN`, the note in `Makefile` and F7 aligned.
