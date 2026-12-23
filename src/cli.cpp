@@ -168,6 +168,18 @@ namespace fingerprint
                                          std::string() :
                                          std::string(argv[index]) };
 
+         // Owner request, 2026-12-23: --version, the suite tools' spelling
+         // and semantics — the line goes out from run() and parsing stops
+         // here, so nothing after it on the command line is ever read. The
+         // help pre-scan above stays help-only (D24): --version is NOT
+         // pre-scanned, so a bad option before it still errors first
+         // (matrix section V).
+         if (argument == "--version")
+         {
+            context.action = Action::ShowVersion;
+            return context;
+         }
+
          if (argument == "-o" || argument == "--output")
          {
             if (index + 1 >= argc)
@@ -320,7 +332,8 @@ namespace fingerprint
       usage +=
          "                        without it an existing file is refused.\n";
       usage +=
-         "  -h, -help, --help     Show this help and exit successfully.\n\n";
+         "  -h, -help, --help     Show this help and exit successfully.\n";
+      usage += "  --version              the version\n\n";
       usage += "Output routing (default: hex digest on stdout):\n";
       usage += "  <no flags>            hex   -> console\n";
       usage += "  -hex                  hex   -> console\n";

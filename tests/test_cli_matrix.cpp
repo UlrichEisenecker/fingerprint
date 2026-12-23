@@ -574,6 +574,12 @@ namespace
          table.push_back(std::move(row));
       }
 
+      // ---- V: the version flag (owner request, 2026-12-23) -----------------
+      table.push_back(make_row('V', "T200", "--version", 0, "fp 0.2.2"));
+      table.push_back(make_row('V', "T201", "in.txt --version", 0, "fp 0.2.2"));
+      table.push_back(
+         make_row('V', "T202", "-x --version", 1, "", "unknown option '-x'"));
+
       // ---- P: permission-limited (POSIX only)
       // --------------------------------------
       {
@@ -721,6 +727,11 @@ TEST_CASE("matrix S: symbolic links (skip together where unsupported)")
       SKIP("this platform refuses to create symlinks for this process");
    }
    run_section('S');
+}
+
+TEST_CASE("matrix V: the version flag")
+{
+   run_section('V');
 }
 
 #ifndef _WIN32

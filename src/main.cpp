@@ -34,6 +34,15 @@ namespace
 
    using namespace fingerprint;
 
+   /// The release this build is. Owner request, 2026-12-23: `fp --version`
+   /// prints it, in the suite tools' shape ("<name> <version>", fixed
+   /// product name — the version identifies the product, not the file it was
+   /// invoked as). docs/PROJECT.md says the newest tag is the current
+   /// release and deliberately keeps no version sentence in the docs; this
+   /// constant is the one place the binary states it, and cutting a release
+   /// updates it with the tag. (0.2.2 = tag v0.2.2 as of 2026-12-23.)
+   constexpr std::string_view kVersion { "0.2.2" };
+
    /**
     * @brief Delivers @p digest to the destination and format resolved by the
     * parser.
@@ -328,6 +337,15 @@ namespace
             std::cerr << "note: ignored " << ignored << " - help takes "
                       << "precedence\n";
          }
+         return std::to_underlying(ExitCode::Success);
+      }
+
+      if (context.action == Action::ShowVersion)
+      {
+         // Matrix section V: the line goes out and nothing else happens —
+         // parse_arguments stopped at the flag, so no file is touched.
+         std::cout << "fp " << kVersion << '\n';
+         std::cout.flush();
          return std::to_underlying(ExitCode::Success);
       }
 

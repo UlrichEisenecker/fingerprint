@@ -39,9 +39,12 @@ namespace fingerprint
    /// What @c main() has to do after parsing.
    enum class Action : int
    {
-      Compute,  ///< A complete, valid request.
-      ShowHelp, ///< `-?` / `-help` was requested; print usage and exit
-                ///< successfully.
+      Compute,     ///< A complete, valid request.
+      ShowHelp,    ///< A help flag was requested; print usage and exit
+                   ///< successfully. (`-?` was removed by D26; `-h`, `-help`
+                   ///< and `--help` remain.)
+      ShowVersion, ///< `--version` was requested; print the product name
+                   ///< and its version, and exit successfully.
    };
 
    /**

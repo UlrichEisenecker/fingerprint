@@ -156,6 +156,20 @@ these are the combinations where two or more rules interact.
 | T138 | `-b -o out missing.txt` | missing | absent | 2 | D3 satisfied (has `-o`) and an operand is present, so parsing succeeds; the *input-file* error then surfaces as 2. Corrected from the draft, whose `-b -o out` had no operand at all — that is a usage error (1), not an I/O error | inv. 3 |
 | T139 | `-o out input.txt` run twice, second with `-f` | readable | exists (from run 1) | 0 | the natural user workflow: create, then refresh | D13 |
 
+## V. The version flag (owner request, 2026-12-23)
+
+`--version` adopts the suite tools' spelling and semantics: it prints
+`fp <version>` — a FIXED product name, not the invoked one, because the
+version identifies the product — and parsing stops at the flag. Unlike
+help (D24), it is NOT pre-scanned: the command line is read left to right
+and the first thing encountered wins.
+
+| ID | Invocation | Input | Dest | Exit | Effect | Basis |
+|----|-----------|-------|------|------|--------|-------|
+| T200 | `--version` | — | — | 0 | stdout `fp 0.2.2`; no files touched | owner request |
+| T201 | `in.txt --version` | readable | — | 0 | the version line; the operand before it is consumed, and nothing would follow it anyway | owner request + suite semantics |
+| T202 | `-x --version` | — | — | 1 | stderr names `'-x'` as an unknown option — a bad option BEFORE the flag errors first; only help wins wherever it appears (D24) | owner request |
+
 ## Rulings of 2026-12-20 (all **?** rows settled)
 
 1. **T022** — "no input file" fires first; the code already does this. No change.

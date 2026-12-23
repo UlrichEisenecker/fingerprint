@@ -95,7 +95,9 @@ Usage: fp [options] <input-file>
   -b, --binary          Force the raw 32-byte binary form (requires -o).
   -f, --force           Replace an existing destination file; without it an
                         existing file is refused.
-  -?, -h, -help         Show help and exit successfully.
+  -h, -help, --help     Show help and exit successfully. (`-?` was removed
+                        by owner ruling D26: zsh expands it as a glob.)
+  --version             Print `fp <version>` and exit successfully.
 ```
 
 | Flags            | Format | Destination             | Exit code on success |
