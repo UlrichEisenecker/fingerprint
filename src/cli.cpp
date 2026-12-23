@@ -329,15 +329,17 @@ namespace fingerprint
       usage += "  -hex -o <path>        hex   -> <path>.sha256\n";
       usage +=
          "  -b (without -o)       rejected: binary output needs a file\n\n";
-      usage +=
-         "Refused destinations (exit 1): the same file as the input, or this\n";
-      usage += "program itself. An existing destination file is refused with "
-               "exit 3\n";
-      usage += "unless -f/--force is given.\n";
-      // No exit-code table here (owner, 2026-12-22): the full table with
-      // per-code meanings lives in README.md "Exit codes", and the suite's
-      // help lost its recital to the same ruling (SUITE-SPEC 8.1). A
-      // compressed duplicate of a documented fact is the copy that drifts.
+      // Owner review, 2026-12-23: the old two-sentence recital said twice
+      // what the -o/-f entries above already say, and named exit codes the
+      // owner had already ruled out of the help (2026-12-22). One sentence,
+      // his wording. The guards themselves are unchanged — this is the
+      // manual, not the contract (README "Exit codes" and
+      // docs/TEST-MATRIX.md own that). Same reasoning as the exit-code
+      // table's removal: a compressed duplicate of a documented fact is the
+      // copy that drifts.
+      usage += "The program itself or the file to be fingerprinted cannot "
+               "be\n";
+      usage += "specified as output files.\n";
       return usage;
    }
 
