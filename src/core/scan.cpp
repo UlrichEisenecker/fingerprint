@@ -17,13 +17,18 @@ namespace fdf
       {
          const auto& root = roots[index];
          const WalkReport part = walk(root, options.walk);
-         if (result.walked_.status == WalkStatus::Ok &&
-             part.status != WalkStatus::Ok)
+         if (part.status != WalkStatus::Ok)
          {
-            // The first reason a root was unusable is the one worth reporting;
-            // the others are the same mistake repeated and would only crowd it
-            // out.
-            result.walked_.status = part.status;
+            // Every unusable root is recorded, not just the first (owner,
+            // 2026-12-23): "which root, A, B or both" is the question a user
+            // asks of a refusal, and the tools print one line per failure.
+            // walked_.status keeps its first-reason meaning for ok().
+            result.failures_.push_back(
+               RootFailure { .root = index, .status = part.status });
+            if (result.walked_.status == WalkStatus::Ok)
+            {
+               result.walked_.status = part.status;
+            }
          }
          for (auto entry : part.entries)
          {

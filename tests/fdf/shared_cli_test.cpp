@@ -162,7 +162,11 @@ TEST_CASE("a root that cannot be walked is an input error")
       tool, first.root(), arguments, fdf::testing::captures_for(first));
 
    CHECK(result.status == 2);
-   CHECK(result.err.find("cannot walk") != std::string::npos);
+   // Owner review, 2026-12-23: the refusal must name the bad root — here
+   // B is missing, A walked fine and must NOT be blamed.
+   CHECK(result.err.find("root B") != std::string::npos);
+   CHECK(result.err.find("does not exist") != std::string::npos);
+   CHECK(result.err.find("root A") == std::string::npos);
    static_cast<void>(second);
 }
 

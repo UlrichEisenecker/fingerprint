@@ -186,7 +186,27 @@ TEST_CASE("fdf-diff: an unwalkable root is an input error")
       tool, first.root(), arguments, fdf::testing::captures_for(first));
 
    CHECK(result.status == 2);
-   CHECK(result.err.find("cannot walk") != std::string::npos);
+   // Owner review, 2026-12-23: the refusal names the bad root and spares
+   // the good one.
+   CHECK(result.err.find("root B") != std::string::npos);
+   CHECK(result.err.find("does not exist") != std::string::npos);
+   CHECK(result.err.find("root A") == std::string::npos);
+}
+
+TEST_CASE("fdf-diff: both missing roots are each named")
+{
+   const Scratch cwd { "diff-missing-both" };
+   const auto tool = fdf::testing::tool_path("FDF_DIFF_BIN", "build/fdf-diff");
+   const std::string arguments = fdf::testing::shell_quote("no-such-a") + " " +
+                                 fdf::testing::shell_quote("no-such-b");
+   const auto result = fdf::testing::run_tool(
+      tool, cwd.root(), arguments, fdf::testing::captures_for(cwd));
+
+   CHECK(result.status == 2);
+   CHECK(result.err.find("root A 'no-such-a': does not exist") !=
+         std::string::npos);
+   CHECK(result.err.find("root B 'no-such-b': does not exist") !=
+         std::string::npos);
 }
 
 TEST_CASE("fdf-diff: neither tree is changed")

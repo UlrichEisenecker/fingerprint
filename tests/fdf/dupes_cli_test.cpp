@@ -141,7 +141,7 @@ TEST_CASE("a directory that cannot be walked is an input error")
    const auto result = run(scratch, "nowhere");
 
    CHECK(result.status == 2);
-   CHECK(result.err.find("cannot be walked") != std::string::npos);
+   CHECK(result.err.find("does not exist") != std::string::npos);
 }
 
 TEST_CASE("a tree with no duplicates exits 0 and reports nothing")

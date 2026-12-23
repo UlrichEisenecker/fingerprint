@@ -41,6 +41,19 @@ namespace fdf
          ClassifyOptions classify {};
    };
 
+   /// One root that could not be walked, and why. Owner review, 2026-12-23:
+   /// the tools print one line per failure; "which root, A, B or both" is
+   /// the question a user asks of a refusal.
+   struct RootFailure
+   {
+         std::size_t root {
+            0
+         }; ///< Index into the roots vector the run was given.
+         WalkStatus status {
+            WalkStatus::Ok
+         }; ///< Why that root could not be walked.
+   };
+
    /// A complete run: every root walked, narrowed, classified — and kept alive
    /// together.
    class Scan
@@ -97,10 +110,19 @@ namespace fdf
             return classified_;
          }
 
+         /// Every root that could not be walked, in the order given.
+         ///
+         /// @return The failures; empty exactly when @c ok() is true.
+         [[nodiscard]] const std::vector<RootFailure>& failures() const
+         {
+            return failures_;
+         }
+
       private:
          WalkReport walked_ {};
          FunnelReport funnelled_ {};
          ClassifyReport classified_ {};
+         std::vector<RootFailure> failures_ {};
    };
 
    /**

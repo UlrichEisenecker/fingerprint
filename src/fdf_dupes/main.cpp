@@ -315,8 +315,19 @@ int main(int argc, char* argv[])
 
       if (!scanned.ok())
       {
-         std::cerr << std::format(
-            "{}: '{}' cannot be walked\n", kTool, options.root.string());
+         // Owner review, 2026-12-23: name the reason too, not just the
+         // failure — the same ruling as the two-root tools. One root here,
+         // so at most one line.
+         for (const auto& failure : scanned.failures())
+         {
+            std::cerr << std::format(
+               "{}: '{}': {}\n",
+               kTool,
+               options.root.string(),
+               (failure.status == fdf::WalkStatus::RootMissing) ?
+                  "does not exist" :
+                  "is not a directory");
+         }
          return kExitInput;
       }
 

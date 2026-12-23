@@ -316,10 +316,21 @@ int main(int argc, char* argv[])
 
       if (!scanned.ok())
       {
-         std::cerr << std::format("{}: cannot walk '{}' or '{}'\n",
-                                  kTool,
-                                  options.first.string(),
-                                  options.second.string());
+         // Owner review, 2026-12-23: one line per bad root, naming it and
+         // the reason. The old "cannot walk 'A' or 'B'" left the user to
+         // guess which side failed; "which one, A, B or both" is the whole
+         // question a refusal has to answer.
+         for (const auto& failure : scanned.failures())
+         {
+            std::cerr << std::format(
+               "{}: root {} '{}': {}\n",
+               kTool,
+               (failure.root == 0) ? "A" : "B",
+               (failure.root == 0 ? options.first : options.second).string(),
+               (failure.status == fdf::WalkStatus::RootMissing) ?
+                  "does not exist" :
+                  "is not a directory");
+         }
          return kExitInput;
       }
 
