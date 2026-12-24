@@ -92,8 +92,8 @@ evidence rule; overflow refused). Pinned by `head_probe_test.cpp` and
 
 ## Gaps and open questions
 
-- Gaps G1/G2 (spec §10 counts not printed) apply identically; see the dupes
-  matrix.
+- G1/G2 are closed (2026-12-24): the unreadable-path listing applies to this
+  tool identically — see the dupes matrix for the contract.
 - All four matrix questions (Q1–Q4) were ruled on 2026-12-24 and are
   implemented; the record lives in [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md)
   and D28 in [`DECISIONS.md`](DECISIONS.md). No question is open.

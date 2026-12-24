@@ -90,8 +90,11 @@ namespace fdf
          if (dirc)
          {
             // One denied directory must not abort a five-hour scan (§10): count
-            // it and carry on.
+            // it and carry on. Owner ruling, 2026-12-24: and list it — the
+            // count alone lets a report hide its own gaps.
             ++report.unreadable_directories;
+            report.unreadables.push_back(
+               UnreadablePath { .path = directory, .reason = dirc.message() });
             continue;
          }
 
@@ -154,6 +157,10 @@ namespace fdf
       std::stable_sort(report.entries.begin(),
                        report.entries.end(),
                        [](const Entry& a, const Entry& b)
+                       { return a.path < b.path; });
+      std::stable_sort(report.unreadables.begin(),
+                       report.unreadables.end(),
+                       [](const UnreadablePath& a, const UnreadablePath& b)
                        { return a.path < b.path; });
       return report;
    }

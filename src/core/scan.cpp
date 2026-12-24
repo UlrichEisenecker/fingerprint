@@ -7,6 +7,9 @@
  */
 #include <fdf/scan.hpp>
 
+#include <algorithm>
+#include <utility>
+
 namespace fdf
 {
    Scan Scan::run(const std::vector<std::filesystem::path>& roots,
@@ -40,6 +43,17 @@ namespace fdf
          }
          result.walked_.visited_directories += part.visited_directories;
          result.walked_.unreadable_directories += part.unreadable_directories;
+         // The listed half of the count (owner ruling, 2026-12-24): pooled
+         // with the entries, then re-sorted, so the pooled list keeps the
+         // byte-order determinism §11 asks of every output.
+         for (auto unreadable : part.unreadables)
+         {
+            result.walked_.unreadables.push_back(std::move(unreadable));
+         }
+         std::stable_sort(result.walked_.unreadables.begin(),
+                          result.walked_.unreadables.end(),
+                          [](const UnreadablePath& a, const UnreadablePath& b)
+                          { return a.path < b.path; });
          result.walked_.hidden_entries += part.hidden_entries;
       }
 

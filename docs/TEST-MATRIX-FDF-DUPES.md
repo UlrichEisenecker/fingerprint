@@ -80,8 +80,8 @@ them; a suite-wide change must be checked against all three.
 | DUP-032 | `linkdir` | symlink to a directory | 2 | `'linkdir': is a symbolic link; links are not followed` — the path is named as the link it is; a link reports itself and is never followed, even as the root | spec §10; owner ruling 2026-12-24 (Q3); pinned |
 | DUP-033 | `apipe` | FIFO / socket / device | 2 | `'apipe': is not a directory` | code (measured 2026-12-24) |
 | DUP-034 | `.` | empty tree | 0 | header + `# empty_files=0` + column header, no rows; the stderr counts print zeros | code; spec §8 |
-| DUP-035 | `.` | unreadable subdirectory | 0 | the denied directory is skipped, counted, and the run continues — a denied directory must not kill a five-hour scan | spec §10; **gap G1** — the count is not yet printed anywhere (spec wants stderr **and** header) |
-| DUP-036 | `.` | unreadable file among candidates | 0 | counted in the report's `unreadable` statistic, never fatal | spec §10; **gap G2** — the count is computed but not printed |
+| DUP-035 | `.` | unreadable subdirectory | 0 | the denied directory is skipped and the run continues — a denied directory must not kill a five-hour scan — and it is **listed**: stderr `unreadable directory '<path>': <platform reason>`, plus an `unreadable_directories` array in the JSON record | spec §10; owner ruling 2026-12-24 (list it); pinned. The spec's "and in the header" half stays deferred, under D29 |
+| DUP-036 | `.` | unreadable file among candidates | 0 | counted, never fatal — and **listed**: stderr `unreadable file '<path>': could not be read`, plus an `unreadable_files` array in the JSON record | spec §10; owner ruling 2026-12-24 (list it); pinned |
 
 ## D. Output shaping
 
@@ -126,10 +126,10 @@ them; a suite-wide change must be checked against all three.
 
 ## Gaps and open questions
 
-- **G1 / G2 — spec §10 reporting not yet implemented**: unreadable directories
-  and unreadable files are counted in the core but printed nowhere. This is an
-  implementation gap against the approved spec, not a question for the owner;
-  it needs a code change (and then rows DUP-035/036 tighten).
+- **G1 / G2 are closed** (2026-12-24): unreadable paths are now listed on
+  stderr and carried in the JSON record — rows DUP-035/036 above state the
+  contract. The spec's "and in the header" half remains deferred, recorded
+  under D29 in [`DECISIONS.md`](DECISIONS.md).
 - All four matrix questions (Q1–Q4) were ruled on 2026-12-24 and are
   implemented; the record lives in [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md)
   and D28 in [`DECISIONS.md`](DECISIONS.md). No question is open.

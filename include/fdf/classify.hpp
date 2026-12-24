@@ -70,6 +70,10 @@ namespace fdf
          std::size_t hashed { 0 };
          /// Files that could not be read; counted, never fatal (§10).
          std::size_t unreadable { 0 };
+         /// Every file whose full hash failed, listed beside the count (owner
+         /// ruling, 2026-12-24). The reason is empty: the digest module
+         /// reports failure, not its cause.
+         std::vector<UnreadablePath> unreadables {};
          /// Bytes the full hashes consumed.
          std::uintmax_t bytes_read { 0 };
          /// Confirmed duplicates: at least two distinct files with identical

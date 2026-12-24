@@ -11,6 +11,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#if !defined(_WIN32) && __has_include(<sys/stat.h>) && \
+   __has_include(<unistd.h>)
+#define FDF_TESTS_HAVE_POSIX_PERMISSIONS 1
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 #include <algorithm>
 #include <filesystem>
 #include <string>
@@ -105,6 +112,38 @@ TEST_CASE("an unknown option is a usage error, not a silent success")
    CHECK(result.status == 1);
    CHECK(result.err.find("unknown option") != std::string::npos);
 }
+
+#ifdef FDF_TESTS_HAVE_POSIX_PERMISSIONS
+TEST_CASE("unreadable directories and files are listed, not merely counted")
+{
+   // Owner ruling, 2026-12-24 (G1/G2): a report that hides its own gaps is
+   // the one report an audit tool must not produce, so every unreadable path
+   // gets a stderr line and an entry in the JSON record.
+   if (geteuid() == 0)
+   {
+      SKIP("root ignores permission bits, so nothing would be unreadable");
+   }
+   const fdf::testing::Scratch scratch { "cli-unreadable" };
+   write_pair(scratch, "dup", 'a');
+   scratch.write("denied/inside.bin", 8);
+   scratch.write_bytes("twin-a.bin", std::string(32, 't'));
+   scratch.write_bytes("twin-b.bin", std::string(32, 't'));
+   chmod((scratch.root() / "denied").c_str(), 0);
+   chmod((scratch.root() / "twin-a.bin").c_str(), 0);
+
+   const auto result = run(scratch, "--json .");
+
+   chmod((scratch.root() / "denied").c_str(), 0755);
+   chmod((scratch.root() / "twin-a.bin").c_str(), 0644);
+
+   CHECK(result.status == 0);
+   CHECK(result.err.find("unreadable directory") != std::string::npos);
+   CHECK(result.err.find("unreadable file") != std::string::npos);
+   CHECK(result.out.find("\"unreadable_directories\": [") != std::string::npos);
+   CHECK(result.out.find("denied") != std::string::npos);
+   CHECK(result.out.find("twin-a.bin") != std::string::npos);
+}
+#endif
 
 TEST_CASE("--null next to --json is reported as redundant, in the note and "
           "the manual")

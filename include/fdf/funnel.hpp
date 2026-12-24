@@ -69,6 +69,10 @@ namespace fdf
          std::size_t after_head { 0 };
          /// Files that could not be read; counted, not fatal (§10).
          std::size_t unreadable { 0 };
+         /// Every file whose head could not be read, listed beside the count
+         /// (owner ruling, 2026-12-24). The reason is empty: the digest
+         /// module reports failure, not its cause.
+         std::vector<UnreadablePath> unreadables {};
          /// Bytes the probe actually consumed. This is the figure to compare
          /// against a different window on the same tree, and the one that makes
          /// the 4 MiB choice checkable rather than a matter of taste.

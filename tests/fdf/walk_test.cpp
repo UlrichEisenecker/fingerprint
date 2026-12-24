@@ -246,6 +246,11 @@ TEST_CASE("an unreadable directory is counted, not fatal")
 
    CHECK(report.status == fdf::WalkStatus::Ok);
    CHECK(report.unreadable_directories == 1);
+   // Owner ruling, 2026-12-24: counted AND listed — the count alone lets a
+   // report hide its own gaps.
+   REQUIRE(report.unreadables.size() == 1);
+   CHECK(report.unreadables[0].path == scratch.root() / "denied");
+   CHECK(!report.unreadables[0].reason.empty()); // the platform's own words
    CHECK(report_has(report, "visible.txt"));
 }
 #endif

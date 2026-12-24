@@ -446,6 +446,27 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     `as_of=` and the JSON field is `as_of`; the example's `as-of=` was the outlier. The spec
     bent to the code because the code is consistent across stdout and JSON, and changing the
     code would break anyone already parsing the header.
+- **D29 — Unreadable paths are listed, not merely counted (G1/G2 closed; the spec's header half
+  stays deferred)** (owner ruling, 2026-12-24). Spec §10 required an unreadable directory to be
+  "skip, count, report on stderr and in the header", and unreadable files to be counted — but the
+  suite only counted: `WalkReport::unreadable_directories`, `FunnelReport::unreadable` and
+  `ClassifyReport::unreadable` were incremented and the paths dropped, so a five-hour scan that
+  silently skipped forty denied directories produced a report that **looked complete** — the one
+  failure mode an audit tool must not have. Asked about the gap, the owner ruled the paths
+  themselves should be **listed**. State of play:
+  - Every unreadable directory gets a stderr line `unreadable directory '<path>': <platform
+    reason>`; every unreadable file `unreadable file '<path>': could not be read` (the digest
+    module reports failure, not its cause — the line omits a reason rather than inventing one).
+  - Both lists are sorted by path, so two runs over an unchanged tree stay byte-identical (§11).
+  - Every JSON record — all three tools, plain and `--summary` — carries
+    `unreadable_directories` and `unreadable_files` arrays, present even when empty: a machine
+    reader must see the gaps without scraping stderr.
+  - The core now carries the data (`UnreadablePath` in `walk.hpp`; an `unreadables` vector beside
+    each stage's count), so a later header field needs no re-plumbing.
+  - **The spec's "and in the header" half remains unimplemented and open on purpose:** a new
+    field in the `# tool=…` line changes all three tools' byte-exact headers at once, and the
+    owner chose stderr + JSON when the proposal was put ("almost complete", plus the listing).
+    Until that is revisited, the header still says nothing about gaps.
 
 
 ---

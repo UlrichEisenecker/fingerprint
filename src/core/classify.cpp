@@ -46,7 +46,11 @@ namespace fdf
             const auto hashed = full_digest(member->path);
             if (!hashed.has_value())
             {
-               ++report.unreadable; // counted, never thrown (§10)
+               // Counted, never thrown (§10) — and listed (owner ruling,
+               // 2026-12-24): the same rule as the funnel's, one stage later.
+               ++report.unreadable;
+               report.unreadables.push_back(
+                  UnreadablePath { .path = member->path });
                continue;
             }
             ++report.hashed;

@@ -156,6 +156,27 @@ namespace
       out.push_back('"');
    }
 
+   /// One named JSON array of strings, present even when empty: a consumer
+   /// reading the record should not have to ask whether a key is missing
+   /// because there is nothing or because the field predates it. Used for the
+   /// unreadable-path lists (owner ruling, 2026-12-24).
+   void append_json_string_array(std::string& out,
+                                 std::string_view name,
+                                 const std::vector<std::string>& values)
+   {
+      out += ",\n  \"";
+      out += name;
+      out += "\": [";
+      bool first = true;
+      for (const auto& value : values)
+      {
+         out += first ? "\n    " : ",\n    ";
+         append_json_string(out, value);
+         first = false;
+      }
+      out += values.empty() ? "]" : "\n  ]";
+   }
+
    /// Bytes as a human reads them, so the totals can be checked at a glance.
    std::string human_bytes(std::uintmax_t bytes)
    {
@@ -262,6 +283,13 @@ namespace
       }
       out += ",\n  \"empty_files\": ";
       out += std::to_string(report.empty_files);
+      // Owner ruling, 2026-12-24: the unreadable paths are part of the
+      // record, not just of stderr — a machine reader must be able to see
+      // the gaps without scraping a log.
+      append_json_string_array(
+         out, "unreadable_directories", options.unreadable_directories);
+      append_json_string_array(
+         out, "unreadable_files", options.unreadable_files);
       if (options.summary)
       {
          const Totals totals = totals_of(report);
@@ -629,7 +657,12 @@ namespace fdf
             json += std::to_string(only_first);
             json += ", \"only_second\": ";
             json += std::to_string(only_second);
-            json += ", \"files_listed\": false },\n  \"files\": []\n}\n";
+            json += ", \"files_listed\": false }";
+            append_json_string_array(
+               json, "unreadable_directories", options.unreadable_directories);
+            append_json_string_array(
+               json, "unreadable_files", options.unreadable_files);
+            json += ",\n  \"files\": []\n}\n";
             return json;
          }
          std::string out { header_prefix(options) };
@@ -656,6 +689,12 @@ namespace fdf
          append_json_string(out, options.as_of);
          out += ",\n  \"incomplete\": ";
          out += options.incomplete ? "true" : "false";
+         // Owner ruling, 2026-12-24: same lists as the other renderers —
+         // every JSON record of a run carries its gaps.
+         append_json_string_array(
+            out, "unreadable_directories", options.unreadable_directories);
+         append_json_string_array(
+            out, "unreadable_files", options.unreadable_files);
          out += ",\n  \"files\": [\n";
          for (std::size_t i = 0; i < view.size(); ++i)
          {

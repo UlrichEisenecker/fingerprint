@@ -71,7 +71,12 @@ namespace fdf
             const auto head = head_digest(member->path, options.head_bytes);
             if (!head.has_value())
             {
-               ++report.unreadable; // counted, never thrown (§10)
+               // Counted, never thrown (§10) — and listed (owner ruling,
+               // 2026-12-24): a file the probe could not read is a gap the
+               // report must show, not swallow.
+               ++report.unreadable;
+               report.unreadables.push_back(
+                  UnreadablePath { .path = member->path });
                continue;
             }
             report.bytes_read += head->bytes_read;

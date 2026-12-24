@@ -10,6 +10,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#if !defined(_WIN32) && __has_include(<sys/stat.h>) && \
+   __has_include(<unistd.h>)
+#define FDF_TESTS_HAVE_POSIX_PERMISSIONS 1
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
 #include <algorithm>
 #include <filesystem>
 #include <string>
@@ -170,6 +177,40 @@ TEST_CASE("a root that cannot be walked is an input error")
    CHECK(result.err.find("root A") == std::string::npos);
    static_cast<void>(second);
 }
+
+#ifdef FDF_TESTS_HAVE_POSIX_PERMISSIONS
+TEST_CASE("fdf-shared: an unreadable directory is listed, not merely counted")
+{
+   // Owner ruling, 2026-12-24 (G1/G2); the full story is in the matching
+   // case of dupes_cli_test.cpp.
+   if (geteuid() == 0)
+   {
+      SKIP("root ignores permission bits, so nothing would be unreadable");
+   }
+   const Scratch outer { "shared-unreadable" };
+   outer.write_bytes("a.bin", std::string(8, 'a'));
+   outer.write("denied/inside.bin", 8);
+   const Scratch other { "shared-unreadable-b" };
+   other.write_bytes("a.bin", std::string(8, 'a'));
+   chmod((outer.root() / "denied").c_str(), 0);
+
+   const auto tool =
+      fdf::testing::tool_path("FDF_SHARED_BIN", "build/fdf-shared");
+   const auto result = fdf::testing::run_tool(
+      tool,
+      outer.root(),
+      "--json " + fdf::testing::shell_quote(outer.root().string()) + " " +
+         fdf::testing::shell_quote(other.root().string()),
+      fdf::testing::captures_for(outer));
+
+   chmod((outer.root() / "denied").c_str(), 0755);
+
+   CHECK(result.status == 0);
+   CHECK(result.err.find("unreadable directory") != std::string::npos);
+   CHECK(result.out.find("\"unreadable_directories\": [") != std::string::npos);
+   CHECK(result.out.find("denied") != std::string::npos);
+}
+#endif
 
 TEST_CASE("fdf-shared: --null under --json is reported redundant, and a "
           "symlink root is named as a link")

@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 namespace fdf
@@ -81,6 +82,17 @@ namespace fdf
          }; ///< §10: reporting may only be switched off explicitly.
    };
 
+   /// One path the run could not read, and why (spec §10: skip, count,
+   /// **report**). Owner ruling, 2026-12-24: a skipped path is not merely
+   /// counted — it is listed, because a gap the reader cannot see is the one
+   /// kind a report must not have. The reason is the platform's own words
+   /// where the stage has them, and empty where it does not.
+   struct UnreadablePath
+   {
+         std::filesystem::path path {}; ///< The path that could not be read.
+         std::string reason {};         ///< Platform's words, or empty.
+   };
+
    /// Whether the walk itself could start — distinct from what the walk found.
    enum class WalkStatus
    {
@@ -105,6 +117,10 @@ namespace fdf
          std::size_t unreadable_directories {
             0
          }; ///< Skipped and counted, never fatal (§10).
+         /// Every directory that could not be opened, with the platform's
+         /// reason — the listed half of the count above (owner ruling,
+         /// 2026-12-24), sorted by path so two runs agree byte for byte.
+         std::vector<UnreadablePath> unreadables {};
          std::size_t hidden_entries {
             0
          }; ///< Counted only when they are not included.

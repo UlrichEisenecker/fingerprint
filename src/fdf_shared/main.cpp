@@ -17,6 +17,7 @@
 #include <fdf/roots.hpp>
 #include <fdf/scan.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
@@ -466,11 +467,39 @@ int main(int argc, char* argv[])
       shared.candidates_in = all.candidates_in;
       shared.duplicates = fdf::groups_spanning_roots(all);
 
-      std::cerr << std::format(
-         "{}: scanned {} entries across 2 roots; {} classes touch both\n",
-         kTool,
-         scanned.walked().entries.size(),
-         shared.duplicates.size());
+      // Owner ruling, 2026-12-24 (G1/G2): unreadable paths are listed, not
+      // merely counted — a report that hides its own gaps is the one report
+      // an audit tool must not produce. stderr gets one line per path; the
+      // JSON record gets the same two lists below.
+      std::vector<std::string> unreadable_directories {};
+      for (const auto& unreadable : scanned.walked().unreadables)
+      {
+         std::cerr << std::format("{}: unreadable directory '{}': {}\n",
+                                  kTool,
+                                  unreadable.path.string(),
+                                  unreadable.reason);
+         unreadable_directories.push_back(unreadable.path.string());
+      }
+      std::vector<std::string> unreadable_files {};
+      for (const auto& unreadable : scanned.funnelled().unreadables)
+      {
+         unreadable_files.push_back(unreadable.path.string());
+      }
+      for (const auto& unreadable : scanned.classified().unreadables)
+      {
+         unreadable_files.push_back(unreadable.path.string());
+      }
+      // Sorted and deduplicated: the output must not depend on which stage
+      // happened to see a path first.
+      std::sort(unreadable_files.begin(), unreadable_files.end());
+      unreadable_files.erase(
+         std::unique(unreadable_files.begin(), unreadable_files.end()),
+         unreadable_files.end());
+      for (const auto& file : unreadable_files)
+      {
+         std::cerr << std::format(
+            "{}: unreadable file '{}': could not be read\n", kTool, file);
+      }
 
       fdf::RenderOptions render_options {};
       render_options.format = options.format;
@@ -481,6 +510,8 @@ int main(int argc, char* argv[])
       render_options.head_probe = std::to_string(options.head_probe);
       render_options.sort = options.sort;
       render_options.summary = options.summary;
+      render_options.unreadable_directories = unreadable_directories;
+      render_options.unreadable_files = unreadable_files;
       render_options.roots = { fdf::RootLabel { "A", options.first.string() },
                                fdf::RootLabel { "B",
                                                 options.second.string() } };

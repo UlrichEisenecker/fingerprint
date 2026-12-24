@@ -48,8 +48,12 @@ put new questions, and so the settled ones stay traceable.
   (truncated `--head-probe` value; doubled tool name) were fixed and pinned
   in commit `58e366f`.
 
-## Gaps that are not questions
+## Gaps — all closed
 
-- **G1/G2** (spec §10): unreadable directories and unreadable files are
-  counted in the core but printed nowhere. Implementation work against the
-  approved spec — no decision needed, tracked in the dupes matrix.
+- **G1/G2** (spec §10): unreadable directories and unreadable files were
+  counted in the core but printed nowhere. The owner, asked, ruled that the
+  paths themselves should be **listed**, not merely counted (2026-12-24);
+  implemented the same day under D29 in [`DECISIONS.md`](DECISIONS.md) —
+  stderr lines per path plus `unreadable_directories` / `unreadable_files`
+  arrays in every JSON record. The spec's "and in the header" half remains
+  deferred, recorded under D29.

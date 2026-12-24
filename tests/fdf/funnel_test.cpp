@@ -202,6 +202,9 @@ TEST_CASE("an unreadable file is counted, not fatal")
    chmod((scratch.root() / "denied.txt").c_str(), 0644);
 
    CHECK(report.unreadable == 1);
+   // Owner ruling, 2026-12-24: counted AND listed.
+   REQUIRE(report.unreadables.size() == 1);
+   CHECK(report.unreadables[0].path == scratch.root() / "denied.txt");
    CHECK(report.candidates.size() == 1); // the two readable ones still stand
 }
 #endif

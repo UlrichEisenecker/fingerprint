@@ -112,6 +112,16 @@ namespace fdf
          /// example shows the resulting `root` column and the `# root=…` header
          /// lines.
          std::vector<RootLabel> roots {};
+         /// Paths the run could not read, listed in the JSON record (owner
+         /// ruling, 2026-12-24): a machine reader must see the gaps without
+         /// scraping stderr. The tools fill these from the walk's and the read
+         /// stages' lists; the text forms keep them on stderr, where the
+         /// per-path lines already are.
+         ///
+         /// The directories the walk could not open:
+         std::vector<std::string> unreadable_directories {};
+         /// The files the read stages could not read:
+         std::vector<std::string> unreadable_files {};
    };
 
    /**
