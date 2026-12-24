@@ -193,12 +193,17 @@ namespace
          }
          else if (argument.starts_with("--head-probe="))
          {
-            const auto value = fdf::parse_byte_size(
-               argument.substr(std::string_view("--head-probe=").size()));
+            // The value is named by the prefix's length, never by a
+            // hand-counted offset: the literal 14 this replaces cut the
+            // value's first character out of the error message ('abc' was
+            // reported as 'bc'), measured 2026-12-24.
+            const std::string_view value_text { argument.substr(
+               std::string_view("--head-probe=").size()) };
+            const auto value = fdf::parse_byte_size(value_text);
             if (!value.has_value())
             {
                error = std::format("--head-probe: '{}' is not a byte count",
-                                   argument.substr(14));
+                                   value_text);
                return false;
             }
             options.head_probe = *value;
@@ -243,10 +248,11 @@ namespace
          }
          else
          {
-            error =
-               std::format("{} takes exactly two directories; '{}' is extra",
-                           kTool,
-                           argument);
+            // Without the tool name: the printer already prefixes every
+            // parse error with it, and the doubled name read as a glitch
+            // ("fdf-shared: fdf-shared takes …").
+            error = std::format("takes exactly two directories; '{}' is extra",
+                                argument);
             return false;
          }
       }

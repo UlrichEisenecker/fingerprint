@@ -105,6 +105,26 @@ TEST_CASE("an unknown option is a usage error, not a silent success")
    CHECK(result.err.find("unknown option") != std::string::npos);
 }
 
+TEST_CASE("diagnostic messages name the whole value, and the tool once")
+{
+   // Two message defects fixed 2026-12-24 while building the option matrix:
+   // the --head-probe error was printed from a hand-counted offset that cut
+   // the value's first character ('abc' arrived as 'bc'), and the
+   // extra-operand error carried the tool name the printer already adds.
+   const fdf::testing::Scratch scratch { "cli-messages" };
+   scratch.write_bytes("a.bin", std::string(8, 'a'));
+
+   const auto probe = run(scratch, "--head-probe=abc .");
+   CHECK(probe.status == 1);
+   CHECK(probe.err.find("'abc' is not a byte count") != std::string::npos);
+
+   const auto extra = run(scratch, "a.bin extra.bin");
+   CHECK(extra.status == 1);
+   CHECK(extra.err.find("takes exactly one directory; 'extra.bin' is extra") !=
+         std::string::npos);
+   CHECK(extra.err.find("fdf-dupes: fdf-dupes") == std::string::npos);
+}
+
 TEST_CASE("duplicates inside one tree are reported as TSV")
 {
    const fdf::testing::Scratch scratch { "cli-tsv" };

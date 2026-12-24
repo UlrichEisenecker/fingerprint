@@ -209,6 +209,37 @@ TEST_CASE("fdf-diff: both missing roots are each named")
          std::string::npos);
 }
 
+TEST_CASE("fdf-diff: diagnostic messages name the whole value, and the tool "
+          "once")
+{
+   // The two message defects fixed 2026-12-24 across all three tools; see
+   // the matching case in dupes_cli_test.cpp for the full story.
+   const Scratch outer { "diff-messages" };
+   outer.write_bytes("a.bin", std::string(8, 'a'));
+   const Scratch other { "diff-messages-b" };
+
+   const auto tool = fdf::testing::tool_path("FDF_DIFF_BIN", "build/fdf-diff");
+   const auto probe = fdf::testing::run_tool(
+      tool,
+      outer.root(),
+      "--head-probe=abc " + fdf::testing::shell_quote(outer.root().string()) +
+         " " + fdf::testing::shell_quote(other.root().string()),
+      fdf::testing::captures_for(outer));
+   CHECK(probe.status == 1);
+   CHECK(probe.err.find("'abc' is not a byte count") != std::string::npos);
+
+   const auto extra = fdf::testing::run_tool(
+      tool,
+      outer.root(),
+      fdf::testing::shell_quote(outer.root().string()) + " " +
+         fdf::testing::shell_quote(other.root().string()) + " extra",
+      fdf::testing::captures_for(outer));
+   CHECK(extra.status == 1);
+   CHECK(extra.err.find("takes exactly two directories; 'extra' is extra") !=
+         std::string::npos);
+   CHECK(extra.err.find("fdf-diff: fdf-diff") == std::string::npos);
+}
+
 TEST_CASE("fdf-diff: a root inside the other root is refused")
 {
    // Owner ruling, 2026-12-24: with nested roots every file under the
