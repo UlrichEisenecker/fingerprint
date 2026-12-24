@@ -97,6 +97,81 @@ TEST_CASE("a relative spelling of the inner root is still inside")
          fdf::RootOverlap::SecondInsideFirst);
 }
 
+TEST_CASE("the probe answers Insensitive for a readable file (D30)")
+{
+   // The owner's read-only case-flip probe, exercised directly: on any
+   // filesystem where the flipped name resolves to the same file — which
+   // is every case-insensitive volume, this Mac included — the answer is
+   // Insensitive. Identity numbers settle it where the platform gives
+   // them; size-and-head content comparison is the fallback.
+   const Scratch scratch { "roots-probe" };
+   scratch.write_bytes("Probe.TXT", std::string(64, 'p'));
+
+   CHECK(fdf::probe_case_behaviour(scratch.root()) ==
+         fdf::CaseBehaviour::Insensitive);
+}
+
+TEST_CASE("the probe answers Unknown for a directory with nothing to probe")
+{
+   // No regular file means no case-flipped name to stat: Unknown, never a
+   // guess — the tools turn Unknown into a warning, not a refusal.
+   const Scratch scratch { "roots-probe-empty" };
+
+   CHECK(fdf::probe_case_behaviour(scratch.root()) ==
+         fdf::CaseBehaviour::Unknown);
+}
+
+TEST_CASE("compare_roots needs no probe when the exact verdict is not "
+          "Disjoint")
+{
+   const Scratch first { "roots-compare-a" };
+   const Scratch second { "roots-compare-b" };
+   first.write_bytes("a.bin", std::string(8, 'a'));
+   second.write("inner/x.bin", 8);
+
+   const auto identical = fdf::compare_roots(first.root(), first.root());
+   CHECK(identical.overlap == fdf::RootOverlap::Identical);
+   CHECK(identical.casing == fdf::CaseBehaviour::NotNeeded);
+
+   const auto nested = fdf::compare_roots(first.root(), first.root() / "inner");
+   CHECK(nested.overlap == fdf::RootOverlap::SecondInsideFirst);
+   CHECK(nested.casing == fdf::CaseBehaviour::NotNeeded);
+
+   const auto disjoint = fdf::compare_roots(first.root(), second.root());
+   CHECK(disjoint.overlap == fdf::RootOverlap::Disjoint);
+   CHECK(disjoint.casing == fdf::CaseBehaviour::NotNeeded);
+}
+
+TEST_CASE("case-differing spellings of one directory are refused on any "
+          "platform the flip resolves (D30)")
+{
+   // On macOS the expansion canonicalises the spelling and the exact test
+   // fires; on a lexical-expansion platform the probe fires. Either way the
+   // owner-visible answer is the same refusal. Skipped where the flipped
+   // spelling does not resolve at all (a genuinely case-sensitive volume).
+   const Scratch scratch { "roots-case-variant" };
+   scratch.write_bytes("a.bin", std::string(8, 'a'));
+
+   std::string flipped_text { scratch.root().parent_path().string() + "/" +
+                              scratch.root().filename().string() };
+   for (char& character : flipped_text)
+   {
+      if (character >= 'a' && character <= 'z')
+      {
+         character = static_cast<char>(character - 'a' + 'A');
+      }
+   }
+   const std::filesystem::path flipped { flipped_text };
+   std::error_code ec {};
+   if (!std::filesystem::is_directory(flipped, ec) || ec)
+   {
+      return; // case-sensitive volume or no variant: nothing to pin here
+   }
+
+   const auto comparison = fdf::compare_roots(scratch.root(), flipped);
+   CHECK(comparison.overlap == fdf::RootOverlap::Identical);
+}
+
 TEST_CASE("a symlinked root is seen through the link")
 {
    const Scratch outer { "roots-symlink" };

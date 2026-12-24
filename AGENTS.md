@@ -292,6 +292,15 @@ not clang-format input, so its examples keep the layout they were written with.
    changing the hint does not. The owner accepted making this retroactively on a released CLI and
    chose the merge as the moment, so it is deferred rather than dropped — and until then `fp` and
    the suite legitimately differ here.
+10. **Doubled backslashes in the suite tools' Windows path output** (reported by the Win-side
+    agent through the exchange, 2026-12-24, `ForMac_261224_192201.txt`): the `# root=A path=…`
+    header line and the per-file rows print `C:\\temp\\…` — real doubled bytes, verified by
+    redirecting to a file and reading it outside the shell (the shell's display layer mangles
+    backslashes both ways, so only the file-read check counts). Cosmetic, but the output is
+    byte-exact everywhere else, so it belongs in the same Windows-hygiene pass as the earlier
+    `_setmode` and harness findings. Not reproduced on macOS (no backslashes in its paths);
+    whoever fixes it needs a Windows machine or a careful read of what escapes where — the
+    suspicion to start from is JSON-style escaping reaching the TSV path fields.
 
 Numbers are deliberately **not** renumbered, so references made before the 2026-12-14 split still
 resolve. Items 3, 5, 7 and 8 are closed; their outcomes live with their subjects rather than here — the

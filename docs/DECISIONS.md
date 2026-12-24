@@ -477,6 +477,36 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     field in the `# tool=…` line changes all three tools' byte-exact headers at once, and the
     owner chose stderr + JSON when the proposal was put ("almost complete", plus the listing).
     Until that is revisited, the header still says nothing about gaps.
+- **D30 — The owner's case probe: the overlap guard asks the filesystem, and warns when it cannot
+  answer** (owner ruling, 2026-12-24; measured the same day on both platforms). D27's case-folding
+  question came back from the owner with a direction — **the check wherever it is necessary and
+  possible, a warning wherever it is necessary but not possible** — and a proposal for the check:
+  a read-only probe that needs no write access, unlike the temp-file idea it replaced. The
+  measurement that fixed the scope: on NTFS under MinGW the expansion is **purely lexical**
+  (Win-side agent, ForMac_261224_192201: `weakly_canonical` returns the given spelling verbatim),
+  so `fdf-shared MixedCase mixedcase` really did report one file as a duplicate pair — the gap is
+  real on Windows, while macOS is covered by its canonicalising `realpath()` (D27's correction).
+  The implemented contract:
+  - `compare_roots()` runs the exact comparison first; only when it says `Disjoint` but ASCII-case
+    folding would make the roots equal — or one contain the other — does the filesystem get asked.
+    Zero probes in the normal case.
+  - `probe_case_behaviour()` (the owner's, read-only): up to 100 files under the first root; for
+    the first whose name admits a variant (fully upper-cased when it contains lower case, fully
+    lower-cased otherwise), the variant is stat'ed beside the original. **Same file ⇒
+    Insensitive** (by identity where the platform gives it, by size and 4 KiB of leading bytes
+    otherwise — the owner's content comparison, with the head-only ceiling recorded: two
+    coexisting files would have to share size and head to fool it). **Variant missing (ENOENT) ⇒
+    Sensitive** — a case-insensitive lookup cannot miss a name that provably exists. **Variant
+    answering with a different file ⇒ Sensitive** — both spellings coexist. **Any other refusal,
+    or nothing probeable ⇒ Unknown** — never read as "sensitive".
+  - Insensitive makes the folded verdict stand, so the guard fires exactly as on macOS; Sensitive
+    leaves the exact verdict (the spellings genuinely are different directories); **Unknown makes
+    both two-root tools print a warning** naming the root and saying case-differing directories
+    are treated as distinct. Exit codes unchanged throughout.
+  - Folding is ASCII-only and deliberate: Unicode case rules differ per locale, and a probe must
+    not change its answer with the environment.
+  - Empty files are skipped in the content branch: all empties share their one content, so without
+    identity numbers nothing proves same-or-not.
 
 
 ---

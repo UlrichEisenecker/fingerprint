@@ -389,8 +389,12 @@ int main(int argc, char* argv[])
          !ec;
       if (both_roots_present)
       {
-         const auto overlap =
-            fdf::classify_root_overlap(options.first, options.second);
+         // compare_roots is classify_root_overlap plus the owner's case
+         // probe (D30): where the spellings could differ by case alone, the
+         // filesystem is asked rather than guessed about.
+         const auto comparison =
+            fdf::compare_roots(options.first, options.second);
+         const auto overlap = comparison.overlap;
          if (overlap == fdf::RootOverlap::Identical)
          {
             std::cerr << std::format(
@@ -414,6 +418,19 @@ int main(int argc, char* argv[])
                first_inside ? "B" : "A",
                (first_inside ? options.second : options.first).string());
             return kExitInput;
+         }
+         // Owner ruling, 2026-12-24 (D30): the check wherever it is
+         // necessary and possible, and a warning wherever it is necessary
+         // but not possible. Unknown is the one probe answer that must not
+         // pass in silence.
+         if (comparison.casing == fdf::CaseBehaviour::Unknown)
+         {
+            std::cerr << std::format(
+               "{}: warning: could not determine whether '{}' resolves names "
+               "case-insensitively; directories differing only in case are "
+               "treated as distinct\n",
+               kTool,
+               fdf::expanded_root(options.first).string());
          }
       }
 
