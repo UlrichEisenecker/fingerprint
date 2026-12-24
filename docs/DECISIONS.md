@@ -359,6 +359,11 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     for the notes, in the review's words: without them, users form the belief that the superfluous options
     helped for something. Exit codes and stdout are untouched — the notes go to stderr only, so scripts
     parsing usage output see no change.
+    **Amendment, owner ruling 2026-12-24 (suite matrix question Q1, answer: "Yes!"): D24 now governs the
+    suite tools as well.** `fdf-dupes`, `fdf-shared` and `fdf-diff` prescan for the help spellings and
+    name every word that lost to the request in this decision's wording, verbatim; `--version` is not
+    prescanned, exactly as here (fp matrix §V). The suite's matrices record the rows (DUP-005…007,
+    SHR-005, DIF-005); the implementation landed the same day.
 - **D25 — Path identity is standard-library-dependent; compare through `resolved_identity()` and split
   `PATH` on the platform separator** (found and closed 2026-12-21, before any release carried it).
   The guards of D11/D14/D16 compare `std::filesystem::weakly_canonical()` results. Measured on two
