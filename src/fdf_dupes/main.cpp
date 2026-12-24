@@ -120,6 +120,7 @@ namespace
          "                             machine-readable)\n"
          "  --null                     records end in NUL bytes instead of\n"
          "                             newlines; file names unchanged\n"
+         "                             (redundant with --json)\n"
          "  --suppress-symlink-report  do not list symbolic links\n"
          "  --summary                  totals only; no individual files\n"
          "  --sort=groupsize|filesize  order rows: most reclaimable space\n"
@@ -357,6 +358,16 @@ int main(int argc, char* argv[])
       return kExitSuccess;
    }
 
+   // Owner ruling, 2026-12-24 (Q2): --null next to --json changes nothing —
+   // JSON escapes by rule and has no NUL-terminated mode — and silence
+   // would teach the reader the flag helped. The note goes to stderr only;
+   // exit code and stdout are untouched.
+   if (options.format == fdf::Format::Json && options.null_terminated)
+   {
+      std::cerr << "note: '--null' is redundant with '--json' - the JSON "
+                   "output is not NUL-terminated\n";
+   }
+
    // §9 reserves 5 for an unexpected failure. Catching here means it is
    // reported and counted rather than aborting, which would leave the shell
    // with 134 and a partial report that looks complete.
@@ -372,7 +383,13 @@ int main(int argc, char* argv[])
       {
          // Owner review, 2026-12-23: name the reason too, not just the
          // failure — the same ruling as the two-root tools. One root here,
-         // so at most one line.
+         // so at most one line. Owner ruling, 2026-12-24 (Q3): a link given
+         // as the root is named as a link — "is not a directory" is true
+         // but never tells the user the path was a link, which is the fact
+         // they are missing.
+         const char* reason = (std::filesystem::is_symlink(options.root) ?
+                                  "is a symbolic link; links are not followed" :
+                                  "is not a directory");
          for (const auto& failure : scanned.failures())
          {
             std::cerr << std::format(
@@ -381,7 +398,7 @@ int main(int argc, char* argv[])
                options.root.string(),
                (failure.status == fdf::WalkStatus::RootMissing) ?
                   "does not exist" :
-                  "is not a directory");
+                  reason);
          }
          return kExitInput;
       }

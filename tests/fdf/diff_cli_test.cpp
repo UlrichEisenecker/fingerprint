@@ -13,6 +13,7 @@
 
 #include <filesystem>
 #include <string>
+#include <system_error>
 
 namespace
 {
@@ -207,6 +208,55 @@ TEST_CASE("fdf-diff: both missing roots are each named")
          std::string::npos);
    CHECK(result.err.find("root B 'no-such-b': does not exist") !=
          std::string::npos);
+}
+
+TEST_CASE("fdf-diff: --null under --json is reported redundant, and a "
+          "symlink root is named as a link")
+{
+   // Owner rulings, 2026-12-24 (Q2, Q3); the full story is in the matching
+   // cases of dupes_cli_test.cpp.
+   const Scratch outer { "diff-notes" };
+   outer.write_bytes("a.bin", std::string(8, 'a'));
+   const Scratch other { "diff-notes-b" };
+   const auto tool = fdf::testing::tool_path("FDF_DIFF_BIN", "build/fdf-diff");
+   const auto a = fdf::testing::shell_quote(outer.root().string());
+   const auto b = fdf::testing::shell_quote(other.root().string());
+
+   const auto both = fdf::testing::run_tool(tool,
+                                            outer.root(),
+                                            "--json --null " + a + " " + b,
+                                            fdf::testing::captures_for(outer));
+   CHECK(both.status == 0);
+   CHECK(both.out.starts_with("{"));
+   CHECK(both.err.find("note: '--null' is redundant with '--json'") !=
+         std::string::npos);
+
+   const auto help = fdf::testing::run_tool(
+      tool, outer.root(), "--help", fdf::testing::captures_for(outer));
+   CHECK(help.out.find("redundant with --json") != std::string::npos);
+
+   // Q3: a link given as a root is named as a link, not merely "not a
+   // directory" — the two-root message keeps its root naming. The link
+   // points at the UNRELATED scratch on purpose: a link to root A itself
+   // is the D27 "same directory" refusal, which fires first and is a
+   // different contract (pinned by the D27 cases).
+   const auto link =
+      other.root().parent_path() / (other.root().filename().string() + "-link");
+   std::error_code ec {};
+   std::filesystem::create_directory_symlink(other.root(), link);
+   if (!ec)
+   {
+      const auto linked = fdf::testing::run_tool(
+         tool,
+         outer.root(),
+         a + " " + fdf::testing::shell_quote(link.string()),
+         fdf::testing::captures_for(outer));
+      CHECK(linked.status == 2);
+      CHECK(linked.err.find("root B") != std::string::npos);
+      CHECK(linked.err.find("is a symbolic link; links are not followed") !=
+            std::string::npos);
+      std::filesystem::remove(link, ec);
+   }
 }
 
 TEST_CASE("fdf-diff: help wins wherever it appears, and the ignored words "

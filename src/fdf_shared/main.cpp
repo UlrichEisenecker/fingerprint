@@ -118,6 +118,7 @@ namespace
          "                             machine-readable)\n"
          "  --null                     records end in NUL bytes instead of\n"
          "                             newlines; file names unchanged\n"
+         "                             (redundant with --json)\n"
          "  --suppress-symlink-report  do not list symbolic links\n"
          "  --summary                  totals only; no individual files\n"
          "  --sort=groupsize|filesize  order rows: most reclaimable space\n"
@@ -358,6 +359,16 @@ int main(int argc, char* argv[])
       return kExitSuccess;
    }
 
+   // Owner ruling, 2026-12-24 (Q2): --null next to --json changes nothing —
+   // JSON escapes by rule and has no NUL-terminated mode — and silence
+   // would teach the reader the flag helped. The note goes to stderr only;
+   // exit code and stdout are untouched.
+   if (options.format == fdf::Format::Json && options.null_terminated)
+   {
+      std::cerr << "note: '--null' is redundant with '--json' - the JSON "
+                   "output is not NUL-terminated\n";
+   }
+
    // §9 reserves 5 for an unexpected failure. Catching here means it is
    // reported and counted rather than aborting, which would leave the shell
    // with 134 and a partial report that looks complete.
@@ -421,16 +432,25 @@ int main(int argc, char* argv[])
          // the reason. The old "cannot walk 'A' or 'B'" left the user to
          // guess which side failed; "which one, A, B or both" is the whole
          // question a refusal has to answer.
+         // Owner ruling, 2026-12-24 (Q3): a link given as a root is named
+         // as a link — "is not a directory" is true but never tells the
+         // user the path was a link, which is the fact they are missing.
          for (const auto& failure : scanned.failures())
          {
+            const auto& bad =
+               (failure.root == 0) ? options.first : options.second;
+            const char* reason =
+               (std::filesystem::is_symlink(bad) ?
+                   "is a symbolic link; links are not followed" :
+                   "is not a directory");
             std::cerr << std::format(
                "{}: root {} '{}': {}\n",
                kTool,
                (failure.root == 0) ? "A" : "B",
-               (failure.root == 0 ? options.first : options.second).string(),
+               bad.string(),
                (failure.status == fdf::WalkStatus::RootMissing) ?
                   "does not exist" :
-                  "is not a directory");
+                  reason);
          }
          return kExitInput;
       }

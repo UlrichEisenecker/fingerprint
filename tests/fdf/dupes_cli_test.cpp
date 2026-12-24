@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace
@@ -103,6 +104,61 @@ TEST_CASE("an unknown option is a usage error, not a silent success")
 
    CHECK(result.status == 1);
    CHECK(result.err.find("unknown option") != std::string::npos);
+}
+
+TEST_CASE("--null next to --json is reported as redundant, in the note and "
+          "the manual")
+{
+   // Owner ruling, 2026-12-24 (Q2): the flag changes nothing under JSON,
+   // and silence would teach the reader it helped — so the manual says it
+   // is redundant and the run says so on stderr.
+   const fdf::testing::Scratch scratch { "cli-null-json" };
+   write_pair(scratch, "dup", 'a');
+
+   const auto both = run(scratch, "--json --null .");
+   CHECK(both.status == 0);
+   CHECK(both.out.starts_with("{"));
+   CHECK(both.err.find("note: '--null' is redundant with '--json'") !=
+         std::string::npos);
+
+   // The order of the two flags must not matter.
+   const auto reversed = run(scratch, "--null --json .");
+   CHECK(reversed.status == 0);
+   CHECK(reversed.err.find("note: '--null' is redundant with '--json'") !=
+         std::string::npos);
+
+   // --null alone is not redundant, and says nothing.
+   const auto alone = run(scratch, "--null .");
+   CHECK(alone.status == 0);
+   CHECK(alone.err.find("redundant") == std::string::npos);
+
+   // And the manual carries the owner's requested disclosure.
+   const auto help = run(scratch, "--help");
+   CHECK(help.out.find("redundant with --json") != std::string::npos);
+}
+
+TEST_CASE("a symlink given as the root is named as a link")
+{
+   // Owner ruling, 2026-12-24 (Q3): "is not a directory" is true but never
+   // tells the user the path was a link — the fact they are missing.
+   const fdf::testing::Scratch scratch { "cli-symlink-root" };
+   const auto link = scratch.root().parent_path() /
+                     (scratch.root().filename().string() + "-link");
+   std::error_code ec {};
+   std::filesystem::create_directory_symlink(scratch.root(), link);
+   if (ec)
+   {
+      // Symlink creation needs a privilege this process may not have
+      // (Windows without developer mode); skip rather than fail.
+      return;
+   }
+
+   const auto result = run(scratch, fdf::testing::shell_quote(link.string()));
+   CHECK(result.status == 2);
+   CHECK(result.err.find("is a symbolic link; links are not followed") !=
+         std::string::npos);
+   CHECK(result.err.find("is not a directory") == std::string::npos);
+   std::filesystem::remove(link, ec);
 }
 
 TEST_CASE("help wins wherever it appears, and the ignored words are named")

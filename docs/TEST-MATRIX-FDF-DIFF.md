@@ -63,7 +63,7 @@ handled. All pinned (`diff_cli_test.cpp`, `roots_test.cpp`).
 | DIF-040 | *(default)* | any files | 0 | TSV: `# tool=… as_of=… incomplete=false head_probe=…`, one `# root=…` line per side, then `category⇥size⇥root⇥path` rows in **walk order**; categories `only-first` / `both` / `only-second`; **no digest column, no group markers, no blank lines** — the rows are files, not groups, and a marker claiming a group boundary would be a lie | ruling 2026-12-21 (spec §8.1 scope); pinned |
 | DIF-041 | `--json` | any files | 0 | JSON with `roots`, per-row `side`, `content_verified`, and `digest` **only where verified** — an unverified row's field is empty rather than filled with something that looks like a digest | spec §8; classify.hpp; pinned |
 | DIF-042 | `--null` | any files | 0 | NUL-terminated records; (no markers exist to suppress) | spec §8; pinned |
-| DIF-043 | `--json --null` | any files | 0 | JSON; `--null` silently ignored | code; **?** Q2 |
+| DIF-043 | `--json --null` (either order) | any files | 0 | JSON; stderr says `--null` is redundant with `--json`; the manual lists it as such | owner ruling 2026-12-24 (Q2); pinned |
 | DIF-044 | `--json --json` | any files | 0 | accepted; repeats ignored | fp T036 analogy |
 | DIF-045 | `--summary` | any files | 0 | `# summary: files=N both=B only_first=F only_second=S` plus the explicit "no files are listed in this mode" line; no rows | code (render.cpp); pinned |
 | DIF-046 | `--summary --json` | any files | 0 | JSON with a `summary` object (the four counts) | code |
@@ -94,9 +94,9 @@ evidence rule; overflow refused). Pinned by `head_probe_test.cpp` and
 
 - Gaps G1/G2 (spec §10 counts not printed) apply identically; see the dupes
   matrix.
-- **Q2** applies (row DIF-043); **Q3, Q4** are suite-wide — all in
-  [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md). Q1 was ruled on
-  2026-12-24 and implemented (row DIF-005).
+- All four matrix questions (Q1–Q4) were ruled on 2026-12-24 and are
+  implemented; the record lives in [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md)
+  and D28 in [`DECISIONS.md`](DECISIONS.md). No question is open.
 
 ## What already pins these rows
 

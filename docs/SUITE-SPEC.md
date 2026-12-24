@@ -140,7 +140,7 @@ Default **TSV** = tab-separated values, *long* form: one line per file, grouped 
 set of names is simply all lines sharing that key and no field ever needs an embedded separator.
 
 ```
-# tool=fdf-dupes version=0.2.0 as-of=2026-12-07T14:03:11+01:00 incomplete=false
+# tool=fdf-dupes version=0.2.0 as_of=2026-12-07T14:03:11+01:00 incomplete=false
 # root=A path=/Volumes/Data
 digest	size	root	path
 3f9a…c1	1048576	A	dir1/a

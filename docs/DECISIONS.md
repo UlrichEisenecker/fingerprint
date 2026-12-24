@@ -426,6 +426,26 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
   exact, so on case-insensitive filesystems (macOS's default APFS, NTFS) two spellings
   of one name — `Data` and `data` as the two roots — are not detected as the same
   directory.
+- **D28 — The suite's matrix questions Q2–Q4: a redundancy note, a named link, and the spec's key
+  corrected** (owner rulings, 2026-12-24; the questions and their wording live in
+  [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md), the ruled behaviour in the three matrices).
+  Three small CLI contracts, ruled together after the option matrices had surfaced them:
+  - **`--null` with `--json` is reported as redundant, in the run and in the manual.** The two
+    flags together produced JSON with `--null` silently dropped; silence would teach the reader
+    the flag helped (the same reason D24 names ignored options). Now, in either order, stderr
+    carries `note: '--null' is redundant with '--json' - the JSON output is not NUL-terminated`,
+    and every tool's `--help` lists `--null` as "(redundant with --json)". Exit code and stdout
+    are untouched.
+  - **A symlink given as a root is named as a link.** `is not a directory` was true but never
+    told the user the path was a link — the fact they were missing. The three tools now say
+    `is a symbolic link; links are not followed` (the two-root tools keep their `root A/B`
+    naming); a plain file keeps `is not a directory`. Interaction worth knowing: a link that
+    resolves **into the other root or to it** is still the D27 overlap refusal, which fires
+    first — D27 compares expanded paths, so the link case it catches never reaches this message.
+  - **Spec §8's example header now reads `as_of=`**, matching the code: all three tools print
+    `as_of=` and the JSON field is `as_of`; the example's `as-of=` was the outlier. The spec
+    bent to the code because the code is consistent across stdout and JSON, and changing the
+    code would break anyone already parsing the header.
 
 
 ---

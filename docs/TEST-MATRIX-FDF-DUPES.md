@@ -77,7 +77,7 @@ them; a suite-wide change must be checked against all three.
 |----|-----------|------|------|--------|-------|
 | DUP-030 | `nowhere` | absent | 2 | `'nowhere': does not exist` — the path is named; one root, so one line | owner review 2026-12-23 (9c98df1); pinned |
 | DUP-031 | `afile` | regular file | 2 | `'afile': is not a directory` | code; pinned |
-| DUP-032 | `linkdir` | symlink to a directory | 2 | `'linkdir': is not a directory` — a link reports itself and is never followed, even as the root | spec §10; **?** Q3 — a message naming the link would be kinder |
+| DUP-032 | `linkdir` | symlink to a directory | 2 | `'linkdir': is a symbolic link; links are not followed` — the path is named as the link it is; a link reports itself and is never followed, even as the root | spec §10; owner ruling 2026-12-24 (Q3); pinned |
 | DUP-033 | `apipe` | FIFO / socket / device | 2 | `'apipe': is not a directory` | code (measured 2026-12-24) |
 | DUP-034 | `.` | empty tree | 0 | header + `# empty_files=0` + column header, no rows; the stderr counts print zeros | code; spec §8 |
 | DUP-035 | `.` | unreadable subdirectory | 0 | the denied directory is skipped, counted, and the run continues — a denied directory must not kill a five-hour scan | spec §10; **gap G1** — the count is not yet printed anywhere (spec wants stderr **and** header) |
@@ -90,7 +90,7 @@ them; a suite-wide change must be checked against all three.
 | DUP-040 | *(default)* | duplicates present | 0 | TSV: `# tool=… version=… as_of=… incomplete=false head_probe=…`, `# empty_files=N`, then `category⇥size⇥path` rows; **no digest column**; rows prefixed `- ` / `* ` alternating per group; blank line between groups | ruling 2026-12-21 (spec §8.1); pinned |
 | DUP-041 | `--json` | duplicates present | 0 | JSON object: the full record including digests, `groups` array; no markers — machine format | spec §8; pinned |
 | DUP-042 | `--null` | duplicates present | 0 | records end in NUL instead of newline; **no** markers, **no** blank lines — machine format; file names byte-exact | spec §8; pinned |
-| DUP-043 | `--json --null` | duplicates present | 0 | JSON is produced; `--null` is **silently ignored** — the two formats are exclusive and the second loses without a word | code (measured); **?** Q2 — `fp` D24's principle: ignored options are named on stderr |
+| DUP-043 | `--json --null` (either order) | duplicates present | 0 | JSON is produced; stderr says `note: '--null' is redundant with '--json' - the JSON output is not NUL-terminated`; the manual lists `--null` as "(redundant with --json)" | owner ruling 2026-12-24 (Q2); pinned |
 | DUP-044 | `--json --json` | duplicates present | 0 | accepted; a repeated flag is ignored beyond its first occurrence | fp T036/T037 analogy (decided 2026-12-24) |
 | DUP-045 | `--summary` | duplicates present | 0 | header + `# empty_files=N` + three `# summary:` lines (numbers, human-readable sizes, and the explicit statement that no file is listed); no rows | spec/render; pinned by `summary_cli_test.cpp` |
 | DUP-046 | `--summary --json` | duplicates present | 0 | JSON with a `summary` object (`files_listed: false`) and `"groups": []` | code (render.cpp) |
@@ -130,9 +130,9 @@ them; a suite-wide change must be checked against all three.
   and unreadable files are counted in the core but printed nowhere. This is an
   implementation gap against the approved spec, not a question for the owner;
   it needs a code change (and then rows DUP-035/036 tighten).
-- **Q2–Q4** live in [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md);
-  Q1 (help precedence) was ruled on 2026-12-24 and is implemented — rows
-  DUP-005…007 above record the outcome.
+- All four matrix questions (Q1–Q4) were ruled on 2026-12-24 and are
+  implemented; the record lives in [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md)
+  and D28 in [`DECISIONS.md`](DECISIONS.md). No question is open.
 
 ## What already pins these rows
 

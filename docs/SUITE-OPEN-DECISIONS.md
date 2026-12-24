@@ -1,39 +1,45 @@
 <!-- Provenance: created by locally executed LLMs, instructed and orchestrated by
      Ulrich Eisenecker. Open questions raised while building the suite's
-     option-behaviour matrices. Each row is one decision for the owner; the
-     matrix rows marked **?** point here. Settled questions move into the
-     matrix's Basis column (and, when they change behaviour, the decision log)
-     and are deleted from this file. -->
+     option-behaviour matrices. Each row was one decision for the owner; the
+     matrix rows marked **?** pointed here. Settled questions keep their number
+     and move into the list beneath, with the outcome; the matrices carry the
+     ruled behaviour in their Basis columns. -->
 
-# Suite open decisions — awaiting owner ruling
+# Suite open decisions — none open
 
 Raised 2026-12-24 while enumerating the CLI surface of `fdf-dupes`,
 `fdf-shared` and `fdf-diff` (the matrices:
-[`TEST-MATRIX-FDF-DUPES.md`](TEST-MATRIX-FDF-DUPES.md) and siblings). Q1 was
-ruled the same day ("Yes!") and implemented; the empty-operand and `-`
-behaviours were settled by analogy and implemented as well. Everything below
-is genuinely open and **not** implemented. Question numbers are stable: a
-settled question keeps its number and moves to the list beneath.
+[`TEST-MATRIX-FDF-DUPES.md`](TEST-MATRIX-FDF-DUPES.md) and siblings). All
+four questions were ruled on 2026-12-24 and implemented the same day; two
+operand behaviours were settled earlier by analogy from `fp`. **No question
+is open** — this file now exists so a future matrix pass has somewhere to
+put new questions, and so the settled ones stay traceable.
 
-## The questions
+## Settled (all 2026-12-24; behaviour changes recorded under D28 in
+## [`DECISIONS.md`](DECISIONS.md))
 
-| # | Question | Current behaviour (measured 2026-12-24) | `fp` precedent | Recommendation |
-|---|----------|------------------------------------------|----------------|----------------|
-| Q2 | **Is `--null` silently ignored under `--json`?** | `--json --null` produces JSON; `--null` has no effect and no word is spoken. | D24's diagnostics half: any option that ends up ignored is named on stderr, so nobody believes it helped. | **Name it on stderr** ("note: ignored '--null' — JSON output is not NUL-terminated"), exit code unchanged. An error would be harsher than `fp`'s precedent for the same shape. |
-| Q3 | **Should a symlink given as the root say so?** | `fdf-dupes linkdir` (a link to a directory) exits 2 with `'linkdir': is not a directory` — true, but it does not tell the user the path was a link. | No `fp` precedent (single input file, no link-as-input case). | **Optional, low priority.** Either keep the current message (a link is genuinely "not a directory" to a tool that never follows links, spec §10) or add the distinction ("is a symbolic link; links are not followed"). Your call; both are defensible. |
-| Q4 | **Header key `as_of=` or the spec's `as-of=`?** | All three tools print `# tool=… version=… as_of=…`; the JSON field is also `as_of`. Spec §8's example writes `as-of=`. | — | **Amend the spec example to `as_of=`** — the code is consistent across stdout and JSON, and the underscore matches the JSON field name; changing the code would break anyone already parsing the header. |
-
-## Already settled (no action needed)
-
-- **Q1 — help precedence: ruled 2026-12-24 ("Yes!").** `fp`'s D24 adopted
-  suite-wide: the parsers prescan for a help spelling, so help wins wherever
-  it appears, and every word that lost to it is named on stderr in fp's
-  wording verbatim (`note: ignored '…' - help takes precedence`). `--version`
-  is not prescanned, so it loses to help and is named as ignored. Implemented
-  in all three parsers, pinned by each tool's "help wins wherever it appears"
-  test case; matrix rows DUP-005…007, SHR-005, DIF-005 record the outcome.
-- Empty operand and `-`: adopted from `fp` T014/T015 on 2026-12-24
-  (commit `19b4a24`), pinned in all three tools' CLI tests.
+- **Q1 — help precedence: ruled "Yes!".** `fp`'s D24 adopted suite-wide: the
+  parsers prescan for a help spelling, so help wins wherever it appears, and
+  every word that lost to it is named on stderr in fp's wording verbatim
+  (`note: ignored '…' - help takes precedence`). `--version` is not
+  prescanned, so it loses to help and is named as ignored. Matrix rows
+  DUP-005…007, SHR-005, DIF-005.
+- **Q2 — `--null` under `--json`: ruled — inform the user, in the help too.**
+  With both flags (either order) the run says on stderr:
+  `note: '--null' is redundant with '--json' - the JSON output is not
+  NUL-terminated`; exit code and stdout are untouched. The manual's `--null`
+  entry now reads "(redundant with --json)" in all three tools. Matrix rows
+  DUP-043, SHR-043, DIF-043.
+- **Q3 — symlink as root: ruled — tell the user the path was a link.**
+  `fdf-dupes linkdir` now says `'linkdir': is a symbolic link; links are not
+  followed` (the two-root tools keep their `root A/B` naming); a plain file
+  still says "is not a directory". Matrix row DUP-032.
+- **Q4 — header key: ruled "yes" — the spec bends to the code.** Spec §8's
+  example now writes `as_of=`, matching all three tools' headers and the
+  JSON field name.
+- Empty operand and `-` (pre-Q-numbering, settled by analogy): adopted from
+  `fp` T014/T015 (commit `19b4a24`) — `unexpected empty operand` and
+  `standard input is not supported`, exit 1.
 - Repeated identical flags (`--json --json`): ignored beyond the first, per
   `fp` T036/T037 — decided by analogy, documented in the matrices.
 - `--sort` values stay case-sensitive (`--sort=GROUPSIZE` is an error):

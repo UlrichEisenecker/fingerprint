@@ -66,7 +66,7 @@ Synopsis: message + `Usage: fdf-shared [options] <directory-A>
 | SHR-040 | *(default)* | shared classes exist | 0 | TSV: `# tool=… as_of=… incomplete=false head_probe=…`, one `# root=A path=…` and `# root=B path=…` line, `# empty_files=N`, then `category⇥size⇥root⇥path` rows; no digest column; `- ` / `* ` group markers; blank line between groups | ruling 2026-12-21 (spec §8.1); pinned |
 | SHR-041 | `--json` | shared classes exist | 0 | JSON with a `roots` array (name + path), per-row `root` field, digests | spec §8; pinned |
 | SHR-042 | `--null` | shared classes exist | 0 | NUL-terminated records; no markers, no blank lines | spec §8; pinned |
-| SHR-043 | `--json --null` | shared classes | 0 | JSON; `--null` silently ignored | code; **?** Q2 |
+| SHR-043 | `--json --null` (either order) | shared classes | 0 | JSON; stderr says `--null` is redundant with `--json`; the manual lists it as such | owner ruling 2026-12-24 (Q2); pinned |
 | SHR-044 | `--json --json` | shared classes | 0 | accepted; repeats ignored | fp T036 analogy |
 | SHR-045 | `--summary` | shared classes | 0 | totals only, with the explicit "no duplicate files are listed" line | code; `summary_cli_test.cpp` |
 | SHR-046 | `--sort=groupsize` / `--sort=filesize` | several classes | 0 | the two orders, ties broken by digest then path | code; `sort_cli_test.cpp` |
@@ -99,10 +99,10 @@ two-root readings:
 
 - Gaps G1/G2 (spec §10 counts not printed) apply identically; see the dupes
   matrix.
-- **Q2** applies (row SHR-043); **Q3** (symlink-as-root message) and **Q4**
-  (`as_of=` spelling) are suite-wide — all in
-  [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md). Q1 was ruled on
-  2026-12-24 and implemented (row SHR-005).
+- All four matrix questions (Q1–Q4) were ruled on 2026-12-24 and are
+  implemented; the record lives in [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md)
+  and D28 in [`DECISIONS.md`](DECISIONS.md). Q3's symlink message is pinned
+  here with the two-root wording (`root B '…': is a symbolic link; …`).
 
 ## What already pins these rows
 
