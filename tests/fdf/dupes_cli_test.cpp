@@ -200,6 +200,53 @@ TEST_CASE("a symlink given as the root is named as a link")
    std::filesystem::remove(link, ec);
 }
 
+TEST_CASE("the version line is exact, and an empty tree is a clean report")
+{
+   // DUP-004 and DUP-034 of the matrix: the version is a fixed product
+   // line and nothing else, and a tree with nothing in it is a result —
+   // not an error and not a crash.
+   const fdf::testing::Scratch scratch { "cli-version-empty" };
+   const auto version = run(scratch, "--version");
+   CHECK(version.status == 0);
+   CHECK(version.out == "fdf-dupes 0.2.0\n");
+
+   // The scratch is still empty at this point — nothing has been written.
+   const auto empty_tree = run(scratch, ".");
+   CHECK(empty_tree.status == 0);
+   CHECK(empty_tree.out.find("# empty_files=0") != std::string::npos);
+   CHECK(empty_tree.out.find("duplicate\t") == std::string::npos);
+}
+
+TEST_CASE("value-taking options say what they lacked, and consume what "
+          "follows")
+{
+   // DUP-016, DUP-018, DUP-019, DUP-020: a missing value is named as such;
+   // the sort vocabulary stays case-sensitive; and --sort takes the next
+   // word whatever it is, so '--sort .' blames the VALUE, not the directory.
+   const fdf::testing::Scratch scratch { "cli-values" };
+   scratch.write_bytes("a.bin", std::string(8, 'a'));
+
+   const auto sort_missing = run(scratch, "--sort");
+   CHECK(sort_missing.status == 1);
+   CHECK(sort_missing.err.find("--sort needs a value") != std::string::npos);
+
+   const auto sort_case = run(scratch, "--sort=GROUPSIZE .");
+   CHECK(sort_case.status == 1);
+   CHECK(sort_case.err.find("not one of groupsize, filesize") !=
+         std::string::npos);
+
+   const auto sort_eats = run(scratch, "--sort .");
+   CHECK(sort_eats.status == 1);
+   CHECK(sort_eats.err.find("'.' is not one of groupsize, filesize") !=
+         std::string::npos);
+   CHECK(sort_eats.err.find("no directory given") == std::string::npos);
+
+   const auto probe_missing = run(scratch, "--head-probe");
+   CHECK(probe_missing.status == 1);
+   CHECK(probe_missing.err.find("--head-probe needs a value") !=
+         std::string::npos);
+}
+
 TEST_CASE("help wins wherever it appears, and the ignored words are named")
 {
    // Owner ruling, 2026-12-24 (Q1): fp's D24 adopted suite-wide. The

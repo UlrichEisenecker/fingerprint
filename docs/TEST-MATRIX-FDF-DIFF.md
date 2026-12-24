@@ -27,7 +27,7 @@ and 4 cannot occur: no output file; unreadable files are counted, never fatal.
 | DIF-001 | `--help` | any | 0 | the manual on stdout; stderr empty; nothing scanned | spec §8; code |
 | DIF-002 | `-h`, `-help` | any | 0 | the identical manual text | ruling 2026-12-22 |
 | DIF-003 | `-?` | any | 1 | `unknown option '-?'` | D26 |
-| DIF-004 | `--version` | any | 0 | stdout `fdf-diff 0.2.0`; parsing stops at the flag | suite semantics `fp` adopted (fp §V) |
+| DIF-004 | `--version` | any | 0 | stdout `fdf-diff 0.2.0`; parsing stops at the flag | suite semantics `fp` adopted (fp §V); pinned |
 | DIF-005 | `--help` + anything else, incl. `--version --help` | any | 0 | the manual in every position; every word that lost to it is named on stderr (`note: ignored '…' - help takes precedence`, fp's wording); `--version` is not prescanned, so only help wins | owner ruling 2026-12-24 (Q1): `fp`'s D24 adopted suite-wide; pinned |
 
 ## B. Usage errors at parse time — exit 1, stdout empty, synopsis on stderr
@@ -102,7 +102,10 @@ evidence rule; overflow refused). Pinned by `head_probe_test.cpp` and
 
 - `tests/fdf/diff_cli_test.cpp` — partition rows and JSON fields, both
   missing roots named, the D27 refusals, the `--sort=groupsize` refusal,
-  message defects, read-only, help, totals.
+  message defects, read-only, help, totals, the version line and a missing
+  option value (DIF-004 and its value contracts), help precedence with the
+  ignored-word note, the `--null`-under-`--json` note, the symlink-as-root
+  message, and the unreadable-directory listing.
 - `tests/fdf/roots_test.cpp` — the overlap classification (section C).
 - `summary_cli_test.cpp`, `sort_cli_test.cpp`, `head_probe_test.cpp`,
   `byte_size_test.cpp`, `render_test.cpp` and the core tests — sections D–F.

@@ -47,7 +47,7 @@ them; a suite-wide change must be checked against all three.
 | DUP-001 | `--help` | any | 0 | the manual on stdout; stderr empty; nothing scanned | spec §8 (manual lives in --help); code |
 | DUP-002 | `-h`, `-help` | any | 0 | the identical manual text — the suite accepts exactly the help spellings `fp` accepts | ruling 2026-12-22 |
 | DUP-003 | `-?` | any | 1 | `unknown option '-?'` — the spelling is removed everywhere: zsh expands it as a glob, so it is untypable | D26 |
-| DUP-004 | `--version` | any | 0 | stdout `fdf-dupes 0.2.0`; nothing else; parsing stops at the flag, whatever follows it | the suite semantics `fp` adopted verbatim (fp matrix §V) |
+| DUP-004 | `--version` | any | 0 | stdout `fdf-dupes 0.2.0`; nothing else; parsing stops at the flag, whatever follows it | the suite semantics `fp` adopted verbatim (fp matrix §V); pinned |
 | DUP-005 | `--help` + anything else on the line | any | 0 | the manual — a bad option, a missing value, an operand or `--version` cannot pre-empt a help request, in any position: the parser prescans for the help spelling | owner ruling 2026-12-24 (Q1): `fp`'s D24 adopted suite-wide |
 | DUP-006 | `--help --nonsense .` | any | 0 | manual on stdout; stderr names every word that lost to it, in fp's wording verbatim: `note: ignored '--nonsense', '.' - help takes precedence`; exit 0 and stdout untouched; help alone prints no note | owner ruling 2026-12-24 (Q1); pinned |
 | DUP-007 | `--version --help` | any | 0 | the manual, with `--version` named as ignored — `--version` itself is **not** prescanned, so only help wins wherever it appears (fp §V's sentence, same ruling) | owner ruling 2026-12-24 (Q1); pinned |
@@ -62,11 +62,11 @@ them; a suite-wide change must be checked against all three.
 | DUP-013 | `"" .` | exists | 1 | the empty operand is refused even though a valid one follows | fp T014, adopted 2026-12-24 |
 | DUP-014 | `-x`, `--nope` | exists | 1 | `unknown option '-x'` — the exact spelling is echoed | code |
 | DUP-015 | `a b` | exists | 1 | `takes exactly one directory; 'b' is extra` — the tool name appears once, from the printer | code; fixed 2026-12-24 (was doubled) |
-| DUP-016 | `--sort` *(no value)* | — | 1 | `--sort needs a value` | code |
-| DUP-017 | `--sort=bogus`, `--sort bogus` | — | 1 | `--sort: 'bogus' is not one of groupsize, filesize` | code |
-| DUP-018 | `--sort=GROUPSIZE` | — | 1 | refused — the two values are matched exactly, lowercase only | code; decided 2026-12-24: machine vocabulary stays case-sensitive, as `fp`'s flag names are |
-| DUP-019 | `--sort .` | exists | 1 | the next word **is** the value: `--sort: '.' is not one of groupsize, filesize` — not "no directory given" | code (measured 2026-12-24) |
-| DUP-020 | `--head-probe` *(no value)* | — | 1 | `--head-probe needs a value` | code |
+| DUP-016 | `--sort` *(no value)* | — | 1 | `--sort needs a value` | code; pinned |
+| DUP-017 | `--sort=bogus`, `--sort bogus` | — | 1 | `--sort: 'bogus' is not one of groupsize, filesize` | code; pinned |
+| DUP-018 | `--sort=GROUPSIZE` | — | 1 | refused — the two values are matched exactly, lowercase only | code; decided 2026-12-24: machine vocabulary stays case-sensitive, as `fp`'s flag names are; pinned |
+| DUP-019 | `--sort .` | exists | 1 | the next word **is** the value: `--sort: '.' is not one of groupsize, filesize` — not "no directory given" | code (measured 2026-12-24); pinned |
+| DUP-020 | `--head-probe` *(no value)* | — | 1 | `--head-probe needs a value` | code; pinned |
 | DUP-021 | `--head-probe=abc` | — | 1 | `--head-probe: 'abc' is not a byte count` — the **whole** value is named | code; fixed 2026-12-24 (offset cut the first character) |
 | DUP-022 | `--head-probe=-5` | — | 1 | refused; the value is an unsigned byte count, so `-5` is not one | code (byte_size.hpp) |
 | DUP-023 | any parse error | — | 1 | stdout stays empty — a pipeline receives nothing it could mistake for a report; the manual is not printed | ruling 2026-12-21 ("names the fix"); pinned |
@@ -79,7 +79,7 @@ them; a suite-wide change must be checked against all three.
 | DUP-031 | `afile` | regular file | 2 | `'afile': is not a directory` | code; pinned |
 | DUP-032 | `linkdir` | symlink to a directory | 2 | `'linkdir': is a symbolic link; links are not followed` — the path is named as the link it is; a link reports itself and is never followed, even as the root | spec §10; owner ruling 2026-12-24 (Q3); pinned |
 | DUP-033 | `apipe` | FIFO / socket / device | 2 | `'apipe': is not a directory` | code (measured 2026-12-24) |
-| DUP-034 | `.` | empty tree | 0 | header + `# empty_files=0` + column header, no rows; the stderr counts print zeros | code; spec §8 |
+| DUP-034 | `.` | empty tree | 0 | header + `# empty_files=0` + column header, no rows; the stderr counts print zeros | code; spec §8; pinned |
 | DUP-035 | `.` | unreadable subdirectory | 0 | the denied directory is skipped and the run continues — a denied directory must not kill a five-hour scan — and it is **listed**: stderr `unreadable directory '<path>': <platform reason>`, plus an `unreadable_directories` array in the JSON record | spec §10; owner ruling 2026-12-24 (list it); pinned. The spec's "and in the header" half stays deferred, under D29 |
 | DUP-036 | `.` | unreadable file among candidates | 0 | counted, never fatal — and **listed**: stderr `unreadable file '<path>': could not be read`, plus an `unreadable_files` array in the JSON record | spec §10; owner ruling 2026-12-24 (list it); pinned |
 
@@ -138,7 +138,12 @@ them; a suite-wide change must be checked against all three.
 
 - `tests/fdf/dupes_cli_test.cpp` — help spellings, `-?`, the error shape,
   unknown options, the message defects (DUP-011…015, 021), TSV shape,
-  `--json`/`--null`, missing root, no-duplicates exit 0, read-only.
+  `--json`/`--null`, missing root, no-duplicates exit 0, read-only; the
+  version line and the empty tree (DUP-004, 034); the missing-value, case
+  and consume-the-next-word contracts (DUP-016, 018…020); help precedence
+  and the ignored-word note (DUP-005…007); the `--null`-under-`--json`
+  redundancy note and the manual's disclosure (DUP-043); the symlink-as-root
+  message (DUP-032); the unreadable-path listing (DUP-035/036).
 - `tests/fdf/roots_test.cpp` — not applicable here (single root); the
   overlap contract belongs to the two-root tools' matrices.
 - `tests/fdf/sort_cli_test.cpp`, `summary_cli_test.cpp`, `head_probe_test.cpp`,

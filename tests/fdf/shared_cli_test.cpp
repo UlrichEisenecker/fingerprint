@@ -262,6 +262,27 @@ TEST_CASE("fdf-shared: --null under --json is reported redundant, and a "
    }
 }
 
+TEST_CASE("fdf-shared: the version line is exact, and a missing option value "
+          "is named")
+{
+   // SHR-004 and one row of SHR-016: the version is a fixed product line;
+   // the value contracts are the dupes matrix's, pinned here too because
+   // each tool carries its own parser copy.
+   const Scratch scratch { "shared-version" };
+   const auto tool =
+      fdf::testing::tool_path("FDF_SHARED_BIN", "build/fdf-shared");
+
+   const auto version = fdf::testing::run_tool(
+      tool, scratch.root(), "--version", fdf::testing::captures_for(scratch));
+   CHECK(version.status == 0);
+   CHECK(version.out == "fdf-shared 0.2.0\n");
+
+   const auto sort_missing = fdf::testing::run_tool(
+      tool, scratch.root(), "--sort", fdf::testing::captures_for(scratch));
+   CHECK(sort_missing.status == 1);
+   CHECK(sort_missing.err.find("--sort needs a value") != std::string::npos);
+}
+
 TEST_CASE("fdf-shared: help wins wherever it appears, and the ignored words "
           "are named")
 {

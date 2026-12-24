@@ -299,6 +299,25 @@ TEST_CASE("fdf-diff: --null under --json is reported redundant, and a "
    }
 }
 
+TEST_CASE("fdf-diff: the version line is exact, and a missing option value "
+          "is named")
+{
+   // DIF-004 and one row of its value contracts: each tool carries its own
+   // parser copy, so each pins its own version line.
+   const Scratch scratch { "diff-version" };
+   const auto tool = fdf::testing::tool_path("FDF_DIFF_BIN", "build/fdf-diff");
+
+   const auto version = fdf::testing::run_tool(
+      tool, scratch.root(), "--version", fdf::testing::captures_for(scratch));
+   CHECK(version.status == 0);
+   CHECK(version.out == "fdf-diff 0.2.0\n");
+
+   const auto sort_missing = fdf::testing::run_tool(
+      tool, scratch.root(), "--sort", fdf::testing::captures_for(scratch));
+   CHECK(sort_missing.status == 1);
+   CHECK(sort_missing.err.find("--sort needs a value") != std::string::npos);
+}
+
 TEST_CASE("fdf-diff: help wins wherever it appears, and the ignored words "
           "are named")
 {
