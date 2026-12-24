@@ -97,18 +97,30 @@ TEST_CASE("a relative spelling of the inner root is still inside")
          fdf::RootOverlap::SecondInsideFirst);
 }
 
-TEST_CASE("the probe answers Insensitive for a readable file (D30)")
+TEST_CASE("the probe answers what the volume's case behaviour is (D30)")
 {
-   // The owner's read-only case-flip probe, exercised directly: on any
-   // filesystem where the flipped name resolves to the same file — which
-   // is every case-insensitive volume, this Mac included — the answer is
-   // Insensitive. Identity numbers settle it where the platform gives
-   // them; size-and-head content comparison is the fallback.
+   // The owner's read-only case-flip probe, exercised directly. The answer
+   // is platform truth, not a constant: a case-insensitive volume resolves
+   // the flipped name to the same file (Insensitive, settled by identity
+   // numbers where the platform gives them, by size and head otherwise);
+   // a case-sensitive one — Linux's ext4 in CI — cannot, and the probe must
+   // say Sensitive. The first version of this test asserted Insensitive
+   // outright and turned CI's Linux job red; the premise is now checked on
+   // the volume itself, so the test pins the contract on every platform.
    const Scratch scratch { "roots-probe" };
    scratch.write_bytes("Probe.TXT", std::string(64, 'p'));
 
-   CHECK(fdf::probe_case_behaviour(scratch.root()) ==
-         fdf::CaseBehaviour::Insensitive);
+   std::string flipped_text { scratch.root().parent_path().string() + "/" +
+                              scratch.root().filename().string() +
+                              "/PROBE.TXT" };
+   std::error_code ec {};
+   const auto flipped_status = std::filesystem::status(flipped_text, ec);
+   const bool flip_resolves =
+      !ec && flipped_status.type() == std::filesystem::file_type::regular;
+
+   const auto answer = fdf::probe_case_behaviour(scratch.root());
+   CHECK(answer == (flip_resolves ? fdf::CaseBehaviour::Insensitive :
+                                    fdf::CaseBehaviour::Sensitive));
 }
 
 TEST_CASE("the probe answers Unknown for a directory with nothing to probe")
