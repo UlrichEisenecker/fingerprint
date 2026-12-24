@@ -105,6 +105,39 @@ TEST_CASE("an unknown option is a usage error, not a silent success")
    CHECK(result.err.find("unknown option") != std::string::npos);
 }
 
+TEST_CASE("help wins wherever it appears, and the ignored words are named")
+{
+   // Owner ruling, 2026-12-24 (Q1): fp's D24 adopted suite-wide. The
+   // prescan means no bad option, missing value or operand can pre-empt a
+   // help request, and everything that lost to it is named on stderr —
+   // fp's wording, verbatim.
+   const fdf::testing::Scratch scratch { "cli-help-wins" };
+   const auto plain = run(scratch, "--help");
+   CHECK(plain.status == 0);
+   CHECK(plain.err.empty()); // alone, there is nothing to name
+
+   const auto before = run(scratch, "--help --nonsense .");
+   CHECK(before.status == 0);
+   CHECK(before.out == plain.out);
+   CHECK(before.err.find(
+            "note: ignored '--nonsense', '.' - help takes precedence") !=
+         std::string::npos);
+
+   const auto after = run(scratch, "--nonsense --help");
+   CHECK(after.status == 0);
+   CHECK(after.out == plain.out);
+   CHECK(after.err.find("note: ignored '--nonsense'") != std::string::npos);
+
+   // The version flag loses to help and is named as ignored — fp §V's
+   // "only help wins wherever it appears" (D24), same day's ruling.
+   const auto version = run(scratch, "--version --help");
+   CHECK(version.status == 0);
+   CHECK(version.out == plain.out);
+   CHECK(
+      version.err.find("note: ignored '--version' - help takes precedence") !=
+      std::string::npos);
+}
+
 TEST_CASE("diagnostic messages name the whole value, and the tool once")
 {
    // Two message defects fixed 2026-12-24 while building the option matrix:

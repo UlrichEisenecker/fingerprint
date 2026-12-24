@@ -83,6 +83,13 @@ namespace
          bool help { false };
    };
 
+   /// Whether a word is one of the help spellings this repository honours
+   /// (`-h`, `-help`, `--help`; `-?` is gone everywhere by D26).
+   bool is_help_flag(std::string_view argument)
+   {
+      return argument == "-h" || argument == "-help" || argument == "--help";
+   }
+
    /// The synopsis, printed after an error so the reader can act without
    /// reading the manual.
    void print_synopsis(std::ostream& out)
@@ -135,19 +142,25 @@ namespace
    bool
    parse_arguments(int argc, char* argv[], Options& options, std::string& error)
    {
+      // Owner ruling, 2026-12-24 (Q1): fp's D24 adopted suite-wide — help
+      // wins wherever it appears. The prescan makes that literal: no error
+      // later on the line pre-empts the help request, and whatever
+      // accompanied it is named on stderr by main() rather than silently
+      // dropped. The spellings are the ones the owner ruled on 2026-12-22;
+      // "-?" stays absent everywhere (D26).
+      for (int index = 1; index < argc; ++index)
+      {
+         if (is_help_flag(std::string_view(argv[index])))
+         {
+            options.help = true;
+            return true;
+         }
+      }
+
       for (int index = 1; index < argc; ++index)
       {
          const std::string_view argument { argv[index] };
-         // Owner ruling, 2026-12-22: the suite's tools accept exactly the
-         // help-flag spellings `fp` accepts (-h, -help, --help), so the
-         // repository has one help vocabulary. "-?" is absent everywhere by
-         // the same day's second ruling (D26): zsh expands it as a glob and
-         // refuses to run the command, so the spelling is untypable.
-         if (argument == "-h" || argument == "-help" || argument == "--help")
-         {
-            options.help = true;
-         }
-         else if (argument == "--version")
+         if (argument == "--version")
          {
             std::cout << std::format("{} {}\n", kTool, kVersion);
             return false;
@@ -320,6 +333,28 @@ int main(int argc, char* argv[])
    if (options.help)
    {
       print_help(std::cout);
+      // D24's second half, adopted 2026-12-24 (Q1): the arguments that
+      // accompanied the help request were ignored; silence would teach the
+      // reader they did something, so the note names them — fp's wording,
+      // verbatim, on stderr only: exit code and stdout stay untouched.
+      std::string ignored {};
+      for (int index = 1; index < argc; ++index)
+      {
+         if (is_help_flag(std::string_view(argv[index])))
+         {
+            continue;
+         }
+         if (!ignored.empty())
+         {
+            ignored += ", ";
+         }
+         ignored += "'" + std::string(argv[index]) + "'";
+      }
+      if (!ignored.empty())
+      {
+         std::cerr << std::format("note: ignored {} - help takes precedence\n",
+                                  ignored);
+      }
       return kExitSuccess;
    }
 

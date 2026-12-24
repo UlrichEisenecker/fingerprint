@@ -9,23 +9,29 @@
 
 Raised 2026-12-24 while enumerating the CLI surface of `fdf-dupes`,
 `fdf-shared` and `fdf-diff` (the matrices:
-[`TEST-MATRIX-FDF-DUPES.md`](TEST-MATRIX-FDF-DUPES.md) and siblings). Two
-operand behaviours that differed from `fp`'s ruled contracts were settled by
-analogy and implemented the same day (empty operand → `unexpected empty
-operand`; `-` → `standard input is not supported`); everything below is
-genuinely open and **not** implemented.
+[`TEST-MATRIX-FDF-DUPES.md`](TEST-MATRIX-FDF-DUPES.md) and siblings). Q1 was
+ruled the same day ("Yes!") and implemented; the empty-operand and `-`
+behaviours were settled by analogy and implemented as well. Everything below
+is genuinely open and **not** implemented. Question numbers are stable: a
+settled question keeps its number and moves to the list beneath.
 
 ## The questions
 
 | # | Question | Current behaviour (measured 2026-12-24) | `fp` precedent | Recommendation |
 |---|----------|------------------------------------------|----------------|----------------|
-| Q1 | **Does help win wherever it appears, as in `fp`?** | The parser reads left to right. `--help --nonsense` exits 1 on the unknown option; `--help --version` prints the version (`--version` returns immediately, so it beats an earlier `--help`). | D24: `fp` pre-scans for a help flag, so help wins everywhere; D24's second half also names options a help request caused to be ignored ("note: ignored '…'"). | **Adopt D24 for all three tools**, notes included. The suite's own help-vocabulary ruling (2026-12-22) already argues for one vocabulary repo-wide; precedence is the visible remainder. Cost: a pre-scan plus the note in three parsers, plus matrix rows DUP-005…007 tightening. |
 | Q2 | **Is `--null` silently ignored under `--json`?** | `--json --null` produces JSON; `--null` has no effect and no word is spoken. | D24's diagnostics half: any option that ends up ignored is named on stderr, so nobody believes it helped. | **Name it on stderr** ("note: ignored '--null' — JSON output is not NUL-terminated"), exit code unchanged. An error would be harsher than `fp`'s precedent for the same shape. |
 | Q3 | **Should a symlink given as the root say so?** | `fdf-dupes linkdir` (a link to a directory) exits 2 with `'linkdir': is not a directory` — true, but it does not tell the user the path was a link. | No `fp` precedent (single input file, no link-as-input case). | **Optional, low priority.** Either keep the current message (a link is genuinely "not a directory" to a tool that never follows links, spec §10) or add the distinction ("is a symbolic link; links are not followed"). Your call; both are defensible. |
 | Q4 | **Header key `as_of=` or the spec's `as-of=`?** | All three tools print `# tool=… version=… as_of=…`; the JSON field is also `as_of`. Spec §8's example writes `as-of=`. | — | **Amend the spec example to `as_of=`** — the code is consistent across stdout and JSON, and the underscore matches the JSON field name; changing the code would break anyone already parsing the header. |
 
 ## Already settled (no action needed)
 
+- **Q1 — help precedence: ruled 2026-12-24 ("Yes!").** `fp`'s D24 adopted
+  suite-wide: the parsers prescan for a help spelling, so help wins wherever
+  it appears, and every word that lost to it is named on stderr in fp's
+  wording verbatim (`note: ignored '…' - help takes precedence`). `--version`
+  is not prescanned, so it loses to help and is named as ignored. Implemented
+  in all three parsers, pinned by each tool's "help wins wherever it appears"
+  test case; matrix rows DUP-005…007, SHR-005, DIF-005 record the outcome.
 - Empty operand and `-`: adopted from `fp` T014/T015 on 2026-12-24
   (commit `19b4a24`), pinned in all three tools' CLI tests.
 - Repeated identical flags (`--json --json`): ignored beyond the first, per

@@ -170,6 +170,39 @@ TEST_CASE("a root that cannot be walked is an input error")
    static_cast<void>(second);
 }
 
+TEST_CASE("fdf-shared: help wins wherever it appears, and the ignored words "
+          "are named")
+{
+   // Owner ruling, 2026-12-24 (Q1): fp's D24 adopted suite-wide; see the
+   // matching case in dupes_cli_test.cpp for the full story.
+   const Scratch scratch { "shared-help-wins" };
+   const auto tool =
+      fdf::testing::tool_path("FDF_SHARED_BIN", "build/fdf-shared");
+   const auto run_with = [&](const std::string& arguments)
+   {
+      return fdf::testing::run_tool(
+         tool, scratch.root(), arguments, fdf::testing::captures_for(scratch));
+   };
+
+   const auto plain = run_with("--help");
+   CHECK(plain.status == 0);
+   CHECK(plain.err.empty());
+
+   const auto before = run_with("--help --nonsense .");
+   CHECK(before.status == 0);
+   CHECK(before.out == plain.out);
+   CHECK(before.err.find(
+            "note: ignored '--nonsense', '.' - help takes precedence") !=
+         std::string::npos);
+
+   const auto version = run_with("--version --help");
+   CHECK(version.status == 0);
+   CHECK(version.out == plain.out);
+   CHECK(
+      version.err.find("note: ignored '--version' - help takes precedence") !=
+      std::string::npos);
+}
+
 TEST_CASE("fdf-shared: diagnostic messages name the whole value, and the "
           "tool once")
 {

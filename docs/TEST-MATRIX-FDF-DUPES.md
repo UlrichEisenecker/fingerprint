@@ -48,9 +48,9 @@ them; a suite-wide change must be checked against all three.
 | DUP-002 | `-h`, `-help` | any | 0 | the identical manual text — the suite accepts exactly the help spellings `fp` accepts | ruling 2026-12-22 |
 | DUP-003 | `-?` | any | 1 | `unknown option '-?'` — the spelling is removed everywhere: zsh expands it as a glob, so it is untypable | D26 |
 | DUP-004 | `--version` | any | 0 | stdout `fdf-dupes 0.2.0`; nothing else; parsing stops at the flag, whatever follows it | the suite semantics `fp` adopted verbatim (fp matrix §V) |
-| DUP-005 | `--version --help` | any | 0 | the version line only — first of the two encountered wins; `--help` set earlier does not print | code (measured 2026-12-24); **?** Q1 — `fp` pre-scans for help, so there help wins |
-| DUP-006 | `--help --nonsense` | any | 1 | the unknown-option error — help does **not** win in the suite; the parser reads left to right | code (measured); **?** Q1 — `fp` D24: help wins wherever it appears |
-| DUP-007 | `--nonsense --help` | any | 1 | the same error; order changes nothing | code; **?** Q1 |
+| DUP-005 | `--help` + anything else on the line | any | 0 | the manual — a bad option, a missing value, an operand or `--version` cannot pre-empt a help request, in any position: the parser prescans for the help spelling | owner ruling 2026-12-24 (Q1): `fp`'s D24 adopted suite-wide |
+| DUP-006 | `--help --nonsense .` | any | 0 | manual on stdout; stderr names every word that lost to it, in fp's wording verbatim: `note: ignored '--nonsense', '.' - help takes precedence`; exit 0 and stdout untouched; help alone prints no note | owner ruling 2026-12-24 (Q1); pinned |
+| DUP-007 | `--version --help` | any | 0 | the manual, with `--version` named as ignored — `--version` itself is **not** prescanned, so only help wins wherever it appears (fp §V's sentence, same ruling) | owner ruling 2026-12-24 (Q1); pinned |
 
 ## B. Usage errors at parse time — exit 1, stdout empty, the synopsis on stderr
 
@@ -130,9 +130,9 @@ them; a suite-wide change must be checked against all three.
   and unreadable files are counted in the core but printed nowhere. This is an
   implementation gap against the approved spec, not a question for the owner;
   it needs a code change (and then rows DUP-035/036 tighten).
-- **Q1–Q3** live in [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md) and
-  are marked **?** on the rows above. **Q4** (the header key `as_of=` versus
-  the spec example's `as-of=`) is recorded there too.
+- **Q2–Q4** live in [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md);
+  Q1 (help precedence) was ruled on 2026-12-24 and is implemented — rows
+  DUP-005…007 above record the outcome.
 
 ## What already pins these rows
 

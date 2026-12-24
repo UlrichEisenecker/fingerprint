@@ -27,7 +27,7 @@ and 4 cannot occur: no output file; unreadable files are counted, never fatal.
 | SHR-002 | `-h`, `-help` | any | 0 | the identical manual text | ruling 2026-12-22 |
 | SHR-003 | `-?` | any | 1 | `unknown option '-?'` | D26 |
 | SHR-004 | `--version` | any | 0 | stdout `fdf-shared 0.2.0`; parsing stops at the flag | suite semantics `fp` adopted (fp §V) |
-| SHR-005 | `--version --help` / `--help --nonsense` | any | 0 / 1 | version line only / unknown-option error — first-encountered wins; help does not pre-scan | code (measured); **?** Q1 (SUITE-OPEN-DECISIONS) |
+| SHR-005 | `--help` + anything else, incl. `--version --help` | any | 0 | the manual in every position; every word that lost to it is named on stderr (`note: ignored '…' - help takes precedence`, fp's wording); `--version` is not prescanned, so only help wins | owner ruling 2026-12-24 (Q1): `fp`'s D24 adopted suite-wide; pinned |
 
 ## B. Usage errors at parse time — exit 1, stdout empty, synopsis on stderr
 
@@ -99,9 +99,10 @@ two-root readings:
 
 - Gaps G1/G2 (spec §10 counts not printed) apply identically; see the dupes
   matrix.
-- **Q1, Q2** apply (rows SHR-005, SHR-043); **Q3** (symlink-as-root message)
-  and **Q4** (`as_of=` spelling) are suite-wide — all in
-  [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md).
+- **Q2** applies (row SHR-043); **Q3** (symlink-as-root message) and **Q4**
+  (`as_of=` spelling) are suite-wide — all in
+  [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md). Q1 was ruled on
+  2026-12-24 and implemented (row SHR-005).
 
 ## What already pins these rows
 
