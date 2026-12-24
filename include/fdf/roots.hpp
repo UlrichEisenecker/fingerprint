@@ -57,10 +57,16 @@ namespace fdf
     * containment test is component-wise, never a string prefix: a sibling
     * named `ab` beside a root `a` is @c Disjoint, not contained.
     *
-    * Known limitation, recorded rather than hidden: the comparison is
-    * per-component exact, so on case-insensitive filesystems (macOS's
-    * default APFS, NTFS) two spellings of one name, `Data` and `data`, are
-    * reported @c Disjoint.
+    * Known limitation, corrected by measurement 2026-12-24: the
+    * comparison itself is per-component exact and folds no case — but on
+    * macOS the expansion above already closes the gap for existing
+    * directories, because the OS @c realpath() returns the canonical
+    * on-disk spelling of every resolved component (measured: @c MixedCase
+    * and @c mixedcase both expand to the stored name, so the guard fires).
+    * What remains open is wherever the expansion does not consult the
+    * filesystem for names — NTFS under MinGW is the candidate, and it is
+    * unmeasured. The owner's read-only case-flip probe is the planned
+    * answer there; see D27.
     *
     * @param first The first root, as given.
     * @param second The second root, as given.

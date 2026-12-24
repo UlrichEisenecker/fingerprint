@@ -422,10 +422,20 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
   string prefix, so a sibling named `ab` beside a root `a` stays valid. Core:
   `fdf::classify_root_overlap()` in `include/fdf/roots.hpp`; unit tests in
   `tests/fdf/roots_test.cpp`, CLI contracts pinned in the two tools' CLI tests.
-  **Known limitation, recorded rather than hidden:** the comparison is per-component
-  exact, so on case-insensitive filesystems (macOS's default APFS, NTFS) two spellings
-  of one name — `Data` and `data` as the two roots — are not detected as the same
-  directory.
+  **Known limitation, recorded rather than hidden — and then partially retracted by
+  measurement, 2026-12-24:** the comparison is per-component exact and folds no case,
+  but on macOS the gap does not occur for existing directories: `weakly_canonical()`
+  goes through the OS `realpath()`, which returns the canonical on-disk spelling of
+  every resolved component — measured, `fdf-shared MixedCase mixedcase` and a
+  mid-path spelling difference are both refused as the same directory. What remains
+  genuinely open is wherever the expansion does not consult the filesystem for names
+  (NTFS under MinGW is the candidate — unmeasured at the time of writing). The owner,
+  asked about a fix, ruled the direction on 2026-12-24: a check wherever it is
+  necessary and possible, and a warning where it is necessary but not possible. His
+  read-only probe (open one of the root's files under a case-flipped name; same file
+  ⇒ case-insensitive; a different file answering ⇒ case-sensitive; failure ⇒ unknown,
+  and then warn) is the planned mechanism, to be built after the NTFS behaviour is
+  measured — the expansion may already cover it, exactly as it covers macOS.
 - **D28 — The suite's matrix questions Q2–Q4: a redundancy note, a named link, and the spec's key
   corrected** (owner rulings, 2026-12-24; the questions and their wording live in
   [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md), the ruled behaviour in the three matrices).
