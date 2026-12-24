@@ -235,7 +235,20 @@ namespace
          }
          else if (!argument.empty() && argument.front() == '-')
          {
-            error = std::format("unknown option '{}'", argument);
+            // fp's own ruling for '-': the operand is named for what a
+            // reader expects it to mean, not filed under unknown options
+            // (fp matrix T015). Adopted for the suite 2026-12-24.
+            error = (argument == "-") ?
+                       "standard input is not supported" :
+                       std::format("unknown option '{}'", argument);
+            return false;
+         }
+         else if (argument.empty())
+         {
+            // fp matrix T014, adopted for the suite 2026-12-24: an empty
+            // operand is refused by name. Silently skipping it once let a
+            // missing directory hide behind an empty string.
+            error = "unexpected empty operand";
             return false;
          }
          else if (options.first.empty())

@@ -238,6 +238,20 @@ TEST_CASE("fdf-diff: diagnostic messages name the whole value, and the tool "
    CHECK(extra.err.find("takes exactly two directories; 'extra' is extra") !=
          std::string::npos);
    CHECK(extra.err.find("fdf-diff: fdf-diff") == std::string::npos);
+
+   // The two operand rulings adopted from fp on 2026-12-24 (T014, T015).
+   const auto empty = fdf::testing::run_tool(
+      tool,
+      outer.root(),
+      "'' " + fdf::testing::shell_quote(other.root().string()),
+      fdf::testing::captures_for(outer));
+   CHECK(empty.status == 1);
+   CHECK(empty.err.find("unexpected empty operand") != std::string::npos);
+
+   const auto dash = fdf::testing::run_tool(
+      tool, outer.root(), "-", fdf::testing::captures_for(outer));
+   CHECK(dash.status == 1);
+   CHECK(dash.err.find("standard input is not supported") != std::string::npos);
 }
 
 TEST_CASE("fdf-diff: a root inside the other root is refused")

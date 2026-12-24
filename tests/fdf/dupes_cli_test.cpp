@@ -123,6 +123,18 @@ TEST_CASE("diagnostic messages name the whole value, and the tool once")
    CHECK(extra.err.find("takes exactly one directory; 'extra.bin' is extra") !=
          std::string::npos);
    CHECK(extra.err.find("fdf-dupes: fdf-dupes") == std::string::npos);
+
+   // The two operand rulings adopted from fp on 2026-12-24 (T014, T015):
+   // an empty operand is refused by name instead of being silently
+   // skipped, and '-' says stdin is not supported instead of reading as an
+   // unknown option.
+   const auto empty = run(scratch, "'' .");
+   CHECK(empty.status == 1);
+   CHECK(empty.err.find("unexpected empty operand") != std::string::npos);
+
+   const auto dash = run(scratch, "-");
+   CHECK(dash.status == 1);
+   CHECK(dash.err.find("standard input is not supported") != std::string::npos);
 }
 
 TEST_CASE("duplicates inside one tree are reported as TSV")
