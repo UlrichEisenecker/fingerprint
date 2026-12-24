@@ -103,7 +103,7 @@ TEST_CASE("a symlinked root is seen through the link")
    const auto link =
       outer.root().parent_path() / (outer.root().filename().string() + "-link");
    std::error_code ec {};
-   std::filesystem::create_directory_symlink(outer.root(), link);
+   std::filesystem::create_directory_symlink(outer.root(), link, ec);
    if (ec)
    {
       // Symlink creation needs a privilege this process may not have

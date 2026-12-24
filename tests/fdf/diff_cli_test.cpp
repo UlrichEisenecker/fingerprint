@@ -283,7 +283,7 @@ TEST_CASE("fdf-diff: --null under --json is reported redundant, and a "
    const auto link =
       other.root().parent_path() / (other.root().filename().string() + "-link");
    std::error_code ec {};
-   std::filesystem::create_directory_symlink(other.root(), link);
+   std::filesystem::create_directory_symlink(other.root(), link, ec);
    if (!ec)
    {
       const auto linked = fdf::testing::run_tool(

@@ -184,7 +184,7 @@ TEST_CASE("a symlink given as the root is named as a link")
    const auto link = scratch.root().parent_path() /
                      (scratch.root().filename().string() + "-link");
    std::error_code ec {};
-   std::filesystem::create_directory_symlink(scratch.root(), link);
+   std::filesystem::create_directory_symlink(scratch.root(), link, ec);
    if (ec)
    {
       // Symlink creation needs a privilege this process may not have
