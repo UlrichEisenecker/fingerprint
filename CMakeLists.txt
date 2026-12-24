@@ -67,6 +67,7 @@ add_library(fdfcore STATIC
   src/core/funnel.cpp
   src/core/identity.cpp
   src/core/render.cpp
+  src/core/roots.cpp
   src/core/scan.cpp
   src/core/walk.cpp)
 target_include_directories(fdfcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

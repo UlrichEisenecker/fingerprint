@@ -170,6 +170,59 @@ TEST_CASE("a root that cannot be walked is an input error")
    static_cast<void>(second);
 }
 
+TEST_CASE("fdf-shared: a root inside the other root is refused")
+{
+   // Owner report, 2026-12-24: 'fdf-shared . sub' listed every file under
+   // 'sub' as a duplicate — one physical file, visited once per root. A
+   // reader could conclude the files were safe to delete; they are not.
+   const Scratch outer { "shared-nested-a" };
+   outer.write_bytes("sub/inner.bin", std::string(32, 'i'));
+   outer.write_bytes("outer.bin", std::string(32, 'o'));
+
+   const auto tool =
+      fdf::testing::tool_path("FDF_SHARED_BIN", "build/fdf-shared");
+   const auto nested = fdf::testing::run_tool(
+      tool,
+      outer.root(),
+      fdf::testing::shell_quote(outer.root().string()) + " " +
+         fdf::testing::shell_quote((outer.root() / "sub").string()),
+      fdf::testing::captures_for(outer));
+   CHECK(nested.status == 2);
+   CHECK(nested.out.empty());
+   CHECK(nested.err.find("root B") != std::string::npos);
+   CHECK(nested.err.find("is inside root A") != std::string::npos);
+   CHECK(nested.err.find("refusing") != std::string::npos);
+
+   // The same pair the other way round must be refused just as precisely.
+   const auto reversed = fdf::testing::run_tool(
+      tool,
+      outer.root(),
+      fdf::testing::shell_quote((outer.root() / "sub").string()) + " " +
+         fdf::testing::shell_quote(outer.root().string()),
+      fdf::testing::captures_for(outer));
+   CHECK(reversed.status == 2);
+   CHECK(reversed.err.find("root A") != std::string::npos);
+   CHECK(reversed.err.find("is inside root B") != std::string::npos);
+}
+
+TEST_CASE("fdf-shared: the same directory twice is refused")
+{
+   const Scratch scratch { "shared-identical" };
+   scratch.write_bytes("only.bin", std::string(16, 'z'));
+
+   const auto tool =
+      fdf::testing::tool_path("FDF_SHARED_BIN", "build/fdf-shared");
+   const auto quoted = fdf::testing::shell_quote(scratch.root().string());
+   const auto result =
+      fdf::testing::run_tool(tool,
+                             scratch.root(),
+                             quoted + " " + quoted,
+                             fdf::testing::captures_for(scratch));
+   CHECK(result.status == 2);
+   CHECK(result.out.empty());
+   CHECK(result.err.find("same directory") != std::string::npos);
+}
+
 TEST_CASE("nothing on either side is changed")
 {
    const Scratch first { "shared-readonly-a" };

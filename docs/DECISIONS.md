@@ -398,6 +398,29 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     prevails over the historical requirements document, and the override is recorded here
     so that no agent "restores" the flag on the strength of the blueprint. `-h`, `-help`
     and `--help` remain everywhere, and the help texts now list exactly those three.
+- **D27 — Overlapping roots are refused, not reported** (owner ruling, 2026-12-24,
+  found in the owner's own testing of `fdf-shared`). `fdf-shared . platini_et_al_qanswer_2020`
+  scanned a directory **and one of its own subdirectories** as two roots and reported every
+  file under the subdirectory as a duplicate present on both sides — one physical file,
+  visited once per root. The owner considered this dangerous: a user or an agent who does
+  not know the roots overlap may conclude the listed files can be safely deleted, when
+  each exists exactly once. `fdf-diff` failed the same way in mirror image — every file
+  under the inner root landed in the partition as "on both sides", and the tool's own
+  per-side totals stopped adding up to the files that exist. The fix, exactly the shape
+  the owner proposed: both roots are **fully expanded** first (D25's `absolute()` +
+  `weakly_canonical()`, so a subdirectory reached through a relative path or a symlink
+  is caught too), and the pair is refused when one lies within the other — **or when
+  both are the same directory**, which made every file a duplicate of itself for the
+  same reason. Exit code 2 (input), like every root failure; the refusal names the inner
+  root and the enclosing one, and happens **before the scan**, so a nested pair on a
+  large tree is refused without hashing anything. Detection is component-wise, never a
+  string prefix, so a sibling named `ab` beside a root `a` stays valid. Core:
+  `fdf::classify_root_overlap()` in `include/fdf/roots.hpp`; unit tests in
+  `tests/fdf/roots_test.cpp`, CLI contracts pinned in the two tools' CLI tests.
+  **Known limitation, recorded rather than hidden:** the comparison is per-component
+  exact, so on case-insensitive filesystems (macOS's default APFS, NTFS) two spellings
+  of one name — `Data` and `data` as the two roots — are not detected as the same
+  directory.
 
 
 ---

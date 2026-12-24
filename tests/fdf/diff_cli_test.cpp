@@ -209,6 +209,57 @@ TEST_CASE("fdf-diff: both missing roots are each named")
          std::string::npos);
 }
 
+TEST_CASE("fdf-diff: a root inside the other root is refused")
+{
+   // Owner ruling, 2026-12-24: with nested roots every file under the
+   // inner root lands in the partition as "on both sides", and the
+   // per-side totals stop adding up to the files that exist. The pair is
+   // refused before any analysis.
+   const Scratch outer { "diff-nested-a" };
+   outer.write_bytes("sub/inner.bin", std::string(32, 'i'));
+   outer.write_bytes("outer.bin", std::string(32, 'o'));
+
+   const auto tool = fdf::testing::tool_path("FDF_DIFF_BIN", "build/fdf-diff");
+   const auto nested = fdf::testing::run_tool(
+      tool,
+      outer.root(),
+      fdf::testing::shell_quote(outer.root().string()) + " " +
+         fdf::testing::shell_quote((outer.root() / "sub").string()),
+      fdf::testing::captures_for(outer));
+   CHECK(nested.status == 2);
+   CHECK(nested.out.empty());
+   CHECK(nested.err.find("root B") != std::string::npos);
+   CHECK(nested.err.find("is inside root A") != std::string::npos);
+   CHECK(nested.err.find("refusing") != std::string::npos);
+
+   const auto reversed = fdf::testing::run_tool(
+      tool,
+      outer.root(),
+      fdf::testing::shell_quote((outer.root() / "sub").string()) + " " +
+         fdf::testing::shell_quote(outer.root().string()),
+      fdf::testing::captures_for(outer));
+   CHECK(reversed.status == 2);
+   CHECK(reversed.err.find("root A") != std::string::npos);
+   CHECK(reversed.err.find("is inside root B") != std::string::npos);
+}
+
+TEST_CASE("fdf-diff: the same directory twice is refused")
+{
+   const Scratch scratch { "diff-identical" };
+   scratch.write_bytes("only.bin", std::string(16, 'z'));
+
+   const auto tool = fdf::testing::tool_path("FDF_DIFF_BIN", "build/fdf-diff");
+   const auto quoted = fdf::testing::shell_quote(scratch.root().string());
+   const auto result =
+      fdf::testing::run_tool(tool,
+                             scratch.root(),
+                             quoted + " " + quoted,
+                             fdf::testing::captures_for(scratch));
+   CHECK(result.status == 2);
+   CHECK(result.out.empty());
+   CHECK(result.err.find("same directory") != std::string::npos);
+}
+
 TEST_CASE("fdf-diff: neither tree is changed")
 {
    const Scratch first { "diff-readonly-a" };

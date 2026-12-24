@@ -18,6 +18,7 @@
 #include <fdf/byte_size.hpp>
 #include <fdf/render.hpp>
 #include <fdf/funnel.hpp>
+#include <fdf/roots.hpp>
 #include <fdf/scan.hpp>
 
 #include <chrono>
@@ -27,6 +28,7 @@
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #if defined(_WIN32)
@@ -304,6 +306,51 @@ int main(int argc, char* argv[])
 
    try
    {
+      // Owner ruling, 2026-12-24: with one root inside the other, every
+      // file of the inner root is visited once per root and lands in the
+      // partition as "on both sides" — the sides stop meaning anything and
+      // the tool's own totals stop adding up to the files that exist.
+      // Refuse the pair BEFORE the scan: on a large tree, refusing after
+      // hashing everything would be its own kind of failure. The guard
+      // fires only when both roots exist, so a missing root still earns
+      // its per-root "does not exist" line from the walk below.
+      std::error_code ec {};
+      const bool both_roots_present =
+         std::filesystem::is_directory(fdf::expanded_root(options.first), ec) &&
+         !ec &&
+         std::filesystem::is_directory(fdf::expanded_root(options.second),
+                                       ec) &&
+         !ec;
+      if (both_roots_present)
+      {
+         const auto overlap =
+            fdf::classify_root_overlap(options.first, options.second);
+         if (overlap == fdf::RootOverlap::Identical)
+         {
+            std::cerr << std::format(
+               "{}: roots A and B are the same directory '{}'; refusing to "
+               "compare a directory with itself\n",
+               kTool,
+               fdf::expanded_root(options.first).string());
+            return kExitInput;
+         }
+         if (overlap != fdf::RootOverlap::Disjoint)
+         {
+            const bool first_inside =
+               overlap == fdf::RootOverlap::FirstInsideSecond;
+            std::cerr << std::format(
+               "{}: root {} '{}' is inside root {} '{}'; every file under it "
+               "is also under the other root and would be counted as being "
+               "on both sides; refusing\n",
+               kTool,
+               first_inside ? "A" : "B",
+               (first_inside ? options.first : options.second).string(),
+               first_inside ? "B" : "A",
+               (first_inside ? options.second : options.first).string());
+            return kExitInput;
+         }
+      }
+
       fdf::ScanOptions scan_options {};
       scan_options.walk.suppress_symlink_report =
          options.suppress_symlink_report;
