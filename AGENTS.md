@@ -30,7 +30,7 @@ sits in one file per subject, listed next.
 | [`docs/TOOLS.md`](docs/TOOLS.md) | the helper scripts and make targets, and when to reach for one | before you type by hand something that is already automated |
 | [`docs/REUSE.md`](docs/REUSE.md) | which files may be copied into another repository, and what to adapt | you are migrating part of this project |
 | [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | terms used across these files | a term is unfamiliar |
-| [`docs/SUITE-SPEC.md`](docs/SUITE-SPEC.md) | the approved design of the `fdf-dupes` / `fdf-shared` / `fdf-diff` suite | before implementing any of it |
+| [`docs/SUITE-SPEC.md`](docs/SUITE-SPEC.md) | the approved design of the `fdf-dupes` / `fdf-shared` / `fdf-diff` suite — implemented and merged 2026-12-25; the matrices and D19–D34 hold what the implementation settled | before changing any of it |
 | [`docs/SUITE-PROPOSAL.md`](docs/SUITE-PROPOSAL.md) | why that suite was conceived; superseded by the spec where they differ | you want the reasoning, not the decisions |
 
 **One fact, one file.** Each of the above owns its subject; when you find the same fact stated in two
@@ -197,7 +197,7 @@ breaking one, stop and ask — never proceed on an assumption.**
 | Task | Command |
 |---|---|
 | Build binary | `make` → `build/fp` (the executable is `fp`; the project stays `fingerprint`) |
-| Unit tests | `make test` (Catch2 v3; runs both binaries — `fp_tests`, currently 60 cases / 1332 assertions, and the suite's `fdf_tests`, 133 / 546 as of 2026-12-25; also builds `build/fp`, which the integration cases drive) |
+| Unit tests | `make test` (Catch2 v3; runs both binaries — `fp_tests`, currently 60 cases / 1332 assertions, and the suite's `fdf_tests`, 134 / 548 as of 2026-12-25 after the D34 pins; also builds `build/fp`, which the integration cases drive) |
 | API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`). Published to GitHub Pages — verified 2026-12-12 by probe; see `docs/CI_AND_PAGES.md` |
 | Pick compiler | `make CXX=g++-16 …` |
 | Warnings as errors | `make EXTRA_CXXFLAGS=-Werror …` (what CI does) |
