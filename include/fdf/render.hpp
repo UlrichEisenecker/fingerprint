@@ -125,14 +125,18 @@ namespace fdf
    };
 
    /**
-    * @brief Escape one field for TSV (§8): `\\t`, `\\n`, `\\r` and `\\\\`.
+    * @brief Escape one field for TSV (§8): `\\t`, `\\n`, `\\r` — and `\\\\`
+    * on POSIX only.
     *
-    * The backslash is escaped too, so the field stays unambiguous even when a
-    * filename legitimately contains one. This is a convention a reader must
-    * know; §8 says so plainly, and `--null` or JSON exist for callers who would
-    * rather not.
+    * On POSIX the backslash is escaped too, so the field stays unambiguous
+    * even when a filename legitimately contains one (owner ruling,
+    * 2026-12-14, D19). On Windows it is not (owner amendment, 2026-12-25,
+    * D34): there the backslash is the path separator and can never appear in
+    * a filename, so path fields print their real separators. This is a
+    * convention a reader must know; §8 says so plainly, and `--null` or JSON
+    * exist for callers who would rather not.
     *
-    * @param field The raw field; bytes other than the four escaped pass through
+    * @param field The raw field; bytes other than the escaped pass through
     * unchanged.
     * @return The escaped field, safe to place between two tabs.
     */

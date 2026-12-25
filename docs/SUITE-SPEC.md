@@ -156,9 +156,12 @@ digest	size	root	path
 
 `--json` emits the same data as classes with member arrays, hand-written — no JSON dependency is added.
 Ordering is byte-order by root then path; identical inputs give byte-identical output (tested). Paths
-containing tabs or newlines are escaped in TSV with **backslash escapes** — `\t`, `\n`, `\r` and `\\`
-— the documented default *(owner, 2026-12-14)*. It is a convention, not a guarantee: the backslash is
-itself escaped, so the field stays unambiguous, but a reader has to know the convention to interpret it.
+containing tabs or newlines are escaped in TSV with **backslash escapes** — `\t`, `\n`, `\r` — the
+documented default *(owner, 2026-12-14)*. On POSIX, `\\` is escaped along with them, so the field stays
+unambiguous even when a filename legitimately contains a backslash; on Windows the backslash passes
+through *(owner amendment, 2026-12-25, D34)* — there it is the path separator and can never appear in a
+filename, so path fields print their real separators. It is a convention, not a guarantee: a reader has
+to know it to interpret it.
 `--null` offers NUL-terminated records in the style of `find -print0` for exactness without reading
 escapes, and **JSON is the lossless format** — it escapes by rule, and a JSON reader needs no convention
 at all. The three are a ladder rather than equivalents: TSV for reading and pipes, `--null` for shell

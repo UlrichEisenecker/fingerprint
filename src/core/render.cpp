@@ -474,6 +474,17 @@ namespace fdf
 {
    std::string escape_tsv_field(std::string_view field)
    {
+      // Owner amendment 2026-12-25 (D34, amending part of the 2026-12-14
+      // ruling under D19): a Windows file name can never contain a
+      // backslash — it is the path separator — so there is no ambiguity a
+      // doubled backslash could guard against, and path fields read better
+      // with their real separators. On POSIX the backslash stays escaped,
+      // because a file name there may legitimately contain one.
+#ifdef _WIN32
+      constexpr bool kEscapeBackslash { false };
+#else
+      constexpr bool kEscapeBackslash { true };
+#endif
       std::string out {};
       out.reserve(field.size());
       for (const char character : field)
@@ -481,7 +492,7 @@ namespace fdf
          switch (character)
          {
             case '\\':
-               out += "\\\\";
+               out += kEscapeBackslash ? "\\\\" : "\\";
                break;
             case '\t':
                out += "\\t";

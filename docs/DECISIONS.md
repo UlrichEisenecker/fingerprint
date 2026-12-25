@@ -538,7 +538,19 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
   header-only escaper that escapes `\t`, `\n` and `\r` (one value stays on one line) and passes
   backslashes through. Pinned in `render_test.cpp` with a synthetic root, so the pin runs on
   every platform. Should the owner ever want the Windows ROWS unescaped too, that reopens the
-  2026-12-14 ruling and belongs in its own decision.
+  2026-12-14 ruling and belongs in its own decision. (The owner did — see D34.)
+- **D34 — §8 amendment: Windows TSV fields pass backslashes through; path rows print real separators**
+  (owner decision, 2026-12-25, amending part of the 2026-12-14 escaping ruling recorded under D19; it is
+  the decision D33 left open). The original convention escaped `\\` in every TSV field, so a filename's
+  own backslash could not forge an escape — settled before the suite ever ran on Windows, where every
+  path field then printed `C:\\temp\\…` and the owner judged the noise not worth its keep. The
+  amendment's basis is that the ambiguity it guarded against cannot exist there: a Windows filename can
+  never contain a backslash, because the backslash *is* the separator. `escape_tsv_field` now escapes
+  `\\` on POSIX only; `\t`, `\n` and `\r` are escaped everywhere, JSON is unchanged (it escapes by
+  rule, `\\` included), `--null` is unchanged, and D33's header fix is untouched. Spec §8 carries the
+  amended wording at the line; `render_test.cpp` pins both branches with `#ifdef _WIN32`. A reader tool
+  that parsed Windows TSV under the old convention must be re-pointed at `--null` or JSON — the ladder
+  §8 describes — which is the documented answer for exactness anyway.
 
 
 ---
