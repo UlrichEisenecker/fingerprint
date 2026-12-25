@@ -98,6 +98,11 @@ annotated (`git tag -a`) and push them with the branch; if the branch has not mo
 own (`git push origin <tag>`), since `--follow-tags` carries nothing then. Do not re-tag: moving a
 published tag rewrites history for anyone who has already cloned it.
 
+Since 2026-12-25 (D36) releases also carry **built binaries**: a tag matching `v*.*.*` triggers
+`.github/workflows/release.yml`, which builds the four binaries on three platforms and attaches them
+to the GitHub Release — the workflow's mechanics live in [`CI_AND_PAGES.md`](CI_AND_PAGES.md), and the
+version all four binaries report is the repository's one common version (D35).
+
 History of the tags, as past-tense fact (this part does not rot). Only the two instructive ones are
 listed; **every tag carries a full annotation, and that is where release history lives** — read it with
 `git tag -n99` or `git show <tag>`. Do not extend the list below per release: a second copy of what git
