@@ -214,6 +214,21 @@ jobs:
                 printf '%s  %s\n' "$(../"$FP" "$f")" "$f" >> SHA256SUMS.txt
               done )
             tar czf "${NAME}.tar.gz" -C dist .
+            # The first dispatch run uploaded a 384-byte Windows artifact —
+            # the smoke test had passed in the same job, so fp.exe existed and
+            # worked, and either the archive or the upload was struck by the
+            # same infrastructure weather that failed the release job that
+            # run. Four executables cannot compress into 384 bytes, so the
+            # archive is now measured and its table published before the
+            # upload: a small artifact can no longer pass silently, and the
+            # listing says whether the tarball or the upload lost the bytes.
+            SIZE=$(wc -c < "${NAME}.tar.gz" | tr -d ' ')
+            echo "archive: ${NAME}.tar.gz ${SIZE} bytes"
+            tar tzvf "${NAME}.tar.gz"
+            if [ "$SIZE" -lt 1048576 ]; then
+              echo "archive is only ${SIZE} bytes — four executables cannot fit; failing here rather than uploading a stub"
+              exit 1
+            fi
             echo "ARTIFACT=${NAME}.tar.gz" >> "$GITHUB_ENV"
           }
           package > /tmp/package.log 2>&1 || {
@@ -254,9 +269,17 @@ jobs:
             NOTES+=$'- **windows-x86_64** — MinGW-w64 (UCRT), x86_64\n\n'
             NOTES+=$'Each archive holds fp, fdf-dupes, fdf-shared, fdf-diff and a SHA256SUMS.txt whose digests were produced by fp itself. OpenSSL is linked statically: nothing else needs to be installed.\n\n'
             NOTES+=$'The repository is the documentation of how these tools were built — see README.md and docs/DECISIONS.md.'
-            gh release create "$TAG" dist/*/* \
-              --title "$TAG" \
-              --notes "$NOTES"
+            # Create and upload are SEPARATE and the whole step is
+            # idempotent: the first dispatch run's release job died with
+            # GitHub's own "Internal server error", and a create-with-assets
+            # one-shot cannot be retried safely (the second attempt would meet
+            # "release already exists" half-finished). View-then-create, then
+            # an upload that clobbers: re-running this job — or dispatching
+            # it again — is always safe.
+            if ! gh release view "$TAG" > /dev/null 2>&1; then
+              gh release create "$TAG" --title "$TAG" --notes "$NOTES"
+            fi
+            gh release upload "$TAG" dist/*/* --clobber
           }
           # Wrapped like every other step that can fail on a machine neither
           # agent can see: the v0.3.0 run's release job died with a bare
