@@ -64,12 +64,21 @@ jobs:
       # If that package ever stops carrying static libraries, this is the step
       # to change — the failure mode is a link error, not a silent dynamic
       # dependency, because the link line names the .a files.
+      # The two Windows steps below are wrapped so a failure publishes its
+      # own log tail as a ::error:: annotation: the runners' logs need a token
+      # to read, annotations do not, and this repository's whole CI-reading
+      # discipline is built on the token-free half (scripts/ci-status.sh).
+      # Without the wrap, a red Windows job says only "exit code 1" — which is
+      # what the first two dry runs reported, twice.
       - name: Install MSYS2 UCRT toolchain
         if: runner.os == 'Windows'
         shell: bash
         run: |
+          set -uo pipefail
           if [ ! -d /c/msys64 ]; then
-            choco install msys2 --no-progress -y
+            choco install msys2 --no-progress -y > /tmp/win-step.log 2>&1 || {
+              echo "::error::win-toolchain: choco msys2 failed: $(grep -iE 'error|failed' /tmp/win-step.log | tail -6 | tr '\n' '|') @@ $(tail -8 /tmp/win-step.log | tr '\n' '|')"
+              exit 1; }
           fi
           # The Catch2 package is named "catch" in MSYS2, not "catch2" — the
           # catch2 spelling 404s at packages.msys2.org and killed the first
@@ -78,7 +87,12 @@ jobs:
           /c/msys64/usr/bin/bash -lc 'pacman -S --noconfirm --needed \
             make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
             mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-pkgconf \
-            mingw-w64-ucrt-x86_64-catch'
+            mingw-w64-ucrt-x86_64-catch' > /tmp/win-step.log 2>&1 || {
+            echo "::error::win-toolchain: pacman failed: $(grep -iE 'error|failed|target' /tmp/win-step.log | tail -8 | tr '\n' '|') @@ $(tail -8 /tmp/win-step.log | tr '\n' '|')"
+            exit 1; }
+          # The static-link plan stands on these two files existing; proving
+          # it here saves a confusing cmake error three steps later.
+          ls /c/msys64/ucrt64/lib/libcrypto.a /c/msys64/ucrt64/lib/libssl.a
 
       # --- the four binaries -------------------------------------------------
       - name: Build (POSIX, static OpenSSL)
@@ -94,6 +108,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
+          set -uo pipefail
           /c/msys64/usr/bin/bash -lc '
             set -eu
             export PATH=/ucrt64/bin:$PATH
@@ -104,7 +119,9 @@ jobs:
               -DOPENSSL_USE_STATIC_LIBS=TRUE \
               -DOPENSSL_ROOT_DIR=/ucrt64
             cmake --build build --parallel
-          '
+          ' > /tmp/win-build.log 2>&1 || {
+            echo "::error::win-build: $(grep -iE 'error|cannot|unable|not found|failed' /tmp/win-build.log | tail -10 | tr '\n' '|') @@ $(tail -10 /tmp/win-build.log | tr '\n' '|')"
+            exit 1; }
 
       # --- prove the binaries work before packaging them ---------------------
       - name: Smoke test
