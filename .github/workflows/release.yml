@@ -181,9 +181,10 @@ jobs:
           # own tail, because dry run six failed HERE with only "exit code 1"
           # and the inference (missing MinGW runtime DLLs at launch — fixed by
           # -static in the link flags) had to be made from absence of evidence.
-          smoke > step-logs/smoke.log 2>&1 || {
-            echo "::error::smoke: $(tail -10 step-logs/smoke.log | tr -d '\r' | tr '\n' '|')"
-            exit 1; }
+          if ! smoke 2>&1 | tee step-logs/smoke.log; then
+            echo "::error::smoke step failed — output above and in the windows-step-logs artifact"
+            exit 1
+          fi
 
       # --- package, with checksums from fp itself ----------------------------
       # One archive format everywhere — .tar.gz on all three platforms. The
@@ -245,16 +246,16 @@ jobs:
             # listing says whether the tarball or the upload lost the bytes.
             SIZE=$(wc -c < "${NAME}.tar.gz" | tr -d ' ')
             echo "archive: ${NAME}.tar.gz ${SIZE} bytes"
-            tar tzvf "${NAME}.tar.gz"
             if [ "$SIZE" -lt 1048576 ]; then
               echo "archive is only ${SIZE} bytes — four executables cannot fit; failing here rather than uploading a stub"
               exit 1
             fi
             echo "ARTIFACT=${NAME}.tar.gz" >> "$GITHUB_ENV"
           }
-          package > step-logs/package.log 2>&1 || {
-            echo "::error::package step failed — the full log is in the windows-step-logs artifact"
-            exit 1; }
+          if ! package 2>&1 | tee step-logs/package.log; then
+            echo "::error::package step failed — output above and in the windows-step-logs artifact"
+            exit 1
+          fi
       - name: Upload the step logs (always)
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4
