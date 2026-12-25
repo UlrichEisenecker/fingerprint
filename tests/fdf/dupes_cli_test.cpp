@@ -208,7 +208,7 @@ TEST_CASE("the version line is exact, and an empty tree is a clean report")
    const fdf::testing::Scratch scratch { "cli-version-empty" };
    const auto version = run(scratch, "--version");
    CHECK(version.status == 0);
-   CHECK(version.out == "fdf-dupes 0.2.0\n");
+   CHECK(version.out == "fdf-dupes 0.3.0\n");
 
    // The scratch is still empty at this point — nothing has been written.
    const auto empty_tree = run(scratch, ".");

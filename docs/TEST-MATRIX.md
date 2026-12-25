@@ -166,7 +166,7 @@ and the first thing encountered wins.
 
 | ID | Invocation | Input | Dest | Exit | Effect | Basis |
 |----|-----------|-------|------|------|--------|-------|
-| T200 | `--version` | — | — | 0 | stdout `fp 0.2.2`; no files touched | owner request |
+| T200 | `--version` | — | — | 0 | stdout `fp 0.3.0`; no files touched | owner request |
 | T201 | `in.txt --version` | readable | — | 0 | the version line; the operand before it is consumed, and nothing would follow it anyway | owner request + suite semantics |
 | T202 | `-x --version` | — | — | 1 | stderr names `'-x'` as an unknown option — a bad option BEFORE the flag errors first; only help wins wherever it appears (D24) | owner request |
 

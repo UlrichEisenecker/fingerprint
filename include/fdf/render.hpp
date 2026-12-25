@@ -86,7 +86,7 @@ namespace fdf
          /// Tool name recorded in the header.
          std::string tool { "fdf-dupes" };
          /// Version recorded in the header.
-         std::string version { "0.2.0" };
+         std::string version { "0.3.0" };
          /// ISO-8601 stamp of the run; empty means the caller has none to give.
          std::string as_of {};
          /// True when the run stopped early (§5): the output must not be

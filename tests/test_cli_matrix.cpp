@@ -575,8 +575,8 @@ namespace
       }
 
       // ---- V: the version flag (owner request, 2026-12-23) -----------------
-      table.push_back(make_row('V', "T200", "--version", 0, "fp 0.2.2"));
-      table.push_back(make_row('V', "T201", "in.txt --version", 0, "fp 0.2.2"));
+      table.push_back(make_row('V', "T200", "--version", 0, "fp 0.3.0"));
+      table.push_back(make_row('V', "T201", "in.txt --version", 0, "fp 0.3.0"));
       table.push_back(
          make_row('V', "T202", "-x --version", 1, "", "unknown option '-x'"));
 

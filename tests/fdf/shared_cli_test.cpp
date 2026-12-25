@@ -275,7 +275,7 @@ TEST_CASE("fdf-shared: the version line is exact, and a missing option value "
    const auto version = fdf::testing::run_tool(
       tool, scratch.root(), "--version", fdf::testing::captures_for(scratch));
    CHECK(version.status == 0);
-   CHECK(version.out == "fdf-shared 0.2.0\n");
+   CHECK(version.out == "fdf-shared 0.3.0\n");
 
    const auto sort_missing = fdf::testing::run_tool(
       tool, scratch.root(), "--sort", fdf::testing::captures_for(scratch));

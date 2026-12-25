@@ -41,7 +41,7 @@ namespace
    /// release and deliberately keeps no version sentence in the docs; this
    /// constant is the one place the binary states it, and cutting a release
    /// updates it with the tag. (0.2.2 = tag v0.2.2 as of 2026-12-23.)
-   constexpr std::string_view kVersion { "0.2.2" };
+   constexpr std::string_view kVersion { "0.3.0" };
 
    /**
     * @brief Delivers @p digest to the destination and format resolved by the

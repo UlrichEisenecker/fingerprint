@@ -231,7 +231,7 @@ explanation (`--sort=filesize` and `--summary` apply).
 | `--summary` | totals only; no individual files — and the report says so explicitly |
 | `--sort=groupsize\|filesize` | most reclaimable space first, or largest files first |
 | `--head-probe=<size>` | read at most this much of each candidate before hashing it; `K`, `M`, `G` are KiB/MiB/GiB (1024-based); bare numbers are bytes; default 4 MiB. It changes what a run *costs*, never what it *reports* |
-| `--version` | `fdf-dupes 0.2.0` and friends |
+| `--version` | `fdf-dupes 0.3.0` and friends |
 | `-h`, `-help`, `--help` | the manual — the same three spellings `fp` accepts |
 
 Read-only guarantees aside, the interesting contracts are the refusals: a root inside the other root,

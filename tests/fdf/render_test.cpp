@@ -73,7 +73,7 @@ TEST_CASE("TSV output carries §8's header and one row per file")
    const auto text = fdf::render(scan_result.classified());
 
    CHECK(text.starts_with(
-      "# tool=fdf-dupes version=0.2.0 as_of= incomplete=false\n"));
+      "# tool=fdf-dupes version=0.3.0 as_of= incomplete=false\n"));
    CHECK(text.find("# empty_files=0\n") != std::string::npos);
    CHECK(text.find("category\tsize\tpath\n") != std::string::npos);
 

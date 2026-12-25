@@ -41,7 +41,7 @@
 namespace
 {
    constexpr std::string_view kTool { "fdf-diff" };
-   constexpr std::string_view kVersion { "0.2.0" };
+   constexpr std::string_view kVersion { "0.3.0" };
 
    constexpr int kExitSuccess { 0 };
    constexpr int kExitUsage { 1 };

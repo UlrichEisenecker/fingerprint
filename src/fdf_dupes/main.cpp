@@ -35,7 +35,7 @@
 namespace
 {
    constexpr std::string_view kTool { "fdf-dupes" };
-   constexpr std::string_view kVersion { "0.2.0" };
+   constexpr std::string_view kVersion { "0.3.0" };
 
    /// Exit codes of §9. Findings never change these: duplicates found is data,
    /// not an error.

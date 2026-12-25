@@ -551,6 +551,26 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
   amended wording at the line; `render_test.cpp` pins both branches with `#ifdef _WIN32`. A reader tool
   that parsed Windows TSV under the old convention must be re-pointed at `--null` or JSON — the ladder
   §8 describes — which is the documented answer for exactness anyway.
+- **D35 — One version for the whole repository, and the first shared number is 0.3.0** (owner ruling,
+  2026-12-25). The consistency audit surfaced the split: `fp` reported 0.2.2 while the three suite
+  tools reported 0.2.0, and a reader may reasonably expect one version per repository. The owner chose
+  a **common version**: all four binaries carry the same number, bumped together at every release, and
+  the number they now share is **0.3.0** — a minor bump, because the suite's arrival is a feature
+  event for the repository, not a patch. Every `kVersion`, the renderer's default, the matrix pins
+  (fp T200/T201, the suite tools' CLI tests, the header pin in `render_test.cpp`) and the README moved
+  in one commit; the spec's §8 example header keeps its dated 0.2.0 as the example it is.
+- **D36 — The first binary releases: built by CI, statically linked, Apple Silicon and x86_64 only**
+  (owner rulings, 2026-12-25, on the four questions the feasibility analysis raised). (a) Releases
+  carry downloadable binaries, produced by a `release.yml` workflow on annotated tags — the
+  repository's existing release convention, no new machinery. (b) **OpenSSL is linked statically** on
+  every platform, so an artifact runs where its platform runs without installing anything; the pinned
+  version is the one the development machines already run (4.1.1 at the time of writing). (c) **macOS
+  ships Apple Silicon only** — the arm64 runner's native output; Intel Macs are excluded deliberately
+  rather than by a universal-binary spike nobody asked for. (d) **Windows is built by CI too**, through
+  the project's existing CMake/MinGW path — the earlier assumption that only the owner's machine could
+  produce Windows binaries did not survive checking: the runners and the route-3 build make it a job
+  like any other. Checksums ride along, produced by `fp` itself — the tool fingerprinting its own
+  release, which is the repository's whole point on a good day.
 
 
 ---

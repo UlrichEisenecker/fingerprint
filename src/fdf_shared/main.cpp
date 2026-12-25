@@ -37,7 +37,7 @@
 namespace
 {
    constexpr std::string_view kTool { "fdf-shared" };
-   constexpr std::string_view kVersion { "0.2.0" };
+   constexpr std::string_view kVersion { "0.3.0" };
 
    /// Exit codes of §9. Findings never change these.
    constexpr int kExitSuccess { 0 };
