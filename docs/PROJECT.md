@@ -8,28 +8,38 @@ Documentation set introduced by [`AGENTS.md`](../AGENTS.md); that file is the in
 
 ## Repository description (GitHub "About")
 
-Canonical text for the repository's About field, kept here so it survives machine changes:
+Canonical text for the repository's About field, kept here so it survives machine changes — **updated
+2026-12-25** for the suite merge, applied by the owner through the GitHub web UI and verified by
+read-back the same day (339 characters, `description` field answered 200 unauthenticated):
 
-> SHA-256 file fingerprint CLI in C++23. This repository demonstrates code and documentation creation
-> with locally executed LLMs: not a single line is written by hand — every change is requested from and
-> performed by an LLM, instructed and orchestrated by &#64;UlrichEisenecker.
+> SHA-256 fingerprint CLI plus a read-only duplicate-file suite (fdf-dupes, fdf-shared, fdf-diff) in
+> C++23. This repository demonstrates code and documentation creation with locally executed LLMs: not a
+> single line is written by hand — every change is requested from and performed by an LLM, instructed and
+> orchestrated by &#64;UlrichEisenecker.
 
 (The handle is written as the HTML entity `&#64;` because Doxygen treats a leading `@` as a command;
 both GitHub and the generated docs render it as `@UlrichEisenecker`.)
+
+The text it replaces (2026-12-06 through 2026-12-25) described only `fp` — "SHA-256 file fingerprint
+CLI in C++23 …" — and became inaccurate the moment the suite landed, exactly as SUITE-SPEC §12
+predicted. The previously mentioned 213-character short variant was never recorded in this file and is
+retired with the old canonical text; the 350-character cap above is the constraint any future variant
+must respect.
 
 Applying it requires the GitHub web UI or a repo-scoped token that the owner supplies; the SSH key used
 for `git push` cannot call the REST API. Do not go looking for other credentials to do this (constraint
 3) — ask instead.
 
-Status: **closed**. Applied by the owner through the GitHub web UI on 2026-12-06 and declared complete
-by the owner the same day. Treat this as finished — do not re-open it, and do not go looking for a token
-that would let an agent change it.
+Status: **closed**. First applied by the owner through the GitHub web UI on 2026-12-06 and declared complete
+by the owner the same day; re-applied on 2026-12-25 with the suite text above. Treat the field as the
+owner's — do not re-open it, and do not go looking for a token that would let an agent change it.
 
 **The original evidence rule is obsolete.** This section used to read that only the owner could see the
 field, because the repository was private and anonymous reads of its metadata returned `Not Found`. That
-stopped being true when the owner made the repository public on 2026-12-10. Measured on 2026-12-12: an
-unauthenticated request to `/repos/UlrichEisenecker/fingerprint` answers 200 with `private` false, and its
-`description` field holds the canonical text above — 272 characters, with `&#64;` rendered as `@`. Any agent
+stopped being true when the owner made the repository public on 2026-12-10. Measured on 2026-12-12, and
+again on 2026-12-25 after the re-application: an unauthenticated request to
+`/repos/UlrichEisenecker/fingerprint` answers 200 with `private` false, and its `description` field holds
+the canonical text above — 339 characters as of 2026-12-25, with `&#64;` rendered as `@`. Any agent
 can therefore read the field back without credentials: reading needs no token, only *writing* does, so
 constraint 3 still forbids hunting for one. Which other routes answer anonymously is recorded once, in
 [`CI_AND_PAGES.md`](CI_AND_PAGES.md) under *Reading CI results*, rather than repeated here.
@@ -40,8 +50,7 @@ concerns files inside the repository and the About field is not one.
 
 When supplying text for that field, hand the owner a plain-text block: GitHub renders the description as
 plain text (no Markdown, no HTML) and caps it at 350 characters, so markup would show up literally and
-eat the budget. The canonical text above is 272 characters; a 213-character short variant exists for
-places with tighter limits.
+eat the budget. The canonical text above is 339 characters as of 2026-12-25.
 
 ## Published design transcript (`docs/HISTORY.md`)
 
