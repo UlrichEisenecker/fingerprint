@@ -53,8 +53,11 @@ jobs:
           curl -fsSLO "https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz"
           tar xzf "openssl-${OPENSSL_VERSION}.tar.gz"
           cd "openssl-${OPENSSL_VERSION}"
+          # no-man is NOT a valid option in the pinned OpenSSL line — it was
+          # measured rejected ("Unsupported options: no-man", exit 255) in the
+          # first dry run, 2026-12-25; do not reintroduce it from habit.
           ./Configure ${{ matrix.openssl-target }} \
-            no-shared no-tests no-docs no-man
+            no-shared no-tests no-docs
           make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)"
       # Windows takes the MSYS2 UCRT toolchain instead: the same MinGW path the
       # owner's machine verified (route-3), with MSYS2's own OpenSSL package.
@@ -68,10 +71,14 @@ jobs:
           if [ ! -d /c/msys64 ]; then
             choco install msys2 --no-progress -y
           fi
+          # The Catch2 package is named "catch" in MSYS2, not "catch2" — the
+          # catch2 spelling 404s at packages.msys2.org and killed the first
+          # dry run's Windows job (measured 2026-12-25; the package provides
+          # Catch2 3.16.1, the same line the development machines use).
           /c/msys64/usr/bin/bash -lc 'pacman -S --noconfirm --needed \
             make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
             mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-pkgconf \
-            mingw-w64-ucrt-x86_64-catch2'
+            mingw-w64-ucrt-x86_64-catch'
 
       # --- the four binaries -------------------------------------------------
       - name: Build (POSIX, static OpenSSL)
