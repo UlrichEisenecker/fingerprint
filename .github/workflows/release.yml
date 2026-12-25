@@ -1,0 +1,183 @@
+# Provenance: created by locally executed LLMs, instructed and orchestrated by
+# Ulrich Eisenecker.
+#
+# Release workflow (D36, 2026-12-25): annotated tags matching v*.*.* build the
+# four binaries on all three platforms and attach them to a GitHub Release; a
+# workflow_dispatch run builds and uploads the artifacts WITHOUT creating a
+# release, so the build can be exercised before any tag exists. A tag like
+# v0.0.0-test deliberately does NOT match the pattern — it is the dry-run
+# vehicle: full build, no public release.
+#
+# Decisions baked in here, all owner-ruled: OpenSSL is linked statically on
+# every platform (the pinned version is the one the development machines run);
+# macOS ships Apple Silicon only (the arm64 runner's native output); Windows is
+# built by CI through the project's CMake/MinGW path. Checksums are produced by
+# fp itself — the tool fingerprinting its own release.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  OPENSSL_VERSION: "4.1.1"
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            name: linux-x86_64
+            openssl-target: linux-x86_64
+          - os: macos-15
+            name: macos-apple-silicon
+            openssl-target: darwin64-arm64-cc
+          - os: windows-latest
+            name: windows-x86_64
+    steps:
+      - uses: actions/checkout@v4
+
+      # --- OpenSSL, built statically from the pinned upstream source --------
+      - name: Build OpenSSL (static)
+        if: runner.os != 'Windows'
+        run: |
+          set -eu
+          curl -fsSLO "https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz"
+          tar xzf "openssl-${OPENSSL_VERSION}.tar.gz"
+          cd "openssl-${OPENSSL_VERSION}"
+          ./Configure ${{ matrix.openssl-target }} \
+            no-shared no-tests no-docs no-man
+          make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)"
+      # Windows takes the MSYS2 UCRT toolchain instead: the same MinGW path the
+      # owner's machine verified (route-3), with MSYS2's own OpenSSL package.
+      # If that package ever stops carrying static libraries, this is the step
+      # to change — the failure mode is a link error, not a silent dynamic
+      # dependency, because the link line names the .a files.
+      - name: Install MSYS2 UCRT toolchain
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if [ ! -d /c/msys64 ]; then
+            choco install msys2 --no-progress -y
+          fi
+          /c/msys64/usr/bin/bash -lc 'pacman -S --noconfirm --needed \
+            make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
+            mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-pkgconf \
+            mingw-w64-ucrt-x86_64-catch2'
+
+      # --- the four binaries -------------------------------------------------
+      - name: Build (POSIX, static OpenSSL)
+        if: runner.os != 'Windows'
+        run: |
+          set -eu
+          OSSL="$GITHUB_WORKSPACE/openssl-${OPENSSL_VERSION}"
+          make -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)" all \
+            OPENSSL_CFLAGS="-I${OSSL}/include" \
+            OPENSSL_LIBS="${OSSL}/libcrypto.a ${OSSL}/libssl.a -lpthread -ldl"
+          strip build/fp build/fdf-dupes build/fdf-shared build/fdf-diff
+      - name: Build (Windows, CMake/MinGW, static OpenSSL)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          /c/msys64/usr/bin/bash -lc '
+            set -eu
+            export PATH=/ucrt64/bin:$PATH
+            cmake -S . -B build \
+              -G "MSYS Makefiles" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DFINGERPRINT_BUILD_FULL=ON \
+              -DOPENSSL_USE_STATIC_LIBS=TRUE \
+              -DOPENSSL_ROOT_DIR=/ucrt64
+            cmake --build build --parallel
+          '
+
+      # --- prove the binaries work before packaging them ---------------------
+      - name: Smoke test
+        shell: bash
+        run: |
+          set -eu
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            FP=build/fp.exe; TOOLS="build/fdf-dupes.exe build/fdf-shared.exe build/fdf-diff.exe"
+          else
+            FP=build/fp; TOOLS="build/fdf-dupes build/fdf-shared build/fdf-diff"
+          fi
+          "$FP" --version
+          for t in $TOOLS; do "$t" --version; done
+          # The tool fingerprints its own input; the platform tool is the referee.
+          MINE="$("$FP" README.md)"
+          if command -v sha256sum >/dev/null 2>&1; then
+            REF="$(sha256sum README.md | cut -d' ' -f1)"
+          else
+            REF="$(shasum -a 256 README.md | cut -d' ' -f1)"
+          fi
+          [ "$MINE" = "$REF" ] || { echo "digest mismatch: $MINE vs $REF"; exit 1; }
+          echo "smoke test ok: $MINE"
+
+      # --- package, with checksums from fp itself ----------------------------
+      - name: Package
+        shell: bash
+        run: |
+          set -eu
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            mkdir dist
+            cp build/fp.exe build/fdf-dupes.exe build/fdf-shared.exe build/fdf-diff.exe dist/
+            ( cd dist
+              : > SHA256SUMS.txt
+              for f in fp.exe fdf-dupes.exe fdf-shared.exe fdf-diff.exe; do
+                printf '%s  %s\n' "$(../build/fp.exe "$f")" "$f" >> SHA256SUMS.txt
+              done )
+            tar -caf fingerprint-windows-x86_64.zip -C dist .
+            echo "ARTIFACT=fingerprint-windows-x86_64.zip" >> "$GITHUB_ENV"
+          else
+            FP=build/fp
+            VERSION="$("$FP" --version | cut -d' ' -f2)"
+            NAME="fingerprint-${VERSION}-${{ matrix.name }}"
+            mkdir dist
+            cp build/fp build/fdf-dupes build/fdf-shared build/fdf-diff dist/
+            ( cd dist
+              : > SHA256SUMS.txt
+              for f in fp fdf-dupes fdf-shared fdf-diff; do
+                printf '%s  %s\n' "$(../"$FP" "$f")" "$f" >> SHA256SUMS.txt
+              done )
+            tar czf "${NAME}.tar.gz" -C dist .
+            echo "ARTIFACT=${NAME}.tar.gz" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ env.ARTIFACT }}
+          if-no-files-found: error
+
+  release:
+    name: create the GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          ls -R dist
+          NOTES=$'Four statically-linked binaries, one per platform, built by CI (D36):\n\n'
+          NOTES+=$'- **linux-x86_64** — Ubuntu 24.04, x86_64\n'
+          NOTES+=$'- **macos-apple-silicon** — macOS 15, arm64 (Intel is not covered)\n'
+          NOTES+=$'- **windows-x86_64** — MinGW-w64 (UCRT), x86_64\n\n'
+          NOTES+=$'Each archive holds fp, fdf-dupes, fdf-shared, fdf-diff and a SHA256SUMS.txt whose digests were produced by fp itself. OpenSSL is linked statically: nothing else needs to be installed.\n\n'
+          NOTES+=$'The repository is the documentation of how these tools were built — see README.md and docs/DECISIONS.md.'
+          gh release create "${GITHUB_REF_NAME}" dist/*/* \
+            --title "${GITHUB_REF_NAME}" \
+            --notes "${NOTES}"

@@ -10,6 +10,20 @@
 Documentation set introduced by [`AGENTS.md`](../AGENTS.md); that file is the index. Moved here from
 `AGENTS.md` on 2026-12-14.
 
+## Release workflow (`.github/workflows/release.yml`)
+
+Added 2026-12-25 with the first binary release (D36). Annotated tags matching `v*.*.*` build the four
+binaries on three platforms and attach them to a GitHub Release; `workflow_dispatch` runs the same builds
+and uploads the artifacts **without** creating a release, which is how the workflow is exercised before
+any tag exists. A tag that does not match the pattern (e.g. `v0.0.0-test`) is the dry-run vehicle:
+full build, no public release. Per platform: Linux and macOS build the pinned OpenSSL from upstream
+source and link it **statically** into the binaries (`make all` with `OPENSSL_CFLAGS`/`OPENSSL_LIBS`
+overridden on the command line — the Makefile's pkg-config defaults are only defaults); Windows builds
+through MSYS2's UCRT toolchain and the project's CMake path (`FINGERPRINT_BUILD_FULL=ON`, static
+OpenSSL from MSYS2's package). Every platform smoke-tests its binaries — `--version`, plus `fp`
+fingerprinting `README.md` against the platform's own digest tool — before packaging. Each archive
+carries `fp`, the three suite tools, and a `SHA256SUMS.txt` whose digests `fp` produced itself.
+
 ## CI (`.github/workflows/ci.yml`)
 
 Matrix: `ubuntu-24.04` + `g++`/libstdc++, and `macos-15` + Apple clang/libc++. Steps: dependency
