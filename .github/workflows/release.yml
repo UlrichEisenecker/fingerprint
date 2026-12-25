@@ -126,7 +126,7 @@ jobs:
               -DFINGERPRINT_BUILD_FULL=ON \
               -DOPENSSL_USE_STATIC_LIBS=TRUE \
               -DOPENSSL_ROOT_DIR=/ucrt64 \
-              -DCMAKE_EXE_LINKER_FLAGS="-lbcrypt -lcrypt32 -lws2_32"
+              -DCMAKE_EXE_LINKER_FLAGS="-static -lbcrypt -lcrypt32 -lws2_32"
             cmake --build build --parallel
           ' _ "$WS" > /tmp/win-build.log 2>&1 || {
             echo "::error::win-build: $(grep -iE 'error|cannot|unable|not found|failed' /tmp/win-build.log | tail -10 | tr '\n' '|') @@ $(tail -10 /tmp/win-build.log | tr '\n' '|')"
@@ -136,23 +136,33 @@ jobs:
       - name: Smoke test
         shell: bash
         run: |
-          set -eu
-          if [ "${RUNNER_OS}" = "Windows" ]; then
-            FP=build/fp.exe; TOOLS="build/fdf-dupes.exe build/fdf-shared.exe build/fdf-diff.exe"
-          else
-            FP=build/fp; TOOLS="build/fdf-dupes build/fdf-shared build/fdf-diff"
-          fi
-          "$FP" --version
-          for t in $TOOLS; do "$t" --version; done
-          # The tool fingerprints its own input; the platform tool is the referee.
-          MINE="$("$FP" README.md)"
-          if command -v sha256sum >/dev/null 2>&1; then
-            REF="$(sha256sum README.md | cut -d' ' -f1)"
-          else
-            REF="$(shasum -a 256 README.md | cut -d' ' -f1)"
-          fi
-          [ "$MINE" = "$REF" ] || { echo "digest mismatch: $MINE vs $REF"; exit 1; }
-          echo "smoke test ok: $MINE"
+          set -uo pipefail
+          smoke() {
+            set -eu
+            if [ "${RUNNER_OS}" = "Windows" ]; then
+              FP=build/fp.exe; TOOLS="build/fdf-dupes.exe build/fdf-shared.exe build/fdf-diff.exe"
+            else
+              FP=build/fp; TOOLS="build/fdf-dupes build/fdf-shared build/fdf-diff"
+            fi
+            "$FP" --version
+            for t in $TOOLS; do "$t" --version; done
+            # The tool fingerprints its own input; the platform tool is the referee.
+            MINE="$("$FP" README.md)"
+            if command -v sha256sum >/dev/null 2>&1; then
+              REF="$(sha256sum README.md | cut -d' ' -f1)"
+            else
+              REF="$(shasum -a 256 README.md | cut -d' ' -f1)"
+            fi
+            [ "$MINE" = "$REF" ] || { echo "digest mismatch: $MINE vs $REF"; exit 1; }
+            echo "smoke test ok: $MINE"
+          }
+          # Wrapped like the Windows build steps: a failure here publishes its
+          # own tail, because dry run six failed HERE with only "exit code 1"
+          # and the inference (missing MinGW runtime DLLs at launch — fixed by
+          # -static in the link flags) had to be made from absence of evidence.
+          smoke > /tmp/smoke.log 2>&1 || {
+            echo "::error::smoke: $(tail -10 /tmp/smoke.log | tr '\n' '|')"
+            exit 1; }
 
       # --- package, with checksums from fp itself ----------------------------
       - name: Package
