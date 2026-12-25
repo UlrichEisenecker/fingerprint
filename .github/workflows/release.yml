@@ -111,6 +111,12 @@ jobs:
           set -uo pipefail
           /c/msys64/usr/bin/bash -lc '
             set -eu
+            # -l makes this a LOGIN shell, and a login shell starts in $HOME —
+            # the second dry run measured cmake pointed at
+            # C:/msys64/home/runneradmin, which has no CMakeLists.txt. The
+            # workspace is named explicitly so the step never depends on
+            # where a shell happens to start.
+            cd "$(cygpath -u "$GITHUB_WORKSPACE")"
             export PATH=/ucrt64/bin:$PATH
             cmake -S . -B build \
               -G "MSYS Makefiles" \
