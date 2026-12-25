@@ -19,6 +19,16 @@ on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: >-
+          Create the release for this EXISTING tag (e.g. v0.3.0) after the
+          builds. Empty: build and upload artifacts only. This is the route
+          for a tag whose release job failed: the no-re-tag rule (PROJECT.md)
+          keeps the tag itself untouched, and the run happens from this file's
+          current version on main.
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -219,7 +229,9 @@ jobs:
   release:
     name: create the GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >-
+      startsWith(github.ref, 'refs/tags/') ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -228,15 +240,28 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          # The tag comes from the push, or from the dispatch input when a
+          # failed tag's release is being recreated without moving the tag.
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.tag || github.ref_name }}
         run: |
-          set -eu
-          ls -R dist
-          NOTES=$'Four statically-linked binaries, one per platform, built by CI (D36):\n\n'
-          NOTES+=$'- **linux-x86_64** — Ubuntu 24.04, x86_64\n'
-          NOTES+=$'- **macos-apple-silicon** — macOS 15, arm64 (Intel is not covered)\n'
-          NOTES+=$'- **windows-x86_64** — MinGW-w64 (UCRT), x86_64\n\n'
-          NOTES+=$'Each archive holds fp, fdf-dupes, fdf-shared, fdf-diff and a SHA256SUMS.txt whose digests were produced by fp itself. OpenSSL is linked statically: nothing else needs to be installed.\n\n'
-          NOTES+=$'The repository is the documentation of how these tools were built — see README.md and docs/DECISIONS.md.'
-          gh release create "${GITHUB_REF_NAME}" dist/*/* \
-            --title "${GITHUB_REF_NAME}" \
-            --notes "${NOTES}"
+          set -uo pipefail
+          create() {
+            set -eu
+            ls -R dist
+            NOTES=$'Four statically-linked binaries, one per platform, built by CI (D36):\n\n'
+            NOTES+=$'- **linux-x86_64** — Ubuntu 24.04, x86_64\n'
+            NOTES+=$'- **macos-apple-silicon** — macOS 15, arm64 (Intel is not covered)\n'
+            NOTES+=$'- **windows-x86_64** — MinGW-w64 (UCRT), x86_64\n\n'
+            NOTES+=$'Each archive holds fp, fdf-dupes, fdf-shared, fdf-diff and a SHA256SUMS.txt whose digests were produced by fp itself. OpenSSL is linked statically: nothing else needs to be installed.\n\n'
+            NOTES+=$'The repository is the documentation of how these tools were built — see README.md and docs/DECISIONS.md.'
+            gh release create "$TAG" dist/*/* \
+              --title "$TAG" \
+              --notes "$NOTES"
+          }
+          # Wrapped like every other step that can fail on a machine neither
+          # agent can see: the v0.3.0 run's release job died with a bare
+          # "exit code 1", and the tag's commit carried the unwrapped version,
+          # so a UI re-run could not have learned anything new.
+          create > /tmp/release.log 2>&1 || {
+            echo "::error::release: $(grep -iE 'error|fail|not found|denied' /tmp/release.log | tail -6 | tr '\n' '|') @@ $(tail -8 /tmp/release.log | tr '\n' '|')"
+            exit 1; }
