@@ -264,7 +264,12 @@ TEST_CASE("JSON escapes what JSON must escape, and passes valid UTF-8 through")
    // through; the control characters are still escaped.
    CHECK(fdf::escape_tsv_field("a\tb\nc\\d\re") == "a\\tb\\nc\\d\\re");
 #else
-   CHECK(fdf::escape_tsv_field("a\tb\nc\\d\re") == "a\\tb\nc\\\\d\\re");
+   // The POSIX expectation lost one backslash pair when this check was
+   // split into the #ifdef branches (a9b11a3): a raw "\n" here is not
+   // the two-character escape escape_tsv_field produces. The value the
+   // function has always produced on POSIX — and the pre-split test
+   // pinned — is restored; D34 changed the Windows behaviour only.
+   CHECK(fdf::escape_tsv_field("a\tb\nc\\d\re") == "a\\tb\\nc\\\\d\\re");
 #endif
 
    const fdf::testing::Scratch scratch { "render-json" };
