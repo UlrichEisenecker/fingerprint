@@ -125,7 +125,8 @@ jobs:
               -DCMAKE_BUILD_TYPE=Release \
               -DFINGERPRINT_BUILD_FULL=ON \
               -DOPENSSL_USE_STATIC_LIBS=TRUE \
-              -DOPENSSL_ROOT_DIR=/ucrt64
+              -DOPENSSL_ROOT_DIR=/ucrt64 \
+              -DCMAKE_EXE_LINKER_FLAGS="-lbcrypt -lcrypt32 -lws2_32"
             cmake --build build --parallel
           ' _ "$WS" > /tmp/win-build.log 2>&1 || {
             echo "::error::win-build: $(grep -iE 'error|cannot|unable|not found|failed' /tmp/win-build.log | tail -10 | tr '\n' '|') @@ $(tail -10 /tmp/win-build.log | tr '\n' '|')"
