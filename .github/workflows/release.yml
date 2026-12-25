@@ -109,14 +109,16 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          # The workspace travels as a POSITIONAL ARGUMENT, not an
+          # environment variable: dry run three measured GITHUB_WORKSPACE
+          # unbound inside the msys shell (the outer git-bash step starts in
+          # the workspace, so $PWD is the workspace in a path form both shells
+          # read), and dry run two measured that a login shell starts in $HOME.
+          # Neither shell behaviour is trusted; the argument is.
+          WS="$PWD"
           /c/msys64/usr/bin/bash -lc '
             set -eu
-            # -l makes this a LOGIN shell, and a login shell starts in $HOME —
-            # the second dry run measured cmake pointed at
-            # C:/msys64/home/runneradmin, which has no CMakeLists.txt. The
-            # workspace is named explicitly so the step never depends on
-            # where a shell happens to start.
-            cd "$(cygpath -u "$GITHUB_WORKSPACE")"
+            cd "$1"
             export PATH=/ucrt64/bin:$PATH
             cmake -S . -B build \
               -G "MSYS Makefiles" \
@@ -125,7 +127,7 @@ jobs:
               -DOPENSSL_USE_STATIC_LIBS=TRUE \
               -DOPENSSL_ROOT_DIR=/ucrt64
             cmake --build build --parallel
-          ' > /tmp/win-build.log 2>&1 || {
+          ' _ "$WS" > /tmp/win-build.log 2>&1 || {
             echo "::error::win-build: $(grep -iE 'error|cannot|unable|not found|failed' /tmp/win-build.log | tail -10 | tr '\n' '|') @@ $(tail -10 /tmp/win-build.log | tr '\n' '|')"
             exit 1; }
 
