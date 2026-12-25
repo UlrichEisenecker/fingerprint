@@ -66,6 +66,64 @@ TEST_CASE("an -o name that already ends in .sha256 is not doubled")
    CHECK_FALSE(std::filesystem::exists(scratch.file("digest.sha256.sha256")));
 }
 
+TEST_CASE("a suffix spelled in other case is recognised, with a note")
+{
+   // D21 / matrix T052: the "already suffixed?" comparison is
+   // case-insensitive, the chosen name is written as-is, and the stderr
+   // note keeps the recognition from being silent.
+   const TempDir scratch("suffix-case");
+   copy_program(scratch, "fpCase");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpCase -hex -o digest.SHA256 in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status == 0);
+   CHECK(std::filesystem::exists(scratch.file("digest.SHA256")));
+   CHECK_FALSE(std::filesystem::exists(scratch.file("digest.SHA256.sha256")));
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("treating '.SHA256'"));
+}
+
+TEST_CASE("a bare .sha256 output name is refused, not doubled")
+{
+   // D22 / matrix T053: the result would be the hidden file
+   // ".sha256.sha256"; an error beats a hidden pile-on (owner's wording).
+   const TempDir scratch("suffix-hidden");
+   copy_program(scratch, "fpHidden");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpHidden -hex -o .sha256 in.txt") };
+
+   INFO("stderr: " << result.error);
+   // run_in yields the raw std::system() status by design (test_support.hpp),
+   // so the check is "refused", not "refused with code 1"; the matrix suite
+   // pins the exact code separately.
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error, Catch::Matchers::ContainsSubstring("hidden file"));
+   CHECK_FALSE(std::filesystem::exists(scratch.file(".sha256.sha256")));
+}
+
+TEST_CASE("an -o path ending in a separator is refused")
+{
+   // D22 / matrix T054: same reasoning as the bare-suffix case — the digest
+   // would land in a hidden file inside the directory.
+   const TempDir scratch("suffix-separator");
+   copy_program(scratch, "fpSep");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+   std::filesystem::create_directory(scratch.path() / "sub");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpSep -hex -o sub/ in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error, Catch::Matchers::ContainsSubstring("separator"));
+   CHECK_FALSE(std::filesystem::exists(scratch.path() / "sub" / ".sha256"));
+}
+
 TEST_CASE("an existing destination file is refused and left untouched")
 {
    const TempDir scratch("clobber-refused");
@@ -108,20 +166,62 @@ TEST_CASE(
    copy_program(scratch, "fpLink");
    write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
 
+   // Creating a symlink needs a privilege this process may not have
+   // (Windows: developer mode or admin, measured 2026-12-19); where the
+   // platform refuses, the case skips instead of failing — the same probe
+   // pattern as the hard-link and symlink cases in the suite's tests.
    std::error_code ignored;
    std::filesystem::create_symlink(
       "nowhere", scratch.file("ghost.sha256"), ignored);
-   REQUIRE_FALSE(ignored);
+   if (ignored)
+   {
+      SKIP("this platform refuses to create symlinks for this process");
+   }
 
    // Writing through it would create a file the user never named, so "nothing
-   // here" must not be decided by following the link.
+   // here" must not be decided by following the link. Since D23 (matrix T075)
+   // the message also names the destination as a symbolic link, so the check
+   // pins that wording rather than the older "refusing to overwrite".
    const RunResult result { run_in(scratch.path(),
                                    "./fpLink -hex -o ghost in.txt") };
 
    INFO("stderr: " << result.error);
    CHECK(result.status != 0);
    CHECK_THAT(result.error,
-              Catch::Matchers::ContainsSubstring("refusing to overwrite"));
+              Catch::Matchers::ContainsSubstring("symbolic link"));
+}
+
+TEST_CASE("a missing output directory is named as such")
+{
+   // T055: the fixable cause gets its own message instead of the generic
+   // write failure that would follow from opening the file.
+   const TempDir scratch("missing-outdir");
+   copy_program(scratch, "fpNoDir");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpNoDir -hex -o nodir/out in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("does not exist"));
+}
+
+TEST_CASE("a directory as input is refused by name")
+{
+   // T114: without the pre-check the failure surfaces as a generic
+   // unreadable-input error whose wording hides what the input was.
+   const TempDir scratch("dir-as-input");
+   copy_program(scratch, "fpDirIn");
+   std::filesystem::create_directory(scratch.file("subdir"));
+
+   const RunResult result { run_in(scratch.path(), "./fpDirIn subdir") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("is a directory"));
 }
 
 TEST_CASE("console output is unaffected by the suffix and overwrite rules")

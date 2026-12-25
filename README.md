@@ -95,7 +95,9 @@ Usage: fp [options] <input-file>
   -b, --binary          Force the raw 32-byte binary form (requires -o).
   -f, --force           Replace an existing destination file; without it an
                         existing file is refused.
-  -?, -h, -help         Show help and exit successfully.
+  -h, -help, --help     Show help and exit successfully. (`-?` was removed
+                        by owner ruling D26: zsh expands it as a glob.)
+  --version             Print `fp <version>` and exit successfully.
 ```
 
 | Flags            | Format | Destination             | Exit code on success |
@@ -192,6 +194,62 @@ macOS). That is deliberate subterfuge by whoever ran the command rather than a m
 scope. And between the existence check and the write there is a window in which another process could create
 that name — closing it needs `O_EXCL` at open time, a platform-specific call deliberately not taken on for a
 single-user tool.
+
+## The duplicate-file suite: `fdf-dupes`, `fdf-shared`, `fdf-diff`
+
+Three report-only tools over one shared core (`libfdfcore`), designed in
+[`docs/SUITE-SPEC.md`](docs/SUITE-SPEC.md) and built like everything else here — by locally executed
+LLMs, under the owner's direction. They answer three questions about duplicate *content*:
+
+| Tool | Question | Roots |
+|------|----------|-------|
+| `fdf-dupes` | Which files duplicate each other **inside one tree**? | one directory |
+| `fdf-shared` | Which content exists in **both** of two directories? | two directories |
+| `fdf-diff` | Where does each file's content occur — only in A, only in B, or both? | two directories |
+
+**They never delete, rename, move, link or modify anything** — that is the whole point: the report is
+the product, and the deletion decision stays with the reader. Findings never change the exit code;
+duplicates found is data, not an error. The complete option behaviour of every tool — every flag,
+every refusal, every message shape — is a numbered contract in
+[`TEST-MATRIX-FDF-DUPES.md`](docs/TEST-MATRIX-FDF-DUPES.md),
+[`…-FDF-SHARED.md`](docs/TEST-MATRIX-FDF-SHARED.md) and
+[`…-FDF-DIFF.md`](docs/TEST-MATRIX-FDF-DIFF.md); those tables are the specification, and the test
+suites pin their rows.
+
+### Flags
+
+`fdf-dupes [options] <directory>` — and `fdf-shared` / `fdf-diff` `[options] <directory-A>
+<directory-B>`. All three accept the same options;
+`fdf-diff` reports files rather than groups, so `--sort=groupsize` is refused there with an
+explanation (`--sort=filesize` and `--summary` apply).
+
+| Option | Meaning |
+|--------|---------|
+| `--json` | JSON output — the full record, machine-readable and lossless |
+| `--null` | records end in NUL bytes instead of newlines; file names byte-exact (redundant with `--json`, and says so) |
+| `--suppress-symlink-report` | do not list symbolic links (reporting is on by default; only this flag turns it off) |
+| `--summary` | totals only; no individual files — and the report says so explicitly |
+| `--sort=groupsize\|filesize` | most reclaimable space first, or largest files first |
+| `--head-probe=<size>` | read at most this much of each candidate before hashing it; `K`, `M`, `G` are KiB/MiB/GiB (1024-based); bare numbers are bytes; default 4 MiB. It changes what a run *costs*, never what it *reports* |
+| `--version` | `fdf-dupes 0.2.0` and friends |
+| `-h`, `-help`, `--help` | the manual — the same three spellings `fp` accepts |
+
+Read-only guarantees aside, the interesting contracts are the refusals: a root inside the other root,
+or the same directory twice, is refused before any scanning (D27/D30 — including a read-only probe
+for case-insensitive filesystems); unreadable directories and files are **listed**, not merely
+counted; a missing value names itself in full. The matrices own the details.
+
+### Exit codes
+
+The suite uses the same taxonomy as `fp` (the table under *Exit codes* above) and never emits 3 or 4:
+there is no output file, and an unreadable file is counted, not fatal.
+
+| Code | Meaning in the suite |
+|------|----------------------|
+| 0 | Success — **including** duplicates found, and "no differences" |
+| 1 | Usage error — the command line itself is wrong |
+| 2 | Input refused — a root missing, not a directory, a symlink as root, or an overlapping root pair |
+| 5 | Unexpected failure — caught, reported, never a partial report that looks complete |
 
 ## Architecture (blueprint §2)
 

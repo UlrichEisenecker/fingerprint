@@ -256,3 +256,59 @@ TEST_CASE(
          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n");
    CHECK(read_whole_file(image).size() > 1024U); // image untouched
 }
+
+// The plain dangling-link refusal without -f (matrix T075) is already covered
+// end to end by "a dangling symlink at the destination is treated as an
+// existing file" in test_output_destination.cpp, which D23 updated to pin the
+// new wording; the two cases below are the halves that case did not cover.
+
+TEST_CASE("-f never writes through a symbolic link")
+{
+   // D23 / matrix T076: -f replaces regular files — an explicit replacement
+   // request — but through a link the bytes could land where the user never
+   // named, so the refusal holds with or without the flag.
+   const TempDir scratch("link-through");
+   copy_program(scratch, "fpThrough");
+   write_text_file(scratch.file("in.txt"), "hello fingerprint\n");
+   std::error_code ec;
+   std::filesystem::create_symlink(
+      "elsewhere.bin", scratch.file("out.sha256"), ec);
+   if (ec)
+   {
+      SKIP("symlink creation not permitted here: " + ec.message());
+   }
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpThrough -f -hex -o out in.txt") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("symbolic link"));
+   CHECK_FALSE(std::filesystem::exists(scratch.file("elsewhere.bin")));
+}
+
+TEST_CASE("the identity guard names a path that collided via a symlink")
+{
+   // D23 / matrix T095: the input is itself a link, and `-o link` resolves
+   // through the same link onto the input — "must be different" alone would
+   // read like a false alarm when the names visibly are not.
+   const TempDir scratch("link-identity");
+   copy_program(scratch, "fpLinky");
+   std::error_code ec;
+   std::filesystem::create_symlink("data.bin", scratch.file("link.sha256"), ec);
+   if (ec)
+   {
+      SKIP("symlink creation not permitted here: " + ec.message());
+   }
+
+   const RunResult result { run_in(scratch.path(),
+                                   "./fpLinky -hex -o link link.sha256") };
+
+   INFO("stderr: " << result.error);
+   CHECK(result.status != 0);
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("must be different"));
+   CHECK_THAT(result.error,
+              Catch::Matchers::ContainsSubstring("symbolic link"));
+}

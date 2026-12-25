@@ -19,6 +19,12 @@
 #include <utility>
 #include <vector>
 
+#if defined(_WIN32)
+// _setmode/_fileno/_O_BINARY: the console byte-exactness fix in main().
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 #include "fingerprint/cli.hpp"
 #include "fingerprint/crypto.hpp"
 #include "fingerprint/io.hpp"
@@ -27,6 +33,15 @@ namespace
 {
 
    using namespace fingerprint;
+
+   /// The release this build is. Owner request, 2026-12-23: `fp --version`
+   /// prints it, in the suite tools' shape ("<name> <version>", fixed
+   /// product name — the version identifies the product, not the file it was
+   /// invoked as). docs/PROJECT.md says the newest tag is the current
+   /// release and deliberately keeps no version sentence in the docs; this
+   /// constant is the one place the binary states it, and cutting a release
+   /// updates it with the tag. (0.2.2 = tag v0.2.2 as of 2026-12-23.)
+   constexpr std::string_view kVersion { "0.2.2" };
 
    /**
     * @brief Delivers @p digest to the destination and format resolved by the
@@ -51,6 +66,29 @@ namespace
       write_output_file(*context.output_path,
                         payload,
                         want_hex ? OutputMode::Hex : OutputMode::Binary);
+   }
+
+   /**
+    * @brief Resolve @p p for an identity comparison ("is this the same file?").
+    * @param p The path to resolve; relative or absolute, existing or not.
+    * @return The fully resolved path, absolute on every standard library.
+    *
+    * Every "same file?" check in this file must compare two results of this
+    * function, never two bare `weakly_canonical()` calls. Measured
+    * 2026-12-21 (GCC 16 vs Apple clang, same source): for a *missing* path
+    * with no directory component, libstdc++'s `weakly_canonical()` returns
+    * the relative name untouched (`"in.sha256"`) while libc++ prepends the
+    * working directory — so under libstdc++ the input `in.sha256` and the
+    * destination `./in.sha256` compared unequal and matrix row T091 went red
+    * on Linux CI. `absolute()` first puts both operands into the resolution
+    * from the same starting point; `weakly_canonical()` then does what its
+    * name says on either library. This keeps D11's requirement intact: the
+    * comparison still sees resolved, post-suffix names — `absolute()` alone
+    * was the version that never fired.
+    */
+   std::filesystem::path resolved_identity(const std::filesystem::path& p)
+   {
+      return std::filesystem::weakly_canonical(std::filesystem::absolute(p));
    }
 
    /**
@@ -86,17 +124,30 @@ namespace
       if (invoked.has_filename() && invoked != invoked.filename())
       {
          // Contains a directory separator: one unambiguous candidate.
-         return { std::filesystem::weakly_canonical(invoked) };
+         return { resolved_identity(invoked) };
       }
 
       std::vector<std::filesystem::path> candidates;
       const char* from_environment { std::getenv("PATH") };
       if (from_environment != nullptr)
       {
+         // The separator is POSIX's ':' and Windows's ';'. Hard-coding ':'
+         // there would split every drive-letter entry at its colon ("C:"
+         // becomes a directory named "C") and the whole scan would degrade
+         // to no candidates — a guard that silently stops checking. Found
+         // by reading the Windows build of the matrix suite (2026-12-21);
+         // no test fires it yet, because every invocation in the suite
+         // carries a separator — the fix keeps the guard honest for bare
+         // names on the platform that now runs the suite.
+#ifdef _WIN32
+         constexpr char kPathSeparator { ';' };
+#else
+         constexpr char kPathSeparator { ':' };
+#endif
          std::string_view remaining { from_environment };
          while (not remaining.empty())
          {
-            const auto separator { remaining.find(':') };
+            const auto separator { remaining.find(kPathSeparator) };
             // POSIX: an empty entry means the current directory.
             const std::filesystem::path directory {
                separator == std::string_view::npos ?
@@ -105,13 +156,12 @@ namespace
             };
             if (directory.empty())
             {
-               candidates.push_back(std::filesystem::weakly_canonical(invoked));
+               candidates.push_back(resolved_identity(invoked));
             }
             else if (std::filesystem::symlink_status(directory / invoked)
                         .type() != std::filesystem::file_type::not_found)
             {
-               candidates.push_back(
-                  std::filesystem::weakly_canonical(directory / invoked));
+               candidates.push_back(resolved_identity(directory / invoked));
             }
             if (separator == std::string_view::npos)
             {
@@ -125,7 +175,7 @@ namespace
       // check at all, so a stripped environment cannot disable the guard.
       if (candidates.empty())
       {
-         candidates.push_back(std::filesystem::weakly_canonical(invoked));
+         candidates.push_back(resolved_identity(invoked));
       }
       return candidates;
    }
@@ -140,7 +190,10 @@ namespace
     * `weakly_canonical()` normalises the path and resolves its existing prefix,
     * which is what makes these checks fire in practice — an earlier version
     * that compared `absolute()` results never fired at all, and a run could
-    * replace its own input or its own binary.
+    * replace its own input or its own binary. Both sides go through
+    * resolved_identity() (absolute + weakly_canonical) because bare
+    * `weakly_canonical()` alone is standard-library-dependent for missing
+    * relative paths — see its note for the measurement that settled it.
     *
     * For check 2 a bare @p argv_zero is expanded across `PATH` first, since
     * such a name was not found in the working directory — see
@@ -152,19 +205,27 @@ namespace
     */
    void validate_destination(const CommandContext& context, char* argv_zero)
    {
-      const std::filesystem::path output_resolved {
-         std::filesystem::weakly_canonical(context.output_path.value())
-      };
+      const std::filesystem::path output_resolved { resolved_identity(
+         context.output_path.value()) };
 
       // Check 1: the digest must not replace the file it was computed from.
-      if (std::filesystem::weakly_canonical(context.input_path) ==
-          output_resolved)
+      if (resolved_identity(context.input_path) == output_resolved)
       {
-         throw FingerprintError(ErrorStage::ArgumentParsing,
-                                ExitCode::UsageError,
-                                "input and output paths must be different: '" +
-                                   context.input_path + "' and '" +
-                                   context.output_path.value() + "'");
+         // D23 (matrix T095): when a symbolic link is what made two different
+         // spellings land on one file, the message says so — "must be
+         // different" alone reads like a false alarm when the names visibly
+         // are not.
+         const std::string via_link {
+            (std::filesystem::is_symlink(context.input_path) ||
+             std::filesystem::is_symlink(context.output_path.value())) ?
+               " (one of the paths is a symbolic link)" :
+               ""
+         };
+         throw FingerprintError(
+            ErrorStage::ArgumentParsing,
+            ExitCode::UsageError,
+            "input and output paths must be different: '" + context.input_path +
+               "' and '" + context.output_path.value() + "'" + via_link);
       }
 
       // Check 2: the digest must not replace this program. Bare invocations are
@@ -189,6 +250,18 @@ namespace
          }
       }
 
+      // T055: a missing output directory gets its own message instead of the
+      // generic write failure that would follow from opening the file — the
+      // cause the user can fix is the cause the message should name.
+      const std::filesystem::path parent { output_resolved.parent_path() };
+      if (!parent.empty() && !std::filesystem::exists(parent))
+      {
+         throw FingerprintError(ErrorStage::Output,
+                                ExitCode::OutputError,
+                                "output directory '" + parent.string() +
+                                   "' does not exist");
+      }
+
       // Check 3: never replace an existing file silently. A digest sidecar is
       // written next to data the user cares about, and `-o` pointing at the
       // wrong name used to destroy that file with no warning (measured: exit 0,
@@ -202,9 +275,27 @@ namespace
       // Residual race: another process could create this name between the check
       // and the write. Closing that needs O_EXCL at open time — a platform
       // call, deliberately not taken on for a single-user CLI.
+      //
+      // D23 (matrix T075/T076) splits the refusal in two. A symbolic link —
+      // dangling or not — is refused even with -f: -f replaces a regular file,
+      // an explicit replacement request, but writing THROUGH a link lands bytes
+      // at a location the user never named. A regular file or directory keeps
+      // the classic rule: refused without -f, replaced with it.
+      const std::filesystem::file_status destination {
+         std::filesystem::symlink_status(output_resolved)
+      };
+      if (destination.type() == std::filesystem::file_type::symlink)
+      {
+         throw FingerprintError(ErrorStage::Output,
+                                ExitCode::OutputError,
+                                "the destination '" +
+                                   context.output_path.value() +
+                                   "' is a symbolic link; refusing to write "
+                                   "through it (with or without -f); remove "
+                                   "the link or choose another name");
+      }
       if (!context.allow_overwrite &&
-          std::filesystem::symlink_status(output_resolved).type() !=
-             std::filesystem::file_type::not_found)
+          destination.type() != std::filesystem::file_type::not_found)
       {
          throw FingerprintError(ErrorStage::Output,
                                 ExitCode::OutputError,
@@ -224,12 +315,62 @@ namespace
       {
          std::cout << usage_string(context.program_name);
          std::cout.flush();
+         // D24 (matrix T005-T007): the arguments that accompanied the help
+         // request were ignored; printing usage in silence would teach users
+         // the options did something, so the note names them.
+         std::string ignored;
+         for (int index { 1 }; index < argc; ++index)
+         {
+            if (argv[index] == nullptr ||
+                is_help_flag(std::string_view(argv[index])))
+            {
+               continue;
+            }
+            if (!ignored.empty())
+            {
+               ignored += ", ";
+            }
+            ignored += "'" + std::string(argv[index]) + "'";
+         }
+         if (!ignored.empty())
+         {
+            std::cerr << "note: ignored " << ignored << " - help takes "
+                      << "precedence\n";
+         }
          return std::to_underlying(ExitCode::Success);
+      }
+
+      if (context.action == Action::ShowVersion)
+      {
+         // Matrix section V: the line goes out and nothing else happens —
+         // parse_arguments stopped at the flag, so no file is touched.
+         std::cout << "fp " << kVersion << '\n';
+         std::cout.flush();
+         return std::to_underlying(ExitCode::Success);
+      }
+
+      // D24 (matrix T078): -f with console output is accepted but means
+      // nothing; saying so beats a flag that appears to have done something.
+      if (context.destination == OutputDestination::Console &&
+          context.allow_overwrite)
+      {
+         std::cerr << "note: '-f' ignored: output goes to the console\n";
       }
 
       if (context.output_path.has_value())
       {
          validate_destination(context, argv[0]);
+      }
+
+      // T114: a directory as input is refused with its own message; without
+      // the pre-check the failure would surface as an unreadable-input error
+      // whose wording hides what the input actually was.
+      if (std::filesystem::is_directory(context.input_path))
+      {
+         throw FingerprintError(ErrorStage::Input,
+                                ExitCode::InputError,
+                                "input '" + context.input_path +
+                                   "' is a directory");
       }
 
       std::ifstream input { read_input_file(context.input_path) };
@@ -249,6 +390,17 @@ namespace
  */
 int main(int argc, char* argv[])
 {
+   // The console contract is byte-exact (invariant 2: 64 hex characters plus
+   // one trailing newline), and text-mode stdout on Windows translates '\n'
+   // into "\r\n" — measured 2026-12-19, the console digest arrived with a
+   // carriage return the file form did not have. The C runtime's binary mode
+   // switches the translation off; on POSIX there is no such mode and no
+   // translation, so both platforms keep the same bytes. Same pattern as the
+   // platform branch in src/core/identity.cpp.
+#if defined(_WIN32)
+   _setmode(_fileno(stdout), _O_BINARY);
+#endif
+
    // Resolved before the work starts: an error can be raised during parsing,
    // when no CommandContext exists yet, and the hint must still name the
    // command the user ran.

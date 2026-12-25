@@ -7,6 +7,8 @@
  */
 #include "fingerprint/cli.hpp"
 
+#include <cctype>
+#include <cstddef>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -24,10 +26,28 @@ namespace fingerprint
             ErrorStage::ArgumentParsing, ExitCode::UsageError, message);
       }
 
-      bool is_help_flag(std::string_view argument)
+      /// True when @p extension is @ref kDigestFileSuffix apart from case.
+      /// D21 (matrix T052): a plain loop rather than std::equal with a
+      /// predicate — the four-iterator overload arrived late in C++23 and the
+      /// project's minimum toolchains (GCC 13, clang 18) do not all have it.
+      bool is_digest_suffix_ignoring_case(std::string_view extension)
       {
-         return argument == "-?" || argument == "-h" || argument == "-help" ||
-                argument == "--help";
+         if (extension.size() != kDigestFileSuffix.size())
+         {
+            return false;
+         }
+         for (std::size_t index { 0 }; index < extension.size(); ++index)
+         {
+            const unsigned char a { static_cast<unsigned char>(
+               extension[index]) };
+            const unsigned char b { static_cast<unsigned char>(
+               kDigestFileSuffix[index]) };
+            if (std::tolower(a) != std::tolower(b))
+            {
+               return false;
+            }
+         }
+         return true;
       }
 
       /**
@@ -38,21 +58,69 @@ namespace fingerprint
        * is what makes `-o xyz xyz.txt` land on `xyz.sha256` without the user
        * having to remember whether they already typed the suffix.
        *
-       * Two edges worth knowing: a name whose final component starts with a dot
-       * has no extension in `std::filesystem`, so `-o .sha256` becomes
-       * `.sha256.sha256`; and `-o` takes a file name, not a directory — `-o
-       * somedir/` yields the hidden file `somedir/.sha256`.
+       * Two edges the owner ruled on (D22) are refused rather than performed:
+       * a name that is exactly the suffix — in any case — and a path ending in
+       * a separator. Both would silently create a hidden file (`.sha256.sha256`
+       * or `somedir/.sha256`), and a sweep of many files would pile onto one
+       * invisible target.
        */
       std::string with_digest_suffix(const std::string& path)
       {
-         if (std::filesystem::path(path).extension() == kDigestFileSuffix)
+         // D22 (matrix T054): a trailing separator would land the digest in a
+         // hidden file inside a directory.
+         if (!path.empty() && (path.back() == '/' || path.back() == '\\'))
          {
+            throw_usage("refusing '" + path +
+                        "': a path ending in a "
+                        "separator would create the hidden file '" +
+                        path + std::string(kDigestFileSuffix) +
+                        "'; name the file, not the directory");
+         }
+         // D22 (matrix T053): the whole name being the suffix (in any case)
+         // means the result is hidden and doubled; the suffix-aware helper is
+         // reused because the test is the same apart from case.
+         const std::string name {
+            std::filesystem::path(path).filename().string()
+         };
+         if (is_digest_suffix_ignoring_case(name))
+         {
+            throw_usage("refusing '" + path +
+                        "': the output name would "
+                        "create the hidden file '" +
+                        name + std::string(kDigestFileSuffix) +
+                        "'; choose a different name");
+         }
+         const std::string extension {
+            std::filesystem::path(path).extension().string()
+         };
+         // D21 (matrix T052): the "already suffixed?" comparison is
+         // case-insensitive, so `digest.SHA256` is recognised and written
+         // under exactly the name the user chose. There is deliberately no
+         // filesystem case-sensitivity probe — no portable API exists for
+         // one — and the user's name is never rewritten; a stderr note says
+         // what was recognised, so the behaviour is never silent.
+         if (is_digest_suffix_ignoring_case(extension))
+         {
+            if (extension != kDigestFileSuffix)
+            {
+               std::cerr << "note: treating '" << extension << "' as an "
+                         << "existing '" << kDigestFileSuffix << "' suffix\n";
+            }
             return path; // Spelled in full already — do not double it.
          }
          return path + std::string(kDigestFileSuffix);
       }
 
    } // namespace
+
+   bool is_help_flag(std::string_view argument)
+   {
+      // "-?" is deliberately absent (owner ruling D26, 2026-12-22): zsh —
+      // the default macOS shell — expands "?" as a glob and refuses to run
+      // the command at all, so the spelling is untypable in practice. Do
+      // not restore it on the strength of the blueprint's wording.
+      return argument == "-h" || argument == "-help" || argument == "--help";
+   }
 
    std::string program_name(char* argv_zero)
    {
@@ -78,16 +146,38 @@ namespace fingerprint
       bool format_requested { false };
       bool binary_requested { false };
 
+      // D24: help wins wherever it appears. The prescan makes "immediately"
+      // literal — a usage error later on the line (say a -b/-hex collision)
+      // no longer pre-empts the help request. Everything else on the line is
+      // ignored, and run() says so on stderr, because silence would teach
+      // users the options did something. One consequence worth knowing: `-o
+      // --help` is a help request, not an output file named "--help".
+      for (int index { 1 }; index < argc; ++index)
+      {
+         if (argv[index] != nullptr &&
+             is_help_flag(std::string_view(argv[index])))
+         {
+            context.action = Action::ShowHelp;
+            return context;
+         }
+      }
+
       for (int index { 1 }; index < argc; ++index)
       {
          const std::string argument { (argv[index] == nullptr) ?
                                          std::string() :
                                          std::string(argv[index]) };
 
-         if (is_help_flag(argument))
+         // Owner request, 2026-12-23: --version, the suite tools' spelling
+         // and semantics — the line goes out from run() and parsing stops
+         // here, so nothing after it on the command line is ever read. The
+         // help pre-scan above stays help-only (D24): --version is NOT
+         // pre-scanned, so a bad option before it still errors first
+         // (matrix section V).
+         if (argument == "--version")
          {
-            context.action = Action::ShowHelp;
-            return context; // Help wins immediately, per blueprint §3B.
+            context.action = Action::ShowVersion;
+            return context;
          }
 
          if (argument == "-o" || argument == "--output")
@@ -103,6 +193,26 @@ namespace fingerprint
             {
                throw_usage("option '" + argument +
                            "' requires a non-empty file path");
+            }
+            // D20 (matrix T038): a second -o is an error, not a silent
+            // "last one wins" — two destinations can only mean one was
+            // meant and quietly lost.
+            if (context.output_path.has_value())
+            {
+               throw_usage("only one output file may be specified: '" +
+                           context.output_path.value() + "' and '" + path +
+                           "'");
+            }
+            // D20 (matrix T039): a value starting with '-' is refused, because
+            // the parser cannot tell it apart from an option. The message
+            // offers the workaround that works; quoting is deliberately not
+            // suggested — the shell strips quotes before fp ever sees them.
+            if (path.front() == '-')
+            {
+               throw_usage(
+                  "the value of '" + argument +
+                  "' must not begin with '-'; name such a file as './" +
+                  path.substr(1) + "'");
             }
             context.output_path = path;
             ++index;
@@ -153,15 +263,17 @@ namespace fingerprint
 
          if (!context.input_path.empty())
          {
-            throw_usage("unexpected extra operand '" + argument + "'");
+            // T116: the shell splits an unquoted name containing spaces into
+            // two operands, and the second one lands here. Naming the quoting
+            // cause helps; fp cannot enforce quoting itself — the shell strips
+            // the quotes before fp ever sees the argument (D20).
+            throw_usage("unexpected extra operand '" + argument +
+                        "'; if a file name contains spaces, the shell needs "
+                        "it quoted");
          }
          context.input_path = argument;
       }
 
-      if (context.action == Action::ShowHelp)
-      {
-         return context;
-      }
       if (context.input_path.empty())
       {
          throw_usage("no input file given");
@@ -220,7 +332,8 @@ namespace fingerprint
       usage +=
          "                        without it an existing file is refused.\n";
       usage +=
-         "  -?, -h, -help         Show this help and exit successfully.\n\n";
+         "  -h, -help, --help     Show this help and exit successfully.\n";
+      usage += "  --version              the version\n\n";
       usage += "Output routing (default: hex digest on stdout):\n";
       usage += "  <no flags>            hex   -> console\n";
       usage += "  -hex                  hex   -> console\n";
@@ -229,13 +342,17 @@ namespace fingerprint
       usage += "  -hex -o <path>        hex   -> <path>.sha256\n";
       usage +=
          "  -b (without -o)       rejected: binary output needs a file\n\n";
-      usage +=
-         "Refused destinations (exit 1): the same file as the input, or this\n";
-      usage += "program itself. An existing destination file is refused with "
-               "exit 3\n";
-      usage += "unless -f/--force is given.\n\n";
-      usage += "Exit codes: 0 success, 1 usage, 2 input, 3 output, 4 hashing, "
-               "5 unexpected.\n";
+      // Owner review, 2026-12-23: the old two-sentence recital said twice
+      // what the -o/-f entries above already say, and named exit codes the
+      // owner had already ruled out of the help (2026-12-22). One sentence,
+      // the owner's — with the distributive SINGULAR he asked for the same
+      // day: fp has exactly one output, so "an output file", not "output
+      // files". The guards themselves are unchanged — this is the manual,
+      // not the contract (README "Exit codes" and docs/TEST-MATRIX.md own
+      // that). Same reasoning as the exit-code table's removal: a
+      // compressed duplicate of a documented fact is the copy that drifts.
+      usage += "The program itself or the file to be fingerprinted\n";
+      usage += "cannot be specified as an output file.\n";
       return usage;
    }
 
@@ -244,8 +361,11 @@ namespace fingerprint
       try
       {
          // The name comes from the caller, so a user who typed `fp` is told to
-         // try `fp -help`; hardcoding the project name here would suggest a
-         // command they may not have installed.
+         // try `fp --help`; hardcoding the project name here would suggest a
+         // command they may not have installed. The spelling aligned with the
+         // suite tools' `--help` at the 2026-12-25 merge (owner decision,
+         // open task 9 / D31): `fp` accepts `-h`, `-help` and `--help`, so
+         // only the hint's wording changed, never the interface.
          const std::string program { context.program_name.empty() ?
                                         std::string("fp") :
                                         context.program_name };
@@ -254,7 +374,7 @@ namespace fingerprint
          if (context.code == ExitCode::UsageError)
          {
             std::cerr << "Try '" << program
-                      << " -help' for more information.\n";
+                      << " --help' for more information.\n";
          }
          std::cerr.flush();
       }

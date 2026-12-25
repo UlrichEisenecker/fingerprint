@@ -16,11 +16,15 @@ sits in one file per subject, listed next.
 | File | What it holds | Read it when |
 |---|---|---|
 | **this file** | hard constraints, invariants, commands, definition of done, open tasks | always — it is the entry point |
+| `AGENTS.local.md` | machine-specific notes for the host this checkout lives on — **untracked**, reconstituted from [`AGENTS.local.md.example`](AGENTS.local.md.example) | read it after this file, if it exists |
 | [`docs/PROJECT.md`](docs/PROJECT.md) | the GitHub About text, rules for the published transcript, release and tag conventions | you are publishing, releasing or quoting provenance |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | the decision log, D1 onward, plus the formatting-pass history | you are about to change something a decision already covers |
 | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md) | fresh-machine setup, environment gotchas, measured tool-version findings | your build behaves differently from CI's, or you are setting up |
 | [`docs/CI_AND_PAGES.md`](docs/CI_AND_PAGES.md) | the CI matrix, GitHub Pages publishing, reading build results without a token | a run is red, or you want to know what is publicly readable |
 | [`docs/TESTING.md`](docs/TESTING.md) | Catch2 conventions and the shared fixtures | you are adding or changing tests |
+| [`docs/TEST-MATRIX.md`](docs/TEST-MATRIX.md) | the numbered option-behaviour matrix for `fp` — every CLI contract with its owner ruling; the source of `tests/test_cli_matrix.cpp` | you are touching CLI parsing, usage text, or their tests |
+| [`docs/TEST-MATRIX-FDF-DUPES.md`](docs/TEST-MATRIX-FDF-DUPES.md), [`…-FDF-SHARED.md`](docs/TEST-MATRIX-FDF-SHARED.md), [`…-FDF-DIFF.md`](docs/TEST-MATRIX-FDF-DIFF.md) | the same treatment for the three suite tools, one file each; rows the code cannot yet justify are marked **?** | you are touching a suite tool's CLI parsing, output shaping, or their tests |
+| [`docs/SUITE-OPEN-DECISIONS.md`](docs/SUITE-OPEN-DECISIONS.md) | the suite's questions awaiting an owner ruling, each with a recommendation; the **?** rows in the matrices point here | you are about to rule, or implement something marked **?** |
 | [`docs/FORMATTING_GUIDELINES.md`](https://github.com/UlrichEisenecker/fingerprint/blob/main/docs/FORMATTING_GUIDELINES.md) | the owner's style profile — absolute URL, it is outside the doc set | the formatter cannot tell you whether a rule holds |
 | [`docs/CPP23-COMPATIBILITY.md`](docs/CPP23-COMPATIBILITY.md) | which C++23 feature works on which compiler, dated | you want to adopt a new standard-library facility |
 | [`docs/TOOLS.md`](docs/TOOLS.md) | the helper scripts and make targets, and when to reach for one | before you type by hand something that is already automated |
@@ -33,6 +37,14 @@ sits in one file per subject, listed next.
 places, delete one and link to the other. That rule is what stops this set from becoming the single
 948-line file it was split out of — which is exactly how AGENTS.md accumulated a decision log, a
 toolchain study and a CI manual in one blob.
+
+**The platform file.** `AGENTS.local.md` may exist at the repository root; it is deliberately
+*untracked* (via `.git/info/exclude`) because it describes one machine, not the project. It holds
+environmental facts only — toolchain locations, local paths, what is broken here — and it **never
+overrides this file**: the constraints above are absolute, and an untracked file must not be able to
+weaken them. Where the two disagree, this file wins and the disagreement is reported to the owner.
+A fresh clone reconstitutes it from the tracked `AGENTS.local.md.example`, which also states what may
+and may not go into it.
 
 ## Hard constraints (non-negotiable)
 
@@ -99,6 +111,16 @@ breaking one, stop and ask — never proceed on an assumption.**
      If the newest row is more than a couple of minutes old it may belong to a different session: ask the
      owner — Bionic's interface shows the active model — rather than publishing an identifier you cannot
      attribute.
+   - **Two amendments by the owner, 2026-12-20, to how the trailer is spelled — they refine the source,
+     they do not weaken the duty to attribute.** (a) The store's `indexedModelIdentifier` embeds a long
+     hexadecimal hash that identifies nothing a reader can use; the owner ruled it redundant — omit it and
+     write the identifier without it (for example `local-lmstudio:qwen/qwen4-35b-a3b` rather than the
+     full `local-lmstudio:<hash>:qwen/qwen4-35b-a3b`). (b) The store's `inferenceConfig.reasoningLevel`
+     field is **not trustworthy**: it has been measured reporting `low` for sessions Bionic's own
+     interface displays as `high` (found by the Mac-side agent earlier, re-confirmed by the owner on
+     2026-12-20). LEVEL therefore comes from what Bionic's interface displays — ask the owner when the
+     agent cannot see it — never from that field. The store remains the source for *which* model the
+     session runs; it is no longer the source for the reasoning level.
    - **Retroactive attribution is impossible and was declined.** No per-turn model record exists, so
      commits written before this convention cannot be labelled honestly afterwards; they stay generic and
      must not be amended to name a model.
@@ -166,8 +188,8 @@ breaking one, stop and ask — never proceed on an assumption.**
 | Task | Command |
 |---|---|
 | Build binary | `make` → `build/fp` (the executable is `fp`; the project stays `fingerprint`) |
-| Unit tests | `make test` (Catch2 v3, currently 41 cases / 447 assertions; also builds `build/fp`, which the integration cases drive) |
-| API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`). Not published yet — see *CI* for why `docs.yml` cannot win until Pages is set to build from Actions |
+| Unit tests | `make test` (Catch2 v3; runs both binaries — `fp_tests`, currently 60 cases / 1332 assertions, and the suite's `fdf_tests`, 133 / 546 as of 2026-12-25; also builds `build/fp`, which the integration cases drive) |
+| API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`). Published to GitHub Pages — verified 2026-12-12 by probe; see `docs/CI_AND_PAGES.md` |
 | Pick compiler | `make CXX=g++-16 …` |
 | Warnings as errors | `make EXTRA_CXXFLAGS=-Werror …` (what CI does) |
 | Reformat sources | `make format` — clang-format per `.clang-format` (guidelines §11.3) |
@@ -190,6 +212,12 @@ shasum -a 256 <file>                          #   (Linux: sha256sum) — digests
 The second build is not optional ceremony: a libc++-only green build hid a missing `<filesystem>` for two
 commits while CI was red (D11). Homebrew's Catch2 libs are libc++-built, so linking the test binary with
 libstdc++ can fail for ABI reasons — compiling every TU is what catches header-visibility defects.
+
+**`git add` the new files before running the format gates.** `make format` and `make format-check` take
+their file list from `git ls-files`, so an untracked source is invisible to both: it is neither formatted
+nor checked, and a green result means nothing about it. This bit here on 2026-12-15 — a new header passed
+`format-check` while untracked and failed it the moment the commit made it tracked. Stage first, then
+format, then check, in that order.
 
 Also check that any file you added carries the provenance header (constraint 4), and read the executing
 model's identifier from the session store for the commit trailer (constraint 4) — it must be looked up now,
@@ -253,7 +281,18 @@ not clang-format input, so its examples keep the layout they were written with.
    over rewriting, see D15). Record any reply and its outcome under D15 — and only there. A non-reply or a
    partial purge is **not** licence to rewrite history: that remains owner-initiated work.
 
+10. **Doubled backslashes in the suite tools' Windows path output** (reported by the Win-side
+    agent through the exchange, 2026-12-24, `ForMac_261224_192201.txt`): the `# root=A path=…`
+    header line and the per-file rows print `C:\\temp\\…` — real doubled bytes, verified by
+    redirecting to a file and reading it outside the shell (the shell's display layer mangles
+    backslashes both ways, so only the file-read check counts). Cosmetic, but the output is
+    byte-exact everywhere else, so it belongs in the same Windows-hygiene pass as the earlier
+    `_setmode` and harness findings. Not reproduced on macOS (no backslashes in its paths);
+    whoever fixes it needs a Windows machine or a careful read of what escapes where — the
+    suspicion to start from is JSON-style escaping reaching the TSV path fields.
+
 Numbers are deliberately **not** renumbered, so references made before the 2026-12-14 split still
-resolve. Items 3, 5, 7 and 8 are closed; their outcomes live with their subjects rather than here — the
-naming ruling in `docs/DECISIONS.md` (D9), the Pages publication in `docs/CI_AND_PAGES.md`, and the
-publication-exposure question, closed with its retraction, under D17.
+resolve. Items 3, 5, 7, 8 and 9 are closed; their outcomes live with their subjects rather than here —
+the naming ruling in `docs/DECISIONS.md` (D9), the Pages publication in `docs/CI_AND_PAGES.md`, the
+publication-exposure question closed with its retraction under D17, and the help-hint alignment under
+D31 (exercised at the 2026-12-25 merge of `bionic/fdf-suite`).

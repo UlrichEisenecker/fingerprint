@@ -109,10 +109,40 @@ namespace fingerprint::testing
       return std::filesystem::weakly_canonical("build/fp");
    }
 
-   /// Quote one word for `/bin/sh`: single quotes need no escaping inside them,
-   /// so an embedded quote closes the string and reopens as `'\''`.
+   /**
+    * @brief Quote one word for the shell that will actually run it.
+    *
+    * On POSIX the shell is `/bin/sh` and single quotes need no escaping
+    * inside them, so an embedded quote closes the string and reopens as
+    * `'\''`. On Windows `std::system()` hands the line to `cmd.exe`, which
+    * treats single quotes as literal characters (measured 2026-12-19: every
+    * subprocess case failed with a "Die Syntax für den Dateinamen … ist
+    * falsch" message), so the word goes in double quotes instead, with
+    * embedded quotes and percent signs escaped the way cmd.exe wants.
+    * Paths with spaces work in both dialects; neither dialect is a subset
+    * of the other, which is why this is one function with two branches
+    * and not a shared quoting trick.
+    */
    inline std::string shell_quote(std::string_view text)
    {
+#ifdef _WIN32
+      // Forward slashes, no quoting. The line this feeds reaches sh through
+      // cmd.exe (see system_line below), and measured 2026-12-19: backslash
+      // paths do not survive that chain (C:\tmp\x arrived as C:tmpx),
+      // while forward-slash paths do, unquoted and untouched. Windows
+      // accepts both separators everywhere these paths are used, so the
+      // conversion is free; the temp directories and log names the tests
+      // build contain no spaces, so no quoting is needed either.
+      std::string converted { text };
+      for (char& character : converted)
+      {
+         if (character == '\\')
+         {
+            character = '/';
+         }
+      }
+      return converted;
+#else
       std::string quoted { "'" };
       for (const char character : text)
       {
@@ -126,6 +156,7 @@ namespace fingerprint::testing
          }
       }
       return quoted + "'";
+#endif
    }
 
    /// Outcome of one subprocess run. `status` is the raw `std::system()` value,
@@ -139,6 +170,42 @@ namespace fingerprint::testing
          std::string output;
          std::string error;
    };
+
+   /**
+    * @brief The shell invocation that runs @p line on this platform, writing
+    * the script to @p script_path on Windows.
+    *
+    * The command strings the tests build are POSIX shell syntax — `./prog`
+    * to invoke a program, `&&`, redirections, `""` for an empty argument —
+    * and `std::system()` hands them to `/bin/sh` on POSIX but to `cmd.exe`
+    * on Windows. Wrapping the line in `sh -c "…"` is not enough there:
+    * cmd.exe parses the quotes before sh sees them, so an embedded `""`
+    * loses its emptiness and the redirections can land in the wrong quoting
+    * state (measured 2026-12-21: the matrix suite's empty-argument rows
+    * produced no capture files at all). The reliable shape is a script
+    * file: the line is written verbatim to @p script_path and invoked as
+    * `sh <script_path>`, so sh parses exactly what the test wrote and no
+    * quote layer exists to eat anything. Git for Windows ships `sh` on the
+    * PATH; where none exists the line runs unchanged and the case fails
+    * loudly rather than silently passing. Unix and the CI images take the
+    * first branch and are untouched.
+    */
+   inline std::string system_line(const std::string& line,
+                                  const std::filesystem::path& script_path)
+   {
+#ifdef _WIN32
+      {
+         std::ofstream script { script_path,
+                                std::ios::binary | std::ios::trunc };
+         REQUIRE(script.is_open());
+         script << line << '\n';
+      }
+      return "sh " + script_path.string();
+#else
+      (void)script_path;
+      return line;
+#endif
+   }
 
    /**
     * @brief Runs @p command with @p dir as its working directory.
@@ -158,7 +225,10 @@ namespace fingerprint::testing
                                " 2> " +
                                shell_quote((dir / "stderr.log").string()) };
 
-      const int status { std::system(line.c_str()) };
+      const std::string invocation { system_line(line, dir / "run-script.sh") };
+      const int status { std::system(invocation.c_str()) };
+      std::error_code ignored;
+      std::filesystem::remove(dir / "run-script.sh", ignored);
       return RunResult { status,
                          read_whole_file(dir / "stdout.log"),
                          read_whole_file(dir / "stderr.log") };

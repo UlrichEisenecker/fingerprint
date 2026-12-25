@@ -7,7 +7,12 @@
 > excluded from git and from Doxygen's `INPUT` accordingly. That instruction is reversed, so the
 > "does not survive disk loss" complaint in `SUITE-PROPOSAL.md` no longer applies either.
 
-**Status: v1.0, approved.** No code exists for any of it yet. Decisions marked *(owner)* were made by
+**Status: v1.0, approved — and implemented.** All three tools exist over `libfdfcore`, built on
+`bionic/fdf-suite` and merged to `main` on 2026-12-25; the option contracts live in the three
+`TEST-MATRIX-FDF-*.md` files and the README carries the flag and exit-code tables §12 asked for.
+(Stale-claim correction, 2026-12-25: this line used to read "No code exists for any of it yet" —
+true when written, false ever since the implementation caught up, and exactly the defect class the
+repository records elsewhere.) Decisions marked *(owner)* were made by
 the owner; items still marked *(proposed)* are this agent's recommendation and need explicit
 confirmation. The design questions in §14 are settled apart from the shared library's name. Written by
 a locally executed LLM from the owner's stated requirements. Revised 2026-12-14: the three names, the
@@ -27,6 +32,8 @@ space saved.
 ```
 libfdfcore.a           walk → funnel → classify → render   (no main)
 fp                     existing single-file digest; refactored to link the core, behaviour unchanged
+                       [deferred 2026-12-25, owner ruling D32: fp still links its own library half —
+                        the refactor is its own change, not suite cleanup]
 fdf-dupes              one root   → classes with two or more members inside it
 fdf-shared             two roots  → classes touching both roots
 fdf-diff               two roots  → only-first / both / only-second, for auditing an agent's report
@@ -74,6 +81,36 @@ Funnel, in order: stat everything → bucket by size → keep sizes with candida
 → probe the head of each remaining file (a few MiB; about one percent of a large file) → full SHA-256
 only for what survives. Never hash first.
 
+### 5.1 Why `--head-probe` exists, and what its values mean *(owner ruling, 2026-12-23: keep)*
+
+The probe is the funnel's **cost filter**. Two files with different first bytes cannot be duplicates,
+so a candidate whose probed head differs from its same-size peers is discarded *before* any full
+SHA-256 runs; only equal heads pay for the full hash. The option therefore tunes one thing — how
+much of each candidate is read before that decision — and nothing else.
+
+**What the values mean.** `K`, `M`, `G` are unit suffixes, not size categories: each multiplies the
+number written before it, on the 1024 basis (`K` = kibibyte = 1024 bytes, `M` = mebibyte,
+`G` = gibibyte), the same convention as `du -h`, `ls -lh` and `find -size`. A bare number is plain
+bytes. So `512K` reads 524 288 bytes per candidate, `4M` the default 4 194 304 bytes (4 MiB), and
+`--head-probe=1` reads one byte. The default is the owner's decision of 2026-12-15
+(`kHeadProbeBytes` in `include/fdf/funnel.hpp` records it).
+
+**When it pays, and when it does not.** The probe pays when many same-size candidates have
+*different* content: every head mismatch skips a full hash of a possibly large file. It is overhead
+when candidates are smaller than the probe — there the head pass reads the whole file and the full
+hash runs regardless — so trees of small files (books, code) gain little, while trees of large
+files (media, images, archives) gain a lot. Block and cluster alignment is **not** a concern: the
+probe is a single sequential read per file, which the filesystem services in whole blocks whatever
+the requested length; an unaligned value costs at most one extra partial block per file.
+
+**The guarantee, and the evidence rule.** The flag may change what a run *costs*, never what it
+*reports* — that is asserted by `tests/fdf/head_probe_test.cpp`, so a wrong value can only make the
+misuser's own run slower, never wrong. On 2026-12-23 the owner considered dropping the option
+entirely and ruled to keep it, on the grounds recorded here and in that test. The evidence that would
+justify changing the default later is a real run's **discrimination ratio** — how many files the
+probe discarded against how many it passed on — which is why the report counts them instead of only
+returning candidates. Read those counts before retuning or removing anything.
+
 Long runs must print progress to stderr (files scanned, bytes read, classes found — roughly every N
 seconds), stamp output with an **as-of** timestamp and elapsed time, and treat the tree as quiescent
 *(owner)* during a run. Interruption or budget exhaustion produces partial output that is unmistakably
@@ -110,7 +147,7 @@ Default **TSV** = tab-separated values, *long* form: one line per file, grouped 
 set of names is simply all lines sharing that key and no field ever needs an embedded separator.
 
 ```
-# tool=fdf-dupes version=0.2.0 as-of=2026-12-07T14:03:11+01:00 incomplete=false
+# tool=fdf-dupes version=0.2.0 as_of=2026-12-07T14:03:11+01:00 incomplete=false
 # root=A path=/Volumes/Data
 digest	size	root	path
 3f9a…c1	1048576	A	dir1/a
@@ -131,6 +168,28 @@ A path that is not valid UTF-8 passes through TSV and `--null` as raw bytes, and
 `\u` sequences over those bytes *(owner, 2026-12-15)* — lossless, though the result may not be readable as
 text. Filenames are byte sequences on every filesystem this suite targets, so this is met in practice
 rather than in theory, and a consumer that decodes JSON as text should expect to see escapes there.
+
+### 8.1 The human-readable text report *(owner ruling, 2026-12-21)*
+
+After using `fdf-shared` on real data (65 561 entries, 1 490 shared classes), the owner ruled that the
+default text report must be readable in an 80-column terminal. Three changes, all confined to the
+**default text form** — `--json` and `--null` keep their exact formats from §8:
+
+1. **No digest column.** A 64-character hex string wrapped every row; the digest identifies content the
+   reader cannot act on by eye. `--json` remains the lossless format and still carries it. (Columns are
+   now `category  size  [root]  path`.)
+2. **Group markers.** Every row of a content group is prefixed `- ` or `* `, alternating per group in
+   output order. Two adjacent groups can never share a glyph, so a symbol change is always a group
+   boundary and a repeated symbol always the same group. ASCII only, so every platform's terminal renders
+   it identically (an earlier ■/● proposal died on ambiguous-width glyphs).
+3. **Blank lines between groups**, so each class is its own visual block.
+
+Scope: `fdf-shared` and `fdf-dupes`, whose reports are emitted in content-group order. **`fdf-diff` keeps
+digest-free columns but gets no markers and no blank lines** — its rows arrive in walk order and the tool
+"reports files, not groups", so a marker claiming a group boundary would be a lie; markers belong to a
+report that is actually grouped. Consequence, accepted by the owner: the default text form is no longer
+pure TSV (marker prefix, blank lines). It remains one row per file with tab-separated fields; `--null`
+and `--json` are the machine interfaces.
 
 ## 9. Exit codes — one policy for all four tools
 
@@ -188,6 +247,12 @@ only then decide on threading. Each milestone green on both CI jobs before the n
 
 All of it happens on one branch, `bionic/fdf-suite`, covering M1 and M2 *(owner, 2026-12-14)*; a new
 branch is split off at M3 so each tool's work stays reviewable and revertible on its own.
+
+*(Superseded in practice, 2026-12-25: the split never happened — all three tools, the matrices and
+the D27–D30 rulings were built and verified on the single `bionic/fdf-suite` branch, and that branch
+merged to `main` on 2026-12-25. The reviewability argument kept its force through the commit
+granularity rather than through branch splits; recording it here so no agent hunts for the M3
+branch that never existed.)*
 
 ## 14. Open items needing the owner
 

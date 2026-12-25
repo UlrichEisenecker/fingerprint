@@ -62,6 +62,27 @@ entries are tracked so adoption decisions are evidence-based.
 Entries are never rewritten. When a later measurement contradicts one, the older entry gets a superseded
 marker pointing forward and keeps its original wording, so it stays clear what was believed when.
 
+### F8 — 2026-12-17 — MinGW-w64 ships `<sys/stat.h>` without the `lstat` symbol
+
+First build outside macOS/Linux (owner's Windows PC, MinGW-w64 GCC 14.2.0, ucrt runtime) failed in
+`src/core/identity.cpp`: the availability probe checked only for the *header* (`__has_include`)
+and then called `::lstat`. MinGW-w64 ships `<sys/stat.h>` but declares no `lstat` (the compiler
+suggested `wstat` instead), so the probe lied and the build broke.
+
+**Resolution:** the probe now also excludes `_WIN32`. There `identity_of` answers `known = false` —
+the module's design-honest answer — and `classify` counts every member of a content group as a
+distinct file: overstating duplicates, the direction an audit tool is allowed to be wrong in. The
+"probe with `__has_include`, not a platform macro" principle is kept for the header itself; the one
+exception is documented in the file, because a guard that silently changes behaviour deserves a
+written reason.
+
+**Verified:** `fdfcore` + `fdf-dupes` build warning-free under MinGW-w64 GCC 14.2.0 and the tool
+produces correct duplicate groups on a real scan; macOS and Linux suites unaffected (354 assertions
+green after the change).
+
+**Re-check:** if a future MinGW-w64 starts declaring `lstat`, or an MSVC build path is added, revisit
+the exclusion — the Windows identity path is currently unmeasured beyond this.
+
 ### F7 — 2026-12-06 — Doxygen's Markdown parser differs sharply between 1.9.8 and 1.18
 
 `make docs` gates on `WARN_AS_ERROR`, so the doc build is only as strict as whichever Doxygen runs it.

@@ -208,7 +208,9 @@ TEST_CASE("long-form options behave like their short counterparts")
 
 TEST_CASE("help flags are honoured immediately and successfully")
 {
-   for (const char* flag : { "-?", "-h", "-help", "--help" })
+   // "-?" removed by owner ruling D26 (2026-12-22): zsh expands it as a
+   // glob and refuses to run the command, so the spelling is untypable.
+   for (const char* flag : { "-h", "-help", "--help" })
    {
       const ParseResult result { attempt({ "fp", flag }) };
       REQUIRE_FALSE(result.threw);
@@ -230,6 +232,13 @@ TEST_CASE("usage errors are typed, and each names the offending input")
       { { "fp", "one.txt", "two.txt" }, "unexpected extra operand 'two.txt'" },
       { { "fp", "-b", "-hex", "input.txt" }, "mutually exclusive" },
       { { "fp", "-" }, "standard input is not supported" },
+      // D20 / matrix T038+T039: a second -o and a dash-initial -o value are
+      // both usage errors — see docs/TEST-MATRIX.md.
+      { { "fp", "-o", "a", "-o", "b", "input.txt" },
+        "only one output file may be specified" },
+      { { "fp", "-o", "-x", "input.txt" }, "must not begin with '-'" },
+      // T116: the extra-operand message names the quoting cause.
+      { { "fp", "one.txt", "two.txt" }, "shell needs it quoted" },
    };
 
    for (const Case& item : cases)
@@ -246,6 +255,27 @@ TEST_CASE("usage errors are typed, and each names the offending input")
    }
 }
 
+TEST_CASE("the help flag wins wherever it appears and ignores the rest")
+{
+   // D24 / matrix T005-T007: a help request is not pre-empted by a colliding
+   // pair (-hex -b) that a normal parse would throw on — the prescan sees the
+   // help flag first. The stderr note naming the ignored arguments is asserted
+   // by the matrix suite, which drives the real executable.
+   const ParseResult binary_then_help { attempt({ "fp", "-b", "--help" }) };
+   REQUIRE_FALSE(binary_then_help.threw);
+   CHECK(binary_then_help.context.action == Action::ShowHelp);
+
+   const ParseResult output_then_help { attempt(
+      { "fp", "-b", "-o", "existing.bin", "--help" }) };
+   REQUIRE_FALSE(output_then_help.threw);
+   CHECK(output_then_help.context.action == Action::ShowHelp);
+
+   const ParseResult colliding_pair_then_help { attempt(
+      { "fp", "input.txt", "-hex", "-b", "--help" }) };
+   REQUIRE_FALSE(colliding_pair_then_help.threw);
+   CHECK(colliding_pair_then_help.context.action == Action::ShowHelp);
+}
+
 TEST_CASE("usage_string documents the flags and the routing matrix")
 {
    const std::string usage { usage_string("fp") };
@@ -256,10 +286,9 @@ TEST_CASE("usage_string documents the flags and the routing matrix")
                                  "-hex, --hex",
                                  "-b, --binary",
                                  "-f, --force",
-                                 "-?, -h, -help",
+                                 "-h, -help, --help",
                                  "rejected: binary output needs a file",
-                                 ".sha256",
-                                 "Exit codes" })
+                                 ".sha256" })
    {
       CHECK_THAT(usage, Catch::Matchers::ContainsSubstring(fragment));
    }
@@ -276,12 +305,13 @@ TEST_CASE(
    CHECK(shutdown_and_report(usage_error) ==
          std::to_underlying(ExitCode::UsageError));
    // The default names the installed binary, so someone who typed `fp` is told
-   // to try `fp -help`, not a command they may not have.
+   // to try `fp --help`, not a command they may not have. The `--help`
+   // spelling is the 2026-12-25 alignment with the suite tools (D31).
    CHECK_THAT(
       captured.text(),
       Catch::Matchers::ContainsSubstring("fp: usage: no input file given"));
    CHECK_THAT(captured.text(),
-              Catch::Matchers::ContainsSubstring("Try 'fp -help'"));
+              Catch::Matchers::ContainsSubstring("Try 'fp --help'"));
 
    const ErrorContext input_error { ErrorStage::Input,
                                     ExitCode::InputError,
@@ -305,7 +335,7 @@ TEST_CASE("a caller-supplied program name is what the hint repeats")
    CHECK_THAT(captured.text(),
               Catch::Matchers::ContainsSubstring("fp-copy: usage:"));
    CHECK_THAT(captured.text(),
-              Catch::Matchers::ContainsSubstring("Try 'fp-copy -help'"));
+              Catch::Matchers::ContainsSubstring("Try 'fp-copy --help'"));
 }
 
 TEST_CASE("to_error_context preserves stage, code and message")

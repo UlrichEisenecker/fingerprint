@@ -310,6 +310,222 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     expectations the tool never satisfies. The owner's original term was "semantic diff for directories",
     and `fdf-diff` follows their vocabulary. The caveat survives in both documents: it partitions two trees
     by content identity and never compares file contents line by line.
+- **D20 — `-o` appears exactly once, and never as a dash-initial value** (owner ruling, 2026-12-20;
+    test matrix rows T038 and T039 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). A second `-o` is a usage
+    error naming both paths, not a silent "last one wins": two destinations can only mean one was
+    meant and quietly lost, and the file that never appears is the one the user will look for.
+    A `-o` value starting with `-` is likewise refused, because the parser cannot distinguish it from
+    an option; the message offers the workaround that works, `./-x`. Quoting is deliberately **not**
+    proposed in the message: the shell strips quotes before `fp` sees the argument, so `-o "-x"` and
+    `-o -x` are indistinguishable to the program, and suggesting quotes would promise a mechanism
+    `fp` cannot honour or check. The quoting fact belongs in the documentation, not the error text.
+- **D21 — The "already suffixed?" comparison is case-insensitive, and says so** (owner ruling,
+    2026-12-20; test matrix row T052 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). `digest.SHA256` is
+    recognised as already carrying the suffix and written under exactly the chosen name, with a
+    stderr note naming what was recognised. The owner's first proposal — probe the target filesystem
+    for case sensitivity, rewrite the name to lowercase when it is not — was discussed and set aside:
+    no portable API answers that question (APFS is case-insensitive by default but case-sensitive
+    volumes exist; NTFS is case-preserving and case-insensitive), so any probe would be a platform
+    guess that is wrong somewhere; and silently rewriting the user's chosen name would substitute one
+    surprise for another. The comparison direction the owner accepted keeps the user's name intact on
+    every filesystem and makes the recognition audible instead of silent.
+- **D22 — Outcomes that would be hidden files are refused, not created** (owner ruling, 2026-12-20;
+    test matrix rows T053 and T054 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). Two spellings produced them:
+    an output name that is exactly the suffix (`.sha256`, in any case) — doubled to `.sha256.sha256` —
+    and a path ending in a separator (`-o somedir/`), which lands in `somedir/.sha256`. Both are usage
+    errors now. The owner's reasoning, recorded because it decided a warning-versus-error debate: a sweep
+    of many files with `-o .sha256` would pile every digest onto one invisible file, so "an error beats
+    a warning" — a warning during a sweep is a warning nobody reads, and the damage is done by then.
+    Explicitly *not* refused: dotfiles the user spelled out on purpose (`.hidden` → `.hidden.sha256`);
+    the ruling targets results the suffix rule itself makes hidden.
+- **D23 — `-f` replaces regular files but never writes through a symbolic link** (owner ruling,
+    2026-12-20; test matrix rows T075, T076 and T095 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). The
+    existing guard already refused an existing destination — a dangling link included — without `-f`;
+    the ruling closes the half that remained open: with `-f`, a dangling link used to be opened
+    *through*, creating a file at a location the user never named (plain POSIX behaviour, measured).
+    Now a symlink destination — dangling or live — is refused with or without `-f`, and the message
+    names it as a link. The same day's messaging rulings travel with it: an exists-refusal and the
+    identity refusal say when a symbolic link is the reason, because "must be different" or "exists"
+    alone reads like a false alarm when the paths look unrelated. The distinction `-f` keeps: a
+    regular file is an explicit replacement request; a link is a redirection the user did not type.
+- **D24 — Help wins wherever it appears, and ignored options are named** (owner ruling, 2026-12-20;
+    test matrix rows T005–T007 and T078 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). Two parts. *Precedence*:
+    the parser prescans for a help flag, so `fp input.txt -hex -b --help` prints usage instead of dying
+    on the `-hex`/`-b` collision — "help wins immediately" (blueprint §3B) becomes literally true rather
+    than true only when help happens to come first. A known consequence, recorded so nobody re-discovers
+    it as a bug: `-o --help` is a help request, not an output file named `--help`. *Diagnostics*: anything
+    on the line that a help request caused to be ignored is listed on stderr ("note: ignored '…' - help
+    takes precedence"), and `-f` with console output prints its own "ignored" note. The owner's reason
+    for the notes, in the review's words: without them, users form the belief that the superfluous options
+    helped for something. Exit codes and stdout are untouched — the notes go to stderr only, so scripts
+    parsing usage output see no change.
+    **Amendment, owner ruling 2026-12-24 (suite matrix question Q1, answer: "Yes!"): D24 now governs the
+    suite tools as well.** `fdf-dupes`, `fdf-shared` and `fdf-diff` prescan for the help spellings and
+    name every word that lost to the request in this decision's wording, verbatim; `--version` is not
+    prescanned, exactly as here (fp matrix §V). The suite's matrices record the rows (DUP-005…007,
+    SHR-005, DIF-005); the implementation landed the same day.
+- **D25 — Path identity is standard-library-dependent; compare through `resolved_identity()` and split
+  `PATH` on the platform separator** (found and closed 2026-12-21, before any release carried it).
+  The guards of D11/D14/D16 compare `std::filesystem::weakly_canonical()` results. Measured on two
+  toolchains from identical source (2026-12-21): for a **missing** path with no directory component,
+  libstdc++ (GCC 16) returns the relative name untouched (`"in.sha256"` as typed) while libc++ prepends
+  the working directory — so `in.sha256` and `./in.sha256` compared unequal under GCC and matrix row
+  T091 went red on Linux CI (exit 2 from a failed input open instead of the contracted exit 1 refusal).
+  MinGW-w64 reproduces the libstdc++ behaviour (Win-side agent, same day, independently), which pins the
+  cause to the implementation, not the OS. Two consequences, both now in the code:
+  - **Identity comparisons go through `resolved_identity()` in `src/main.cpp`**: `absolute()` first, then
+    `weakly_canonical()`, so both operands enter resolution from the same starting point on every
+    standard library. This is **not** the `absolute()`-only version D11 records as never firing —
+    `weakly_canonical()` still resolves symlinks and still sees the post-suffix destination name. Any new
+    "same file?" check must compare two `resolved_identity()` results, never two bare `weakly_canonical()`
+    calls; the measurement lives in that function's Doxygen block.
+  - **`PATH` is split on the platform separator** (`;` on Windows, `:` elsewhere — Win-side agent,
+    2026-12-21): a hard-coded `:` cuts every drive-letter entry at its own colon, the candidate scan
+    degrades to no candidates, and D16's self-overwrite guard silently stops checking bare invocations.
+    No test fires that defect today because every suite invocation carries a separator; the guard must
+    not keep working by accident. If a Windows CI runner is ever added, a bare-invocation regression row
+    belongs in [`TEST-MATRIX.md`](TEST-MATRIX.md) with it — until then such a test would run on exactly
+    one machine and nothing would notice it rotting.
+  - **One platform-shaped detail, recorded so nobody relies on it:** MinGW-w64's
+    `absolute()` appears to normalise `./up/..` lexically (measured by the Win-side agent,
+    2026-12-22, probe output in the exchange record), whereas macOS libstdc++/libc++ keep the
+    dot segments — D11's "absolute() never fired" failure mode is therefore platform-shaped.
+    No code here depends on either behaviour; `resolved_identity()` is correct on all three.
+- **D26 — `-?` is removed from every tool: zsh makes it untypable** (owner ruling, 2026-12-22;
+    matrix row T002 in [`TEST-MATRIX.md`](TEST-MATRIX.md)). Measured in the owner's terminal,
+    not theorised: the default macOS shell is zsh, and zsh expands `?` as a glob — `./fp -?`
+    dies with `zsh: no matches found: -?` before the program ever runs. (Bash passes an
+    unmatched pattern through, which is why the flag survived every test until it met the
+    owner's shell.) A help spelling nobody can type is worse than none, so the owner removed
+    it from `fp` **and** from the three suite tools, on every platform; `-?` is now an
+    ordinary unknown option (exit 1). The blueprint's §3B wording "handles -? and -help
+    immediately" is therefore half-overridden — the same pattern as D12: the owner's word
+    prevails over the historical requirements document, and the override is recorded here
+    so that no agent "restores" the flag on the strength of the blueprint. `-h`, `-help`
+    and `--help` remain everywhere, and the help texts now list exactly those three.
+- **D27 — Overlapping roots are refused, not reported** (owner ruling, 2026-12-24,
+  found in the owner's own testing of `fdf-shared`). `fdf-shared . platini_et_al_qanswer_2020`
+  scanned a directory **and one of its own subdirectories** as two roots and reported every
+  file under the subdirectory as a duplicate present on both sides — one physical file,
+  visited once per root. The owner considered this dangerous: a user or an agent who does
+  not know the roots overlap may conclude the listed files can be safely deleted, when
+  each exists exactly once. `fdf-diff` failed the same way in mirror image — every file
+  under the inner root landed in the partition as "on both sides", and the tool's own
+  per-side totals stopped adding up to the files that exist. The fix, exactly the shape
+  the owner proposed: both roots are **fully expanded** first (D25's `absolute()` +
+  `weakly_canonical()`, so a subdirectory reached through a relative path or a symlink
+  is caught too), and the pair is refused when one lies within the other — **or when
+  both are the same directory**, which made every file a duplicate of itself for the
+  same reason. Exit code 2 (input), like every root failure; the refusal names the inner
+  root and the enclosing one, and happens **before the scan**, so a nested pair on a
+  large tree is refused without hashing anything. Detection is component-wise, never a
+  string prefix, so a sibling named `ab` beside a root `a` stays valid. Core:
+  `fdf::classify_root_overlap()` in `include/fdf/roots.hpp`; unit tests in
+  `tests/fdf/roots_test.cpp`, CLI contracts pinned in the two tools' CLI tests.
+  **Known limitation, recorded rather than hidden — and then partially retracted by
+  measurement, 2026-12-24:** the comparison is per-component exact and folds no case,
+  but on macOS the gap does not occur for existing directories: `weakly_canonical()`
+  goes through the OS `realpath()`, which returns the canonical on-disk spelling of
+  every resolved component — measured, `fdf-shared MixedCase mixedcase` and a
+  mid-path spelling difference are both refused as the same directory. What remains
+  genuinely open is wherever the expansion does not consult the filesystem for names
+  (NTFS under MinGW is the candidate — unmeasured at the time of writing). The owner,
+  asked about a fix, ruled the direction on 2026-12-24: a check wherever it is
+  necessary and possible, and a warning where it is necessary but not possible. His
+  read-only probe (open one of the root's files under a case-flipped name; same file
+  ⇒ case-insensitive; a different file answering ⇒ case-sensitive; failure ⇒ unknown,
+  and then warn) is the planned mechanism, to be built after the NTFS behaviour is
+  measured — the expansion may already cover it, exactly as it covers macOS.
+- **D28 — The suite's matrix questions Q2–Q4: a redundancy note, a named link, and the spec's key
+  corrected** (owner rulings, 2026-12-24; the questions and their wording live in
+  [`SUITE-OPEN-DECISIONS.md`](SUITE-OPEN-DECISIONS.md), the ruled behaviour in the three matrices).
+  Three small CLI contracts, ruled together after the option matrices had surfaced them:
+  - **`--null` with `--json` is reported as redundant, in the run and in the manual.** The two
+    flags together produced JSON with `--null` silently dropped; silence would teach the reader
+    the flag helped (the same reason D24 names ignored options). Now, in either order, stderr
+    carries `note: '--null' is redundant with '--json' - the JSON output is not NUL-terminated`,
+    and every tool's `--help` lists `--null` as "(redundant with --json)". Exit code and stdout
+    are untouched.
+  - **A symlink given as a root is named as a link.** `is not a directory` was true but never
+    told the user the path was a link — the fact they were missing. The three tools now say
+    `is a symbolic link; links are not followed` (the two-root tools keep their `root A/B`
+    naming); a plain file keeps `is not a directory`. Interaction worth knowing: a link that
+    resolves **into the other root or to it** is still the D27 overlap refusal, which fires
+    first — D27 compares expanded paths, so the link case it catches never reaches this message.
+  - **Spec §8's example header now reads `as_of=`**, matching the code: all three tools print
+    `as_of=` and the JSON field is `as_of`; the example's `as-of=` was the outlier. The spec
+    bent to the code because the code is consistent across stdout and JSON, and changing the
+    code would break anyone already parsing the header.
+- **D29 — Unreadable paths are listed, not merely counted (G1/G2 closed; the spec's header half
+  stays deferred)** (owner ruling, 2026-12-24). Spec §10 required an unreadable directory to be
+  "skip, count, report on stderr and in the header", and unreadable files to be counted — but the
+  suite only counted: `WalkReport::unreadable_directories`, `FunnelReport::unreadable` and
+  `ClassifyReport::unreadable` were incremented and the paths dropped, so a five-hour scan that
+  silently skipped forty denied directories produced a report that **looked complete** — the one
+  failure mode an audit tool must not have. Asked about the gap, the owner ruled the paths
+  themselves should be **listed**. State of play:
+  - Every unreadable directory gets a stderr line `unreadable directory '<path>': <platform
+    reason>`; every unreadable file `unreadable file '<path>': could not be read` (the digest
+    module reports failure, not its cause — the line omits a reason rather than inventing one).
+  - Both lists are sorted by path, so two runs over an unchanged tree stay byte-identical (§11).
+  - Every JSON record — all three tools, plain and `--summary` — carries
+    `unreadable_directories` and `unreadable_files` arrays, present even when empty: a machine
+    reader must see the gaps without scraping stderr.
+  - The core now carries the data (`UnreadablePath` in `walk.hpp`; an `unreadables` vector beside
+    each stage's count), so a later header field needs no re-plumbing.
+  - **The spec's "and in the header" half remains unimplemented and open on purpose:** a new
+    field in the `# tool=…` line changes all three tools' byte-exact headers at once, and the
+    owner chose stderr + JSON when the proposal was put ("almost complete", plus the listing).
+    Until that is revisited, the header still says nothing about gaps.
+- **D30 — The owner's case probe: the overlap guard asks the filesystem, and warns when it cannot
+  answer** (owner ruling, 2026-12-24; measured the same day on both platforms). D27's case-folding
+  question came back from the owner with a direction — **the check wherever it is necessary and
+  possible, a warning wherever it is necessary but not possible** — and a proposal for the check:
+  a read-only probe that needs no write access, unlike the temp-file idea it replaced. The
+  measurement that fixed the scope: on NTFS under MinGW the expansion is **purely lexical**
+  (Win-side agent, ForMac_261224_192201: `weakly_canonical` returns the given spelling verbatim),
+  so `fdf-shared MixedCase mixedcase` really did report one file as a duplicate pair — the gap is
+  real on Windows, while macOS is covered by its canonicalising `realpath()` (D27's correction).
+  The implemented contract:
+  - `compare_roots()` runs the exact comparison first; only when it says `Disjoint` but ASCII-case
+    folding would make the roots equal — or one contain the other — does the filesystem get asked.
+    Zero probes in the normal case.
+  - `probe_case_behaviour()` (the owner's, read-only): up to 100 files under the first root; for
+    the first whose name admits a variant (fully upper-cased when it contains lower case, fully
+    lower-cased otherwise), the variant is stat'ed beside the original. **Same file ⇒
+    Insensitive** (by identity where the platform gives it, by size and 4 KiB of leading bytes
+    otherwise — the owner's content comparison, with the head-only ceiling recorded: two
+    coexisting files would have to share size and head to fool it). **Variant missing (ENOENT) ⇒
+    Sensitive** — a case-insensitive lookup cannot miss a name that provably exists. **Variant
+    answering with a different file ⇒ Sensitive** — both spellings coexist. **Any other refusal,
+    or nothing probeable ⇒ Unknown** — never read as "sensitive".
+  - Insensitive makes the folded verdict stand, so the guard fires exactly as on macOS; Sensitive
+    leaves the exact verdict (the spellings genuinely are different directories); **Unknown makes
+    both two-root tools print a warning** naming the root and saying case-differing directories
+    are treated as distinct. Exit codes unchanged throughout.
+  - Folding is ASCII-only and deliberate: Unicode case rules differ per locale, and a probe must
+    not change its answer with the environment.
+  - Empty files are skipped in the content branch: all empties share their one content, so without
+    identity numbers nothing proves same-or-not.
+- **D31 — `fp`'s usage hint becomes `--help`, aligned with the suite at the merge** (owner decision
+  of 2026-12-16, exercised 2026-12-25; closes AGENTS.md open task 9). `fp`'s usage error said
+  `Try 'fp -help' for more information.` while the suite's tools say `--help`. Measured before the
+  change, as the task required: `fp` already **accepts** `-help`, `-h` and `--help`, so no part of
+  the interface changed — only the hint's wording, in `shutdown_and_report()` and the two test pins
+  that repeat it. The blueprint's §3B wording ("handles -? and -help immediately") is not
+  contradicted: `-help` remains accepted everywhere (D26 removed only `-?`, which zsh makes
+  untypable); the hint now points at the spelling the whole repository uses. The owner accepted
+  making this retroactively on a released CLI and chose the suite merge as the moment — which is
+  why it waited instead of riding an earlier commit.
+- **D32 — The §2 "fp links the core" refactor is deferred, recorded rather than quietly dropped**
+  (owner ruling, 2026-12-25, at the merge decision). SUITE-SPEC §2's diagram describes `fp` as
+  "refactored to link the core, behaviour unchanged"; that refactor was never done — `fp` still
+  links its own library half (`errors`, `crypto`, `io`, `cli`), not `libfdfcore`. Asked whether the
+  merge should carry it, the owner chose **defer-and-record**: it is internal structure with no
+  behaviour change, `fp` is released and stable, and folding a refactor into a publication event
+  would mix risk into the one moment that should be boring. The spec carries the deferral note at
+  §2; whoever picks it up should treat it as its own change with its own review, not as suite
+  cleanup.
 
 
 ---

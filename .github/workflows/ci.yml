@@ -1,8 +1,16 @@
 name: CI
 
+# `bionic/**` is here so the suite's feature branches get the same gates `main` does: on 2026-12-15 the
+# M1 walker reached `bionic/fdf-suite` with no CI run at all, and two things are only provable on the
+# Linux image — linking the suite's test binary against a libstdc++-built Catch2, and the behaviour of
+# the permission test there. Feature branches are where that is cheapest to find out.
+#
+# DECISION AT MERGE TIME: this line travels with the branch into `main`. Keeping it means every future
+# bionic/* branch pays a full matrix run; reverting it restores the previous narrow trigger. It is not
+# the Docs workflow's business — publishing from a feature branch would overwrite the live site.
 on:
   push:
-    branches: [main]
+    branches: [main, "bionic/**"]
   pull_request:
   workflow_dispatch:
 
@@ -54,7 +62,19 @@ jobs:
         run: make -j"$(getconf _NPROCESSORS_ONLN)" CXX=${{ matrix.cxx }} EXTRA_CXXFLAGS=-Werror all
 
       - name: Unit tests
-        run: make test CXX=${{ matrix.cxx }}
+        # On failure, lift the failing assertions out of the run log into public
+        # `::error::` annotations: reading raw logs needs a token this repo
+        # deliberately does not use (docs/CI_AND_PAGES.md), and an opaque
+        # "Process completed with exit code 2" hid a reproducible failure for a
+        # whole session on 2026-12-21. The log file stays in the job too; the
+        # annotations are the part readable without a token.
+        run: |
+          set -o pipefail
+          if ! make test CXX=${{ matrix.cxx }} 2>&1 | tee unit_tests.log; then
+            grep -n -B1 -A8 "FAILED:" unit_tests.log | head -160 | sed 's/^/::error:: /' || true
+            grep -E "assertions:|test cases:" unit_tests.log | tail -2 | sed 's/^/::error:: /' || true
+            exit 1
+          fi
 
       # Records which C++23 features this toolchain really has (docs/CPP23-COMPATIBILITY.md).
       # Fails the job if a feature marked `required` disappears.
