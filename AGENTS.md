@@ -38,6 +38,15 @@ places, delete one and link to the other. That rule is what stops this set from 
 948-line file it was split out of — which is exactly how AGENTS.md accumulated a decision log, a
 toolchain study and a CI manual in one blob.
 
+**The branch state.** `bionic/fdf-suite` — the branch on which the whole duplicate-file suite was
+built — merged into `main` on 2026-12-25 (merge commit `55619b3`, `--no-ff`, so all 79 of its commits
+live on main) and is **frozen at `af29747` by owner decision**: the owner wants this repository to stand
+as the documentation of how the suite was created by software-development agents, so the branch stays
+as a historical label. Do not push to it, delete it, or build on it; the documents that name it (D19,
+the spec's superseded §13 note, the matrices) speak of it in the past tense, and that is correct. The
+older `bionic/formatting-profile` branch also exists; its fate is an open owner question of the same
+kind.
+
 **The platform file.** `AGENTS.local.md` may exist at the repository root; it is deliberately
 *untracked* (via `.git/info/exclude`) because it describes one machine, not the project. It holds
 environmental facts only — toolchain locations, local paths, what is broken here — and it **never
