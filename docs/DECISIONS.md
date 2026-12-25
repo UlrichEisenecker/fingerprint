@@ -526,6 +526,19 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
   would mix risk into the one moment that should be boring. The spec carries the deferral note at
   §2; whoever picks it up should treat it as its own change with its own review, not as suite
   cleanup.
+- **D33 — Header comment lines are not TSV fields: `path=` values print with real separators**
+  (defect fix, 2026-12-25, closes AGENTS.md open task 10; reported by the Win-side agent through
+  the exchange, `ForMac_261224_192201.txt`). The suite tools printed Windows paths as
+  `C:\\temp\\…` in BOTH the `#` header lines and the rows. The rows are correct as they are:
+  §8's owner-settled convention (2026-12-14) escapes `\\` in TSV fields so a field stays
+  unambiguous, and on Windows every path carries separators — the convention note ("a reader has
+  to know it") covers that, with `--null` and JSON as the ladder out. The header was the leak:
+  `# root=A path=…` and `# stopped_at=…` are comments, not fields — §8's own example prints
+  `path=/Volumes/Data` raw — yet they went through `escape_tsv_field`. They now go through a
+  header-only escaper that escapes `\t`, `\n` and `\r` (one value stays on one line) and passes
+  backslashes through. Pinned in `render_test.cpp` with a synthetic root, so the pin runs on
+  every platform. Should the owner ever want the Windows ROWS unescaped too, that reopens the
+  2026-12-14 ruling and belongs in its own decision.
 
 
 ---

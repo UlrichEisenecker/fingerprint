@@ -290,18 +290,9 @@ not clang-format input, so its examples keep the layout they were written with.
    over rewriting, see D15). Record any reply and its outcome under D15 — and only there. A non-reply or a
    partial purge is **not** licence to rewrite history: that remains owner-initiated work.
 
-10. **Doubled backslashes in the suite tools' Windows path output** (reported by the Win-side
-    agent through the exchange, 2026-12-24, `ForMac_261224_192201.txt`): the `# root=A path=…`
-    header line and the per-file rows print `C:\\temp\\…` — real doubled bytes, verified by
-    redirecting to a file and reading it outside the shell (the shell's display layer mangles
-    backslashes both ways, so only the file-read check counts). Cosmetic, but the output is
-    byte-exact everywhere else, so it belongs in the same Windows-hygiene pass as the earlier
-    `_setmode` and harness findings. Not reproduced on macOS (no backslashes in its paths);
-    whoever fixes it needs a Windows machine or a careful read of what escapes where — the
-    suspicion to start from is JSON-style escaping reaching the TSV path fields.
-
 Numbers are deliberately **not** renumbered, so references made before the 2026-12-14 split still
-resolve. Items 3, 5, 7, 8 and 9 are closed; their outcomes live with their subjects rather than here —
+resolve. Items 3, 5, 7, 8, 9 and 10 are closed; their outcomes live with their subjects rather than here —
 the naming ruling in `docs/DECISIONS.md` (D9), the Pages publication in `docs/CI_AND_PAGES.md`, the
-publication-exposure question closed with its retraction under D17, and the help-hint alignment under
-D31 (exercised at the 2026-12-25 merge of `bionic/fdf-suite`).
+publication-exposure question closed with its retraction under D17, the help-hint alignment under
+D31 (exercised at the 2026-12-25 merge of `bionic/fdf-suite`), and the Windows path-output fix under
+D33.

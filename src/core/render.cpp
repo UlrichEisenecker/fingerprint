@@ -398,10 +398,42 @@ namespace
       out += any ? "\n  ]\n}\n" : "]\n}\n";
       return out;
    }
+   /// A value for a `#` comment line. The §8 escaping convention keeps TSV
+   /// fields unambiguous between tabs; the header lines are not fields but
+   /// comments, and §8's own example prints the root path raw
+   /// (`# root=A path=/Volumes/Data`). Escaping backslashes there doubled every
+   /// separator of a Windows path (AGENTS.md open task 10). Control characters
+   /// are still escaped, so one value stays on one line.
+   std::string escape_header_value(std::string_view field)
+   {
+      std::string out {};
+      out.reserve(field.size());
+      for (const char character : field)
+      {
+         switch (character)
+         {
+            case '\t':
+               out += "\\t";
+               break;
+            case '\n':
+               out += "\\n";
+               break;
+            case '\r':
+               out += "\\r";
+               break;
+            default:
+               out.push_back(character);
+               break;
+         }
+      }
+      return out;
+   }
+
    /// §8's header: what ran, when, and whether it is complete. Shared by every
    /// renderer, because an incomplete run that does not say so is the failure
    /// mode the owner singled out, and one header emitted in three places is one
-   /// header to forget.
+   /// header to forget. Its values are comments, not TSV fields, so they go
+   /// through escape_header_value, not escape_tsv_field.
    std::string header_prefix(const fdf::RenderOptions& options)
    {
       std::string out {};
@@ -416,12 +448,12 @@ namespace
       if (options.incomplete)
       {
          out += std::format("# stopped_at={}\n",
-                            fdf::escape_tsv_field(options.stopped_at));
+                            escape_header_value(options.stopped_at));
       }
       for (const auto& root : options.roots)
       {
          out += std::format(
-            "# root={} path={}\n", root.name, fdf::escape_tsv_field(root.path));
+            "# root={} path={}\n", root.name, escape_header_value(root.path));
       }
       return out;
    }

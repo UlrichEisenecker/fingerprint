@@ -239,6 +239,24 @@ TEST_CASE("an incomplete run says so, and names where it stopped")
          std::string::npos);
 }
 
+TEST_CASE("the header's path values carry real separators, not escaped ones")
+{
+   // AGENTS.md open task 10 (reported 2026-12-24, fixed 2026-12-25, D33):
+   // the `#` lines are comments, not TSV fields, so §8's convention — which
+   // stays for the rows — must not double a Windows path's backslashes in
+   // the header. A synthetic root keeps the pin platform-independent.
+   const fdf::testing::Scratch scratch { "render-header-sep" };
+   scratch.write_bytes("a.bin", std::string(16, 'a'));
+
+   fdf::RenderOptions options {};
+   options.roots = { fdf::RootLabel { "A", "C:\\temp\\MixedCase" } };
+   const auto scan_result = scan_for(scratch);
+   const auto text = fdf::render(scan_result.classified(), options);
+
+   CHECK(text.find("# root=A path=C:\\temp\\MixedCase\n") != std::string::npos);
+   CHECK(text.find("path=C:\\\\temp") == std::string::npos);
+}
+
 TEST_CASE("JSON escapes what JSON must escape, and passes valid UTF-8 through")
 {
    CHECK(fdf::escape_tsv_field("a\tb\nc\\d\re") == "a\\tb\\nc\\\\d\\re");
