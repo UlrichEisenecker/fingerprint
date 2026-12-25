@@ -126,7 +126,15 @@ jobs:
               -DFINGERPRINT_BUILD_FULL=ON \
               -DOPENSSL_USE_STATIC_LIBS=TRUE \
               -DOPENSSL_ROOT_DIR=/ucrt64 \
-              -DCMAKE_EXE_LINKER_FLAGS="-static -lbcrypt -lcrypt32 -lws2_32"
+              -DCMAKE_EXE_LINKER_FLAGS="-static" \
+              -DCMAKE_CXX_STANDARD_LIBRARIES="-lbcrypt -lcrypt32 -lws2_32"
+            # The two linker variables are NOT interchangeable, and dry run
+            # eight measured the difference: CMAKE_EXE_LINKER_FLAGS lands on
+            # the link line BEFORE libcrypto.a, and the MinGW linker scans
+            # libraries left-to-right, so -lbcrypt sitting there was discarded
+            # before libcrypto needed it (BCryptGenRandom undefined — again).
+            # CMAKE_CXX_STANDARD_LIBRARIES is appended AFTER all target
+            # libraries, which is where system libraries belong.
             cmake --build build --parallel
           ' _ "$WS" > /tmp/win-build.log 2>&1 || {
             echo "::error::win-build: $(grep -iE 'error|cannot|unable|not found|failed' /tmp/win-build.log | tail -10 | tr '\n' '|') @@ $(tail -10 /tmp/win-build.log | tr '\n' '|')"
