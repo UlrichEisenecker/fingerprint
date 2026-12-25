@@ -338,7 +338,11 @@ jobs:
               gh release create "$TAG" -R "$REPO" \
                 --title "$TAG" --notes "$NOTES"
             fi
-            gh release upload "$TAG" dist/*/* -R "$REPO" --clobber
+            # *.tar.gz, strictly: the always() log upload also runs on
+            # success, and the first published release therefore acquired
+            # four .log assets alongside its archives. The glob names the
+            # deliverable; diagnostics stay in the run.
+            gh release upload "$TAG" dist/*/*.tar.gz -R "$REPO" --clobber
           }
           # Wrapped like every other step that can fail on a machine neither
           # agent can see: the v0.3.0 run's release job died with a bare
