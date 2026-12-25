@@ -85,9 +85,10 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          mkdir -p step-logs
           if [ ! -d /c/msys64 ]; then
-            choco install msys2 --no-progress -y > /tmp/win-step.log 2>&1 || {
-              echo "::error::win-toolchain: choco msys2 failed: $(grep -iE 'error|failed' /tmp/win-step.log | tail -6 | tr -d '\r' | tr '\n' '|') @@ $(tail -8 /tmp/win-step.log | tr -d '\r' | tr '\n' '|')"
+            choco install msys2 --no-progress -y > step-logs/win-step.log 2>&1 || {
+              echo "::error::win-toolchain: choco msys2 failed: $(grep -iE 'error|failed' step-logs/win-step.log | tail -6 | tr -d '\r' | tr '\n' '|') @@ $(tail -8 step-logs/win-step.log | tr -d '\r' | tr '\n' '|')"
               exit 1; }
           fi
           # The Catch2 package is named "catch" in MSYS2, not "catch2" — the
@@ -97,8 +98,8 @@ jobs:
           /c/msys64/usr/bin/bash -lc 'pacman -S --noconfirm --needed \
             make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
             mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-pkgconf \
-            mingw-w64-ucrt-x86_64-catch' > /tmp/win-step.log 2>&1 || {
-            echo "::error::win-toolchain: pacman failed: $(grep -iE 'error|failed|target' /tmp/win-step.log | tail -8 | tr -d '\r' | tr '\n' '|') @@ $(tail -8 /tmp/win-step.log | tr -d '\r' | tr '\n' '|')"
+            mingw-w64-ucrt-x86_64-catch' > step-logs/win-step.log 2>&1 || {
+            echo "::error::win-toolchain: pacman failed: $(grep -iE 'error|failed|target' step-logs/win-step.log | tail -8 | tr -d '\r' | tr '\n' '|') @@ $(tail -8 step-logs/win-step.log | tr -d '\r' | tr '\n' '|')"
             exit 1; }
           # The static-link plan stands on these two files existing; proving
           # it here saves a confusing cmake error three steps later.
@@ -119,6 +120,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          mkdir -p step-logs
           # The workspace travels as a POSITIONAL ARGUMENT, not an
           # environment variable: dry run three measured GITHUB_WORKSPACE
           # unbound inside the msys shell (the outer git-bash step starts in
@@ -146,8 +148,8 @@ jobs:
             # CMAKE_CXX_STANDARD_LIBRARIES is appended AFTER all target
             # libraries, which is where system libraries belong.
             cmake --build build --parallel
-          ' _ "$WS" > /tmp/win-build.log 2>&1 || {
-            echo "::error::win-build: $(grep -iE 'error|cannot|unable|not found|failed' /tmp/win-build.log | tail -10 | tr -d '\r' | tr '\n' '|') @@ $(tail -10 /tmp/win-build.log | tr -d '\r' | tr '\n' '|')"
+          ' _ "$WS" > step-logs/win-build.log 2>&1 || {
+            echo "::error::win-build: $(grep -iE 'error|cannot|unable|not found|failed' step-logs/win-build.log | tail -10 | tr -d '\r' | tr '\n' '|') @@ $(tail -10 step-logs/win-build.log | tr -d '\r' | tr '\n' '|')"
             exit 1; }
 
       # --- prove the binaries work before packaging them ---------------------
@@ -155,6 +157,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          mkdir -p step-logs
           smoke() {
             set -eu
             if [ "${RUNNER_OS}" = "Windows" ]; then
@@ -178,8 +181,8 @@ jobs:
           # own tail, because dry run six failed HERE with only "exit code 1"
           # and the inference (missing MinGW runtime DLLs at launch — fixed by
           # -static in the link flags) had to be made from absence of evidence.
-          smoke > /tmp/smoke.log 2>&1 || {
-            echo "::error::smoke: $(tail -10 /tmp/smoke.log | tr -d '\r' | tr '\n' '|')"
+          smoke > step-logs/smoke.log 2>&1 || {
+            echo "::error::smoke: $(tail -10 step-logs/smoke.log | tr -d '\r' | tr '\n' '|')"
             exit 1; }
 
       # --- package, with checksums from fp itself ----------------------------
@@ -194,6 +197,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          mkdir -p step-logs
           package() {
             set -eu
             if [ "${RUNNER_OS}" = "Windows" ]; then
@@ -248,9 +252,16 @@ jobs:
             fi
             echo "ARTIFACT=${NAME}.tar.gz" >> "$GITHUB_ENV"
           }
-          package > /tmp/package.log 2>&1 || {
-            echo "::error::package: $(tail -10 /tmp/package.log | tr -d '\r' | tr '\n' '|')"
+          package > step-logs/package.log 2>&1 || {
+            echo "::error::package step failed — the full log is in the windows-step-logs artifact"
             exit 1; }
+      - name: Upload the step logs (always)
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-step-logs
+          path: step-logs/
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
