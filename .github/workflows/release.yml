@@ -201,21 +201,39 @@ jobs:
           mkdir -p step-logs
           package() {
             set -eu
+            # Full file names per platform — NOT a base name plus an EXT
+            # suffix. The suffix version read EXT=exe (no dot), so every cp
+            # targeted build/fpexe and every checksum opened 'fpexe'; bash
+            # then hid the failure twice over: a function invoked under
+            # "if !" or "||" runs with errexit suppressed for its whole body,
+            # so the failed cps did not stop anything and the step packaged
+            # an empty directory into a 384-byte tarball — the artifact that
+            # started this whole investigation was that tarball, real output,
+            # not a truncated upload. The explicit existence check below does
+            # not rely on set -e, because in this calling context set -e is
+            # exactly what does NOT fire.
             if [ "${RUNNER_OS}" = "Windows" ]; then
-              FP=build/fp.exe; EXT=exe
+              FP=build/fp.exe
+              NAMES="fp.exe fdf-dupes.exe fdf-shared.exe fdf-diff.exe"
             else
-              FP=build/fp; EXT=""
+              FP=build/fp
+              NAMES="fp fdf-dupes fdf-shared fdf-diff"
             fi
             VERSION="$("$FP" --version | cut -d' ' -f2)"
             NAME="fingerprint-${VERSION}-${{ matrix.name }}"
+            for f in $NAMES; do
+              [ -f "build/$f" ] || {
+                echo "build/$f is missing — the build step did not produce it"
+                exit 1
+              }
+            done
             mkdir dist
-            for t in fp fdf-dupes fdf-shared fdf-diff; do
-              cp "build/${t}${EXT}" dist/
+            for f in $NAMES; do
+              cp "build/$f" dist/
             done
             ( cd dist
               : > SHA256SUMS.txt
-              for t in fp fdf-dupes fdf-shared fdf-diff; do
-                f="${t}${EXT}"
+              for f in $NAMES; do
                 printf '%s  %s\n' "$(../"$FP" "$f")" "$f" >> SHA256SUMS.txt
               done )
             # tar is asked twice: the Windows job failed HERE on the
@@ -246,8 +264,14 @@ jobs:
             # listing says whether the tarball or the upload lost the bytes.
             SIZE=$(wc -c < "${NAME}.tar.gz" | tr -d ' ')
             echo "archive: ${NAME}.tar.gz ${SIZE} bytes"
-            if [ "$SIZE" -lt 1048576 ]; then
-              echo "archive is only ${SIZE} bytes — four executables cannot fit; failing here rather than uploading a stub"
+            # The floor guards the stub class (the 384-byte tarball of an
+            # empty directory), not realism: the entry check above is the
+            # structural one, and a first draft of this floor at 1 MiB was
+            # measured rejecting a legitimate 470 KB archive of small
+            # binaries in a local simulation. 64 KiB is still 170x the stub
+            # and far below any archive holding four executables.
+            if [ "$SIZE" -lt 65536 ]; then
+              echo "archive is only ${SIZE} bytes — implausibly small for four binaries plus the sums file; failing here rather than uploading a stub"
               exit 1
             fi
             echo "ARTIFACT=${NAME}.tar.gz" >> "$GITHUB_ENV"
