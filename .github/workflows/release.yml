@@ -87,7 +87,7 @@ jobs:
           set -uo pipefail
           if [ ! -d /c/msys64 ]; then
             choco install msys2 --no-progress -y > /tmp/win-step.log 2>&1 || {
-              echo "::error::win-toolchain: choco msys2 failed: $(grep -iE 'error|failed' /tmp/win-step.log | tail -6 | tr '\n' '|') @@ $(tail -8 /tmp/win-step.log | tr '\n' '|')"
+              echo "::error::win-toolchain: choco msys2 failed: $(grep -iE 'error|failed' /tmp/win-step.log | tail -6 | tr -d '\r' | tr '\n' '|') @@ $(tail -8 /tmp/win-step.log | tr -d '\r' | tr '\n' '|')"
               exit 1; }
           fi
           # The Catch2 package is named "catch" in MSYS2, not "catch2" — the
@@ -98,7 +98,7 @@ jobs:
             make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
             mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-pkgconf \
             mingw-w64-ucrt-x86_64-catch' > /tmp/win-step.log 2>&1 || {
-            echo "::error::win-toolchain: pacman failed: $(grep -iE 'error|failed|target' /tmp/win-step.log | tail -8 | tr '\n' '|') @@ $(tail -8 /tmp/win-step.log | tr '\n' '|')"
+            echo "::error::win-toolchain: pacman failed: $(grep -iE 'error|failed|target' /tmp/win-step.log | tail -8 | tr -d '\r' | tr '\n' '|') @@ $(tail -8 /tmp/win-step.log | tr -d '\r' | tr '\n' '|')"
             exit 1; }
           # The static-link plan stands on these two files existing; proving
           # it here saves a confusing cmake error three steps later.
@@ -147,7 +147,7 @@ jobs:
             # libraries, which is where system libraries belong.
             cmake --build build --parallel
           ' _ "$WS" > /tmp/win-build.log 2>&1 || {
-            echo "::error::win-build: $(grep -iE 'error|cannot|unable|not found|failed' /tmp/win-build.log | tail -10 | tr '\n' '|') @@ $(tail -10 /tmp/win-build.log | tr '\n' '|')"
+            echo "::error::win-build: $(grep -iE 'error|cannot|unable|not found|failed' /tmp/win-build.log | tail -10 | tr -d '\r' | tr '\n' '|') @@ $(tail -10 /tmp/win-build.log | tr -d '\r' | tr '\n' '|')"
             exit 1; }
 
       # --- prove the binaries work before packaging them ---------------------
@@ -179,7 +179,7 @@ jobs:
           # and the inference (missing MinGW runtime DLLs at launch — fixed by
           # -static in the link flags) had to be made from absence of evidence.
           smoke > /tmp/smoke.log 2>&1 || {
-            echo "::error::smoke: $(tail -10 /tmp/smoke.log | tr '\n' '|')"
+            echo "::error::smoke: $(tail -10 /tmp/smoke.log | tr -d '\r' | tr '\n' '|')"
             exit 1; }
 
       # --- package, with checksums from fp itself ----------------------------
@@ -213,7 +213,24 @@ jobs:
                 f="${t}${EXT}"
                 printf '%s  %s\n' "$(../"$FP" "$f")" "$f" >> SHA256SUMS.txt
               done )
-            tar czf "${NAME}.tar.gz" -C dist .
+            # tar is asked twice: the Windows job failed HERE on the
+            # dfd508e dispatch after the same tarball had packaged fine on
+            # the 2e4f81e one, with no workflow change between — the shape
+            # of a flake, and a flake that the retry absorbs. The table is
+            # then VERIFIED, not trusted: four executables plus the sums
+            # file must be in the archive, whatever its byte count says.
+            tar czf "${NAME}.tar.gz" -C dist . || {
+              rm -f "${NAME}.tar.gz"
+              sleep 5
+              tar czf "${NAME}.tar.gz" -C dist .
+            }
+            ENTRIES=$(tar tzf "${NAME}.tar.gz" | wc -l | tr -d ' ')
+            echo "archive entries: ${ENTRIES}"
+            tar tzvf "${NAME}.tar.gz"
+            if [ "$ENTRIES" -lt 5 ]; then
+              echo "archive holds ${ENTRIES} entries — expected at least 5 (four binaries plus SHA256SUMS.txt); failing here"
+              exit 1
+            fi
             # The first dispatch run uploaded a 384-byte Windows artifact —
             # the smoke test had passed in the same job, so fp.exe existed and
             # worked, and either the archive or the upload was struck by the
@@ -232,7 +249,7 @@ jobs:
             echo "ARTIFACT=${NAME}.tar.gz" >> "$GITHUB_ENV"
           }
           package > /tmp/package.log 2>&1 || {
-            echo "::error::package: $(tail -10 /tmp/package.log | tr '\n' '|')"
+            echo "::error::package: $(tail -10 /tmp/package.log | tr -d '\r' | tr '\n' '|')"
             exit 1; }
 
       - uses: actions/upload-artifact@v4
@@ -292,5 +309,5 @@ jobs:
           # "exit code 1", and the tag's commit carried the unwrapped version,
           # so a UI re-run could not have learned anything new.
           create > /tmp/release.log 2>&1 || {
-            echo "::error::release: $(grep -iE 'error|fail|not found|denied' /tmp/release.log | tail -6 | tr '\n' '|') @@ $(tail -8 /tmp/release.log | tr '\n' '|')"
+            echo "::error::release: $(grep -iE 'error|fail|not found|denied' /tmp/release.log | tail -6 | tr -d '\r' | tr '\n' '|') @@ $(tail -8 /tmp/release.log | tr -d '\r' | tr '\n' '|')"
             exit 1; }
