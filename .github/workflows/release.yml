@@ -165,34 +165,42 @@ jobs:
             exit 1; }
 
       # --- package, with checksums from fp itself ----------------------------
+      # One archive format everywhere — .tar.gz on all three platforms. The
+      # first version reached for .zip on Windows via tar's auto-compress, and
+      # dry run seven died HERE with only "exit code 1": GNU tar's
+      # --auto-compress does not know .zip (bsdtar's does, and which tar the
+      # runner's git-bash provides was never measured). Windows 10 and later
+      # ship tar, so .tar.gz costs Windows users nothing and costs this step
+      # no branches. Wrapped like the others: the next failure names itself.
       - name: Package
         shell: bash
         run: |
-          set -eu
-          if [ "${RUNNER_OS}" = "Windows" ]; then
-            mkdir dist
-            cp build/fp.exe build/fdf-dupes.exe build/fdf-shared.exe build/fdf-diff.exe dist/
-            ( cd dist
-              : > SHA256SUMS.txt
-              for f in fp.exe fdf-dupes.exe fdf-shared.exe fdf-diff.exe; do
-                printf '%s  %s\n' "$(../build/fp.exe "$f")" "$f" >> SHA256SUMS.txt
-              done )
-            tar -caf fingerprint-windows-x86_64.zip -C dist .
-            echo "ARTIFACT=fingerprint-windows-x86_64.zip" >> "$GITHUB_ENV"
-          else
-            FP=build/fp
+          set -uo pipefail
+          package() {
+            set -eu
+            if [ "${RUNNER_OS}" = "Windows" ]; then
+              FP=build/fp.exe; EXT=exe
+            else
+              FP=build/fp; EXT=""
+            fi
             VERSION="$("$FP" --version | cut -d' ' -f2)"
             NAME="fingerprint-${VERSION}-${{ matrix.name }}"
             mkdir dist
-            cp build/fp build/fdf-dupes build/fdf-shared build/fdf-diff dist/
+            for t in fp fdf-dupes fdf-shared fdf-diff; do
+              cp "build/${t}${EXT}" dist/
+            done
             ( cd dist
               : > SHA256SUMS.txt
-              for f in fp fdf-dupes fdf-shared fdf-diff; do
+              for t in fp fdf-dupes fdf-shared fdf-diff; do
+                f="${t}${EXT}"
                 printf '%s  %s\n' "$(../"$FP" "$f")" "$f" >> SHA256SUMS.txt
               done )
             tar czf "${NAME}.tar.gz" -C dist .
             echo "ARTIFACT=${NAME}.tar.gz" >> "$GITHUB_ENV"
-          fi
+          }
+          package > /tmp/package.log 2>&1 || {
+            echo "::error::package: $(tail -10 /tmp/package.log | tr '\n' '|')"
+            exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
