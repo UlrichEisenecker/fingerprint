@@ -188,8 +188,8 @@ breaking one, stop and ask — never proceed on an assumption.**
 | Task | Command |
 |---|---|
 | Build binary | `make` → `build/fp` (the executable is `fp`; the project stays `fingerprint`) |
-| Unit tests | `make test` (Catch2 v3, currently 41 cases / 447 assertions; also builds `build/fp`, which the integration cases drive) |
-| API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`). Not published yet — see *CI* for why `docs.yml` cannot win until Pages is set to build from Actions |
+| Unit tests | `make test` (Catch2 v3; runs both binaries — `fp_tests`, currently 60 cases / 1332 assertions, and the suite's `fdf_tests`, 133 / 546 as of 2026-12-25; also builds `build/fp`, which the integration cases drive) |
+| API docs | `make docs` → `doc/html`; **fails on any Doxygen warning** (`WARN_AS_ERROR = YES`). Published to GitHub Pages — verified 2026-12-12 by probe; see `docs/CI_AND_PAGES.md` |
 | Pick compiler | `make CXX=g++-16 …` |
 | Warnings as errors | `make EXTRA_CXXFLAGS=-Werror …` (what CI does) |
 | Reformat sources | `make format` — clang-format per `.clang-format` (guidelines §11.3) |

@@ -7,7 +7,12 @@
 > excluded from git and from Doxygen's `INPUT` accordingly. That instruction is reversed, so the
 > "does not survive disk loss" complaint in `SUITE-PROPOSAL.md` no longer applies either.
 
-**Status: v1.0, approved.** No code exists for any of it yet. Decisions marked *(owner)* were made by
+**Status: v1.0, approved — and implemented.** All three tools exist over `libfdfcore`, built on
+`bionic/fdf-suite` and merged to `main` on 2026-12-25; the option contracts live in the three
+`TEST-MATRIX-FDF-*.md` files and the README carries the flag and exit-code tables §12 asked for.
+(Stale-claim correction, 2026-12-25: this line used to read "No code exists for any of it yet" —
+true when written, false ever since the implementation caught up, and exactly the defect class the
+repository records elsewhere.) Decisions marked *(owner)* were made by
 the owner; items still marked *(proposed)* are this agent's recommendation and need explicit
 confirmation. The design questions in §14 are settled apart from the shared library's name. Written by
 a locally executed LLM from the owner's stated requirements. Revised 2026-12-14: the three names, the
@@ -27,6 +32,8 @@ space saved.
 ```
 libfdfcore.a           walk → funnel → classify → render   (no main)
 fp                     existing single-file digest; refactored to link the core, behaviour unchanged
+                       [deferred 2026-12-25, owner ruling D32: fp still links its own library half —
+                        the refactor is its own change, not suite cleanup]
 fdf-dupes              one root   → classes with two or more members inside it
 fdf-shared             two roots  → classes touching both roots
 fdf-diff               two roots  → only-first / both / only-second, for auditing an agent's report
@@ -240,6 +247,12 @@ only then decide on threading. Each milestone green on both CI jobs before the n
 
 All of it happens on one branch, `bionic/fdf-suite`, covering M1 and M2 *(owner, 2026-12-14)*; a new
 branch is split off at M3 so each tool's work stays reviewable and revertible on its own.
+
+*(Superseded in practice, 2026-12-25: the split never happened — all three tools, the matrices and
+the D27–D30 rulings were built and verified on the single `bionic/fdf-suite` branch, and that branch
+merged to `main` on 2026-12-25. The reviewability argument kept its force through the commit
+granularity rather than through branch splits; recording it here so no agent hunts for the M3
+branch that never existed.)*
 
 ## 14. Open items needing the owner
 
