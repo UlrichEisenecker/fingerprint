@@ -361,8 +361,11 @@ namespace fingerprint
       try
       {
          // The name comes from the caller, so a user who typed `fp` is told to
-         // try `fp -help`; hardcoding the project name here would suggest a
-         // command they may not have installed.
+         // try `fp --help`; hardcoding the project name here would suggest a
+         // command they may not have installed. The spelling aligned with the
+         // suite tools' `--help` at the 2026-12-25 merge (owner decision,
+         // open task 9 / D31): `fp` accepts `-h`, `-help` and `--help`, so
+         // only the hint's wording changed, never the interface.
          const std::string program { context.program_name.empty() ?
                                         std::string("fp") :
                                         context.program_name };
@@ -371,7 +374,7 @@ namespace fingerprint
          if (context.code == ExitCode::UsageError)
          {
             std::cerr << "Try '" << program
-                      << " -help' for more information.\n";
+                      << " --help' for more information.\n";
          }
          std::cerr.flush();
       }

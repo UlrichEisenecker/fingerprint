@@ -507,6 +507,25 @@ append-only and dated — never rewrite an entry, add a new one. Formerly a sect
     not change its answer with the environment.
   - Empty files are skipped in the content branch: all empties share their one content, so without
     identity numbers nothing proves same-or-not.
+- **D31 — `fp`'s usage hint becomes `--help`, aligned with the suite at the merge** (owner decision
+  of 2026-12-16, exercised 2026-12-25; closes AGENTS.md open task 9). `fp`'s usage error said
+  `Try 'fp -help' for more information.` while the suite's tools say `--help`. Measured before the
+  change, as the task required: `fp` already **accepts** `-help`, `-h` and `--help`, so no part of
+  the interface changed — only the hint's wording, in `shutdown_and_report()` and the two test pins
+  that repeat it. The blueprint's §3B wording ("handles -? and -help immediately") is not
+  contradicted: `-help` remains accepted everywhere (D26 removed only `-?`, which zsh makes
+  untypable); the hint now points at the spelling the whole repository uses. The owner accepted
+  making this retroactively on a released CLI and chose the suite merge as the moment — which is
+  why it waited instead of riding an earlier commit.
+- **D32 — The §2 "fp links the core" refactor is deferred, recorded rather than quietly dropped**
+  (owner ruling, 2026-12-25, at the merge decision). SUITE-SPEC §2's diagram describes `fp` as
+  "refactored to link the core, behaviour unchanged"; that refactor was never done — `fp` still
+  links its own library half (`errors`, `crypto`, `io`, `cli`), not `libfdfcore`. Asked whether the
+  merge should carry it, the owner chose **defer-and-record**: it is internal structure with no
+  behaviour change, `fp` is released and stable, and folding a refactor into a publication event
+  would mix risk into the one moment that should be boring. The spec carries the deferral note at
+  §2; whoever picks it up should treat it as its own change with its own review, not as suite
+  cleanup.
 
 
 ---

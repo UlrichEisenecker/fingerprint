@@ -305,12 +305,13 @@ TEST_CASE(
    CHECK(shutdown_and_report(usage_error) ==
          std::to_underlying(ExitCode::UsageError));
    // The default names the installed binary, so someone who typed `fp` is told
-   // to try `fp -help`, not a command they may not have.
+   // to try `fp --help`, not a command they may not have. The `--help`
+   // spelling is the 2026-12-25 alignment with the suite tools (D31).
    CHECK_THAT(
       captured.text(),
       Catch::Matchers::ContainsSubstring("fp: usage: no input file given"));
    CHECK_THAT(captured.text(),
-              Catch::Matchers::ContainsSubstring("Try 'fp -help'"));
+              Catch::Matchers::ContainsSubstring("Try 'fp --help'"));
 
    const ErrorContext input_error { ErrorStage::Input,
                                     ExitCode::InputError,
@@ -334,7 +335,7 @@ TEST_CASE("a caller-supplied program name is what the hint repeats")
    CHECK_THAT(captured.text(),
               Catch::Matchers::ContainsSubstring("fp-copy: usage:"));
    CHECK_THAT(captured.text(),
-              Catch::Matchers::ContainsSubstring("Try 'fp-copy -help'"));
+              Catch::Matchers::ContainsSubstring("Try 'fp-copy --help'"));
 }
 
 TEST_CASE("to_error_context preserves stage, code and message")
