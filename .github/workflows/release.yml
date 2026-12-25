@@ -270,16 +270,22 @@ jobs:
             NOTES+=$'Each archive holds fp, fdf-dupes, fdf-shared, fdf-diff and a SHA256SUMS.txt whose digests were produced by fp itself. OpenSSL is linked statically: nothing else needs to be installed.\n\n'
             NOTES+=$'The repository is the documentation of how these tools were built — see README.md and docs/DECISIONS.md.'
             # Create and upload are SEPARATE and the whole step is
-            # idempotent: the first dispatch run's release job died with
-            # GitHub's own "Internal server error", and a create-with-assets
-            # one-shot cannot be retried safely (the second attempt would meet
-            # "release already exists" half-finished). View-then-create, then
-            # an upload that clobbers: re-running this job — or dispatching
-            # it again — is always safe.
-            if ! gh release view "$TAG" > /dev/null 2>&1; then
-              gh release create "$TAG" --title "$TAG" --notes "$NOTES"
+            # idempotent: view-then-create, then an upload that clobbers —
+            # re-running this job, or dispatching it again, is always safe.
+            #
+            # -R "$GITHUB_REPOSITORY" is the whole fix for the failure that
+            # cost three runs: gh infers the repository from the git checkout
+            # in the working directory, and THIS JOB HAS NONE — it downloads
+            # artifacts and never checks the repository out. "failed to run
+            # git: fatal: not a git repository" was that inference failing,
+            # from the first tag run onward; the annotation wrap is what
+            # finally made it say so. The runner always sets the variable.
+            REPO="$GITHUB_REPOSITORY"
+            if ! gh release view "$TAG" -R "$REPO" > /dev/null 2>&1; then
+              gh release create "$TAG" -R "$REPO" \
+                --title "$TAG" --notes "$NOTES"
             fi
-            gh release upload "$TAG" dist/*/* --clobber
+            gh release upload "$TAG" dist/*/* -R "$REPO" --clobber
           }
           # Wrapped like every other step that can fail on a machine neither
           # agent can see: the v0.3.0 run's release job died with a bare
