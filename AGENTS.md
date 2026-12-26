@@ -130,6 +130,12 @@ breaking one, stop and ask — never proceed on an assumption.**
      2026-12-20). LEVEL therefore comes from what Bionic's interface displays — ask the owner when the
      agent cannot see it — never from that field. The store remains the source for *which* model the
      session runs; it is no longer the source for the reasoning level.
+   - **Composition guard (2026-12-26, owner-reported).** `scripts/model-id.sh --trailer <level>` prints
+     the **complete** trailer line, `Assisted-by:` included. Substitute its output verbatim — never write
+     `Assisted-by:` in the message template and substitute onto it. Forty-one commits of 2026-12-25 carry
+     the doubled prefix exactly that way; they are published history and stay as they are (the no-rewrite
+     rule applies with its full force), and the count is recorded here so the next agent recognises the
+     scar rather than mistaking it for a convention.
    - **Retroactive attribution is impossible and was declined.** No per-turn model record exists, so
      commits written before this convention cannot be labelled honestly afterwards; they stay generic and
      must not be amended to name a model.
